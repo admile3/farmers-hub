@@ -149,13 +149,6 @@ export default function Customers() {
     if (match) openCustomer(match);
   }, [searchParams, customers]);
 
-  useEffect(() => {
-    const guideHidden = localStorage.getItem("hideModuleGuide_customers") === "true";
-
-    if (!guideHidden) {
-      setShowGuide(true);
-    }
-  }, []);
 
   async function loadCustomers() {
     if (!user) return;

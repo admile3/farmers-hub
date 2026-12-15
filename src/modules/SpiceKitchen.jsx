@@ -317,14 +317,6 @@ export default function SpiceKitchen() {
     return () => window.clearTimeout(timer);
   }, [statusMessage]);
 
-  useEffect(() => {
-    const guideHidden =
-      localStorage.getItem("hideModuleGuide_spiceKitchen") === "true";
-
-    if (!guideHidden) {
-      setShowGuide(true);
-    }
-  }, []);
 
   async function loadData() {
     if (!user) return;
@@ -1031,7 +1023,7 @@ export default function SpiceKitchen() {
           accent="spice"
           icon={Beaker}
           title="Sign in to build and save spice blends."
-          description="Your pantry, recipes, batch calculations, and production notes will be saved to your Farmers Hub account."
+          description="Your pantry, recipes, batch calculations, and production notes will be saved to your Market Vendor Toolkit account."
           actions={[
             {
               label: "Sign in with Google",

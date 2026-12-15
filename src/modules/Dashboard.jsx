@@ -25,7 +25,6 @@ import {
   Users,
   Check,
   GripVertical,
-  Plus,
   Settings2,
   X,
   Wheat
@@ -220,7 +219,6 @@ const modules = [
 const DASHBOARD_STAT_LIMIT = 5;
 const DEFAULT_DASHBOARD_STAT_KEYS = [
   "customers",
-  "trialDays",
   "savedRecipes",
   "upcomingPermits",
   "openTasks"
@@ -316,6 +314,17 @@ export default function Dashboard({
   } = useAuth();
 
   const [showWelcomePricing, setShowWelcomePricing] = useState(true);
+  const [search, setSearch] = useState("");
+  const pinKey = "toolkitPins_" + user?.uid;
+  const readPaths = key => (localStorage.getItem(key) || "").split(",").filter(Boolean);
+  const [pins, setPins] = useState(() => readPaths(pinKey));
+  useEffect(() => setPins(readPaths(pinKey)), [pinKey]);
+  const recent = user ? readPaths("toolkitRecent_" + user.uid) : [];
+  const shortcuts = [...new Set([...pins, ...recent, "/sales", "/orders", "/market-prep", "/pricing"])]
+    .map(path => modules.find(item => item.path === path)).filter(Boolean).slice(0, 4);
+  const matches = modules.filter(item =>
+    (item.title + " " + item.description).toLowerCase().includes(search.trim().toLowerCase())
+  );
   const [showGuide, setShowGuide] = useState(false);
   const [showStatPicker, setShowStatPicker] = useState(false);
   const [selectedStatKeys, setSelectedStatKeys] = useState(DEFAULT_DASHBOARD_STAT_KEYS);
@@ -331,15 +340,6 @@ export default function Dashboard({
   const shouldShowWelcomePricing =
     !authLoading && !accountLoading && !user && showWelcomePricing;
 
-  useEffect(() => {
-    if (!user || shouldShowWelcomePricing) return;
-
-    const guideHidden = localStorage.getItem("hideModuleGuide_dashboard") === "true";
-
-    if (!guideHidden) {
-      setShowGuide(true);
-    }
-  }, [user, shouldShowWelcomePricing]);
 
   useEffect(() => {
     const availableKeys = [
@@ -916,6 +916,41 @@ export default function Dashboard({
               <span>of {DASHBOARD_STAT_LIMIT} selected</span>
             </div>
 
+            {selectedDashboardStats.map((stat, index) => (
+              <div className="toolkitSort" key={stat.key}>
+                <strong>{stat.label}</strong>
+            <div className="dashboardStatSlotActions">
+              <button
+                type="button"
+                onClick={() => moveDashboardStat(stat.key, "left")}
+                disabled={index === 0}
+                aria-label={`Move ${stat.label} left`}
+                title="Move left"
+              >
+                ←
+              </button>
+
+              <button
+                type="button"
+                onClick={() => moveDashboardStat(stat.key, "right")}
+                disabled={index === selectedDashboardStats.length - 1}
+                aria-label={`Move ${stat.label} right`}
+                title="Move right"
+              >
+                →
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleDashboardStat(stat.key)}
+                aria-label={`Remove ${stat.label}`}
+                title="Remove"
+              >
+                ×
+              </button>
+            </div>
+              </div>
+            ))}
             <div className="dashboardStatPickerGrid">
               {dashboardStatOptions.map((stat) => {
                 const isSelected = normalizedSelectedStatKeys.includes(stat.key);
@@ -982,7 +1017,7 @@ export default function Dashboard({
         <ModuleHero
           eyebrow="Market Vendor Toolkit"
           title={user ? `Welcome back, ${displayName}` : "One toolkit for market vendors."}
-          description="Manage recipes, products, pricing, customers, deadlines, prep plans, inventory, production records, and business activity from one dashboard."
+          description="Plan your next market and keep track of today’s work."
           icon={Sprout}
           accent="dashboardHero"
           className="dashboardSharedHero"
@@ -999,7 +1034,7 @@ export default function Dashboard({
         <div className="workspacePanel compactPanel dashboardAccountSummaryPanel">
           <div>
             <p className="eyebrow">Account</p>
-            <h3>{isTrial ? `${daysRemaining} trial days left` : "15-day free trial"}</h3>
+            <h3>{isTrial ? `${daysRemaining} trial days left` : user ? "Your account" : "15-day free trial"}</h3>
             <p>
               {user
                 ? "Manage account, subscription, and saved tools."
@@ -1014,6 +1049,16 @@ export default function Dashboard({
         </div>
       </section>
 
+      {user && <div className="toolkitShortcutHeader">
+        <strong>My tools</strong>
+        <GuardedLink to="/calendar">Today’s calendar →</GuardedLink>
+      </div>}
+      {user && <nav className="toolkitQuick" aria-label="Pinned and recent tools">
+        {shortcuts.map(({path, title, icon: Icon}) => (
+          <GuardedLink key={path} to={path}><Icon size={18} />{title}</GuardedLink>
+        ))}
+      </nav>}
+
       <section className="dashboardOverviewGrid dashboardOverviewGridOptimized dashboardCustomStatGrid">
         {selectedDashboardStats.map((stat, index) => (
           <div className="dashboardStatSlot" key={stat.key}>
@@ -1025,49 +1070,9 @@ export default function Dashboard({
               accent={stat.accent}
             />
 
-            <div className="dashboardStatSlotActions">
-              <button
-                type="button"
-                onClick={() => moveDashboardStat(stat.key, "left")}
-                disabled={index === 0}
-                aria-label={`Move ${stat.label} left`}
-                title="Move left"
-              >
-                ←
-              </button>
 
-              <button
-                type="button"
-                onClick={() => moveDashboardStat(stat.key, "right")}
-                disabled={index === selectedDashboardStats.length - 1}
-                aria-label={`Move ${stat.label} right`}
-                title="Move right"
-              >
-                →
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleDashboardStat(stat.key)}
-                aria-label={`Remove ${stat.label}`}
-                title="Remove"
-              >
-                ×
-              </button>
-            </div>
           </div>
         ))}
-
-        {selectedDashboardStats.length < DASHBOARD_STAT_LIMIT ? (
-          <button
-            className="dashboardAddStatCard"
-            type="button"
-            onClick={() => setShowStatPicker(true)}
-          >
-            <Plus size={24} />
-            <span>Add Stat</span>
-          </button>
-        ) : null}
 
         <button
           className="dashboardCustomizeStatsButton"
@@ -1083,15 +1088,20 @@ export default function Dashboard({
         <div className="sectionHeader dashboardPanelHeader">
           <div>
             <p className="eyebrow">Workspaces</p>
-            <h2>Jump back in</h2>
+            <h2>All tools</h2>
+            {user && <p>Star up to four tools to keep them at the top.</p>}
+            <input type="search" placeholder="Search tools" aria-label="Search tools"
+              value={search} onChange={event => setSearch(event.target.value)} />
           </div>
         </div>
 
         <div className="dashboardWorkspaceGrid">
-          {modules.map((module) => {
+          {!matches.length && <p>No matching tools. Try another name.</p>}
+          {matches.map((module) => {
             const Icon = module.icon;
 
             return (
+              <div className="toolkitTool" key={module.path}>
               <GuardedLink
                 to={module.path}
                 className={`dashboardWorkspaceCard ${module.accent}`}
@@ -1112,6 +1122,16 @@ export default function Dashboard({
                   <ArrowRight size={18} />
                 </span>
               </GuardedLink>
+                {user && <button type="button" aria-label={"Pin " + module.title}
+                  aria-pressed={pins.includes(module.path)}
+                  disabled={pins.length >= 4 && !pins.includes(module.path)}
+                  title="Pin up to four tools" onClick={() => {
+                    const next = pins.includes(module.path)
+                      ? pins.filter(path => path !== module.path) : [...pins, module.path];
+                    localStorage.setItem(pinKey, next.join(","));
+                    setPins(next);
+                  }}>{pins.includes(module.path) ? "★" : "☆"}</button>}
+              </div>
             );
           })}
         </div>

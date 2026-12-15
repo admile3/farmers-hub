@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { X } from "lucide-react";
 import clsx from "clsx";
 
@@ -12,16 +12,6 @@ export default function ModuleGuideModal({
   children,
   onClose
 }) {
-  const [dismissChecked, setDismissChecked] = useState(false);
-
-  useEffect(() => {
-    if (!isOpen || !moduleKey) return;
-
-    setDismissChecked(
-      localStorage.getItem(`hideModuleGuide_${moduleKey}`) === "true"
-    );
-  }, [isOpen, moduleKey]);
-
   useEffect(() => {
     if (!isOpen) return undefined;
 
@@ -46,20 +36,6 @@ export default function ModuleGuideModal({
 
   function handleClose() {
     onClose?.();
-  }
-
-  function handleDismissChange(event) {
-    const checked = event.target.checked;
-
-    setDismissChecked(checked);
-
-    if (!moduleKey) return;
-
-    if (checked) {
-      localStorage.setItem(`hideModuleGuide_${moduleKey}`, "true");
-    } else {
-      localStorage.removeItem(`hideModuleGuide_${moduleKey}`);
-    }
   }
 
   function handleOverlayClick(event) {
@@ -111,15 +87,6 @@ export default function ModuleGuideModal({
         <div className="moduleGuideBody">{children}</div>
 
         <div className="moduleGuideFooter">
-          <label className="moduleGuideDismiss">
-            <input
-              type="checkbox"
-              checked={dismissChecked}
-              onChange={handleDismissChange}
-            />
-            <span>Don’t show this guide automatically next time.</span>
-          </label>
-
           <button
             className="primaryButton compactPrimary"
             type="button"

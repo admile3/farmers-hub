@@ -38,7 +38,7 @@ async function getListItems(userId, listId) {
 
 export async function exportHubData(userId, userEmail = "") {
   const backup = {
-    app: "Farmers Hub",
+    app: "Market Vendor Toolkit",
     version: 1,
     exportedAt: new Date().toISOString(),
     exportedFrom: userEmail,
@@ -72,7 +72,7 @@ export function downloadBackupFile(backup) {
   const link = document.createElement("a");
 
   link.href = url;
-  link.download = `farmers-hub-backup-${date}.json`;
+  link.download = `market-vendor-toolkit-backup-${date}.json`;
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -116,9 +116,14 @@ async function importListItems(userId, listItems = {}) {
   }
 }
 
+// Older exports used the previous product name as their format identifier.
+export function isToolkitBackup(backup) {
+  return Boolean(backup?.data && ["Market Vendor Toolkit", "Farmers Hub"].includes(backup.app));
+}
+
 export async function importHubData(userId, backup) {
-  if (!backup?.data) {
-    throw new Error("Invalid Farmers Hub backup file.");
+  if (!isToolkitBackup(backup)) {
+    throw new Error("Invalid Market Vendor Toolkit backup file.");
   }
 
   for (const collectionName of BACKUP_COLLECTIONS) {

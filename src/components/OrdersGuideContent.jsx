@@ -105,8 +105,8 @@ export default function OrdersGuideContent() {
           <span className="moduleGuideStepNumber">Step 3</span>
           <h3>Add line items.</h3>
           <p>
-            Build the order using products you&apos;ve created elsewhere in Farmers
-            Hub. Select products from your product catalog or manually enter custom
+            Build the order using products you&apos;ve created elsewhere in Market Vendor
+            Toolkit. Select products from your product catalog or manually enter custom
             items when needed. Product pricing, package sizes, and product details
             can be pulled directly into the order.
           </p>

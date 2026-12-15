@@ -868,16 +868,6 @@ export default function Calendar() {
     return () => window.clearTimeout(timer);
   }, [statusMessage]);
 
-  useEffect(() => {
-    if (!user) return;
-
-    const hasSeenGuide = window.localStorage.getItem("farmersHubCalendarGuideSeen");
-
-    if (!hasSeenGuide) {
-      setIsGuideOpen(true);
-      window.localStorage.setItem("farmersHubCalendarGuideSeen", "true");
-    }
-  }, [user]);
 
   const allEvents = useMemo(() => {
     return [...manualEvents, ...syncedModuleEvents, ...importedEvents].sort((a, b) => {

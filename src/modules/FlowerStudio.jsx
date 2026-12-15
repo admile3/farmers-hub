@@ -274,13 +274,6 @@ export default function FlowerStudio() {
     return () => window.clearTimeout(timer);
   }, [promptCopied]);
 
-  useEffect(() => {
-    if (!user) return;
-
-    const hidden =
-      localStorage.getItem("hideModuleGuide_flowerStudio") === "true";
-    if (!hidden) setShowGuide(true);
-  }, [user]);
 
   const zoneFlowers = useMemo(
     () => getFlowersForZone(selectedZone),

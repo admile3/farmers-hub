@@ -447,13 +447,6 @@ export default function Orders() {
     }
   }, [user]);
 
-  useEffect(() => {
-    const guideHidden = localStorage.getItem("hideModuleGuide_orders") === "true";
-
-    if (!guideHidden) {
-      setShowGuide(true);
-    }
-  }, []);
 
   function showToast(nextToast) {
     setToast(nextToast);

@@ -23,7 +23,8 @@ import { updateAccountProfile } from "../services/accountService.js";
 import {
   downloadBackupFile,
   exportHubData,
-  importHubData
+  importHubData,
+  isToolkitBackup
 } from "../services/hubBackupService.js";
 
 const defaultSettings = {
@@ -242,10 +243,10 @@ export default function AccountSettings() {
     try {
       const backup = await exportHubData(user.uid, user.email || "");
       downloadBackupFile(backup);
-      showStatus("Farmers Hub backup exported.");
+      showStatus("Market Vendor Toolkit backup exported.");
     } catch (error) {
       console.error(error);
-      showStatus("Could not export Farmers Hub data.", "error");
+      showStatus("Could not export Market Vendor Toolkit data.", "error");
     } finally {
       setBackupWorking(false);
     }
@@ -262,8 +263,8 @@ export default function AccountSettings() {
       try {
         const parsed = JSON.parse(reader.result);
 
-        if (!parsed?.data || parsed?.app !== "Farmers Hub") {
-          showStatus("That file does not look like a Farmers Hub backup.", "error");
+        if (!isToolkitBackup(parsed)) {
+          showStatus("That file does not look like a Market Vendor Toolkit backup.", "error");
           return;
         }
 
@@ -286,7 +287,7 @@ export default function AccountSettings() {
     }
 
     if (!importData) {
-      showStatus("Choose a Farmers Hub backup file first.", "error");
+      showStatus("Choose a Market Vendor Toolkit backup file first.", "error");
       return;
     }
 
@@ -309,7 +310,7 @@ export default function AccountSettings() {
       }
     } catch (error) {
       console.error(error);
-      showStatus("Could not import Farmers Hub backup.", "error");
+      showStatus("Could not import Market Vendor Toolkit backup.", "error");
     } finally {
       setBackupWorking(false);
     }
@@ -503,7 +504,7 @@ export default function AccountSettings() {
           </div>
 
           <p className="importExportText">
-            Choose how much spacing Farmers Hub uses across the dashboard and module pages.
+            Choose how much spacing Market Vendor Toolkit uses across the dashboard and module pages.
           </p>
 
           <div className="accountChoiceGrid">
@@ -591,7 +592,7 @@ export default function AccountSettings() {
           </div>
 
           <p className="importExportText">
-            Export a full Farmers Hub backup or import a previous backup into this
+            Export a full Market Vendor Toolkit backup or import a previous backup into this
             signed-in account.
           </p>
 
@@ -632,7 +633,7 @@ export default function AccountSettings() {
               </div>
 
               <p className="importExportText">
-                Choose a Farmers Hub backup file. Importing adds new records and
+                Choose a Market Vendor Toolkit backup file. Importing adds new records and
                 updates records with matching IDs.
               </p>
 

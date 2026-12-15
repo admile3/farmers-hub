@@ -446,14 +446,6 @@ export default function ThermalPrinter() {
       labels.forEach((label) => URL.revokeObjectURL(label.url));
     };
   }, [labels]);
-useEffect(() => {
-  const guideHidden =
-    localStorage.getItem("hideModuleGuide_thermalPrinter") === "true";
-
-  if (!guideHidden) {
-    setShowGuide(true);
-  }
-}, []);
 
   useEffect(() => {
     if (!webUsbSupported) return undefined;
@@ -869,7 +861,7 @@ useEffect(() => {
 
       <WorkspacePanel
         eyebrow="Print Mode"
-        title="Choose how Farmers Hub should print"
+        title="Choose how Market Vendor Toolkit should print"
         className="thermalModePanel"
       >
         <div className="thermalModeGrid">
@@ -1116,7 +1108,7 @@ useEffect(() => {
               <strong>Universal mode:</strong>
               <span>
                 Uses the browser print dialog. It cannot force speed or density,
-                but it is the most compatible option for all Farmers Hub users.
+                but it is the most compatible option for all Market Vendor Toolkit users.
               </span>
             </div>
           )}

@@ -349,7 +349,7 @@ export default function DailyOperationsReorder() {
             <label htmlFor="dailyOpsReorderScan">Ready to scan</label>
             <input id="dailyOpsReorderScan" ref={scanRef} value={scanValue} onChange={(event) => setScanValue(event.target.value)} autoComplete="off" placeholder="Scan re-order tag or type code" />
             <button className="primaryButton" type="submit">Add to Re-Order List</button>
-            <p>If the item is already waiting to be ordered, Farmers Hub will leave the existing request in place instead of creating a duplicate.</p>
+            <p>If the item is already waiting to be ordered, Market Vendor Toolkit will leave the existing request in place instead of creating a duplicate.</p>
           </form>
         </WorkspacePanel>
       ) : null}

@@ -213,7 +213,7 @@ export default function SalesGuideContent() {
 
             <div className="guideSavedRecipe salesGuideOrderPreview">
               <strong>Import daily totals</strong>
-              <span>Match Square sales to Farmers Hub reports.</span>
+              <span>Match Square sales to Market Vendor Toolkit reports.</span>
             </div>
           </div>
         </div>

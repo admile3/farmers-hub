@@ -316,17 +316,6 @@ export default function PreservedFoods() {
     return () => window.clearTimeout(timer);
   }, [statusMessage]);
 
-  useEffect(() => {
-    if (!user) return;
-
-    const hideGuide = window.localStorage.getItem(
-      "hideModuleGuide_preservedFoods"
-    );
-
-    if (!hideGuide) {
-      setShowGuide(true);
-    }
-  }, [user]);
 
   const availableRecipeIngredients = useMemo(() => {
     const preservedOptions = ingredients.map((ingredient) => ({

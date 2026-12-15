@@ -217,7 +217,7 @@ export default function ListsGuideContent() {
       <div className="moduleGuideTip">
         <CheckCircle2 size={18} />
         <p>
-          Many Farmers Hub modules have a Guide button in the hero section. If a
+          Many Market Vendor Toolkit modules have a Guide button in the hero section. If a
           user needs help, they can look for Guide at the top of the module.
         </p>
       </div>

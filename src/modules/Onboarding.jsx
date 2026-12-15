@@ -120,7 +120,7 @@ export default function Onboarding() {
     <div className="onboardingPage">
       <section className="moduleHero compactHero noActionHero onboardingHero">
         <div>
-          <p className="eyebrow">Welcome to Farmers Hub</p>
+          <p className="eyebrow">Welcome to Market Vendor Toolkit</p>
           <h2>Set up your workspace.</h2>
           <p>
             Choose how you want to begin. You can start clean, or load editable

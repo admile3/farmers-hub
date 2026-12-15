@@ -327,13 +327,6 @@ export default function PlantingScheduler() {
     return () => window.clearTimeout(timer);
   }, [statusMessage]);
 
-  useEffect(() => {
-    const guideHidden = localStorage.getItem("hideModuleGuide_plantingScheduler") === "true";
-
-    if (!guideHidden) {
-      setShowGuide(true);
-    }
-  }, []);
 
   async function loadData() {
     if (!user) return;

@@ -418,15 +418,6 @@ export default function MarketPrepPlanner() {
     return () => window.clearTimeout(timer);
   }, [statusMessage]);
 
-  useEffect(() => {
-    if (!user) return;
-
-    const guideHidden = localStorage.getItem("hideModuleGuide_marketPrep") === "true";
-
-    if (!guideHidden) {
-      setShowGuide(true);
-    }
-  }, [user]);
 
   function scrollToSection(ref) {
     ref.current?.scrollIntoView({
@@ -617,7 +608,7 @@ export default function MarketPrepPlanner() {
 
   async function savePlan() {
     if (!user) {
-      setStatusMessage("Sign in from the Farmers Hub sidebar to save market plans.");
+      setStatusMessage("Sign in from the Market Vendor Toolkit sidebar to save market plans.");
       return;
     }
 
@@ -813,7 +804,7 @@ export default function MarketPrepPlanner() {
         <ModuleHero
           eyebrow="Market Prep Planner"
           title="Sign in to save market prep plans."
-          description="Build generalized product forecasts and pack lists locally, then sign in to save market plans to your Farmers Hub account."
+          description="Build generalized product forecasts and pack lists locally, then sign in to save market plans to your Market Vendor Toolkit account."
           accent="market"
           icon={PackageCheck}
           actions={[

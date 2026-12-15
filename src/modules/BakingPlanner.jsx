@@ -1506,7 +1506,6 @@ export default function BakingPlanner() {
   const [guideSelectedMode, setGuideSelectedMode] = useState(
     settings.bakingPlannerMode || "basic"
   );
-  const [hasHandledInitialGuide, setHasHandledInitialGuide] = useState(false);
   const [hasLoadedCloudData, setHasLoadedCloudData] = useState(false);
 
   function markBakingDirty() {
@@ -1591,16 +1590,6 @@ export default function BakingPlanner() {
     setGuideSelectedMode(settings.bakingPlannerMode || "basic");
   }, [settings.bakingPlannerMode]);
 
-  useEffect(() => {
-    if (!hasLoadedCloudData) return;
-
-    const guideHidden = localStorage.getItem("hideModuleGuide_bakingPlanner") === "true";
-
-    if (settings.bakingPlannerMode && !guideHidden && !hasHandledInitialGuide) {
-      setShowGuide(true);
-      setHasHandledInitialGuide(true);
-    }
-  }, [settings.bakingPlannerMode, hasHandledInitialGuide, hasLoadedCloudData]);
 
   const productionRecipes = useMemo(() => {
     return productionItems
@@ -2787,7 +2776,6 @@ export default function BakingPlanner() {
   }
 
   function closeBakingGuide() {
-    setHasHandledInitialGuide(true);
 
     if (!settings.bakingPlannerMode) {
       setBakingPlannerModePreference(guideSelectedMode || "basic");

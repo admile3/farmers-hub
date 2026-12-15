@@ -16,7 +16,7 @@ export default function DashboardGuideContent() {
       <section className="moduleGuideIntro">
         <p>
           The Dashboard gives you a central snapshot of your business activity, saved records,
-          upcoming deadlines, recent updates, and quick links into each Farmers Hub module.
+          upcoming deadlines, recent updates, and quick links into each Market Vendor Toolkit module.
         </p>
       </section>
 
@@ -25,7 +25,7 @@ export default function DashboardGuideContent() {
           <span className="moduleGuideStepNumber">Overview</span>
           <h3>Start with the dashboard cards.</h3>
           <p>
-            The stat cards summarize key activity across Farmers Hub, including customers,
+            The stat cards summarize key activity across Market Vendor Toolkit, including customers,
             trial or account status, saved recipes, upcoming permits, and open checklist tasks.
           </p>
         </div>
@@ -43,7 +43,7 @@ export default function DashboardGuideContent() {
           <span className="moduleGuideStepNumber">Step 1</span>
           <h3>Use Workspaces to open modules.</h3>
           <p>
-            Jump back into the tools you use most, including recipes, pricing, market prep,
+            Pin up to four tools with the stars. Search for recipes, pricing, market prep,
             orders, customers, inventory, planting, permits, lists, and calendar planning.
           </p>
         </div>
@@ -53,7 +53,7 @@ export default function DashboardGuideContent() {
             <div className="guideMiniHeader">
               <div>
                 <p className="eyebrow">Workspaces</p>
-                <h4>Jump Back In</h4>
+                <h4>All tools</h4>
               </div>
               <Sprout size={20} />
             </div>

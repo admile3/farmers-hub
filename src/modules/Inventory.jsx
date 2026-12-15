@@ -553,10 +553,6 @@ export default function Inventory() {
 
   
 
-  useEffect(() => {
-    const hidden = localStorage.getItem("hideModuleGuide_inventory") === "true";
-    if (!hidden) setShowGuide(true);
-  }, []);
 
 async function loadInventoryItems() {
     if (!user) return;

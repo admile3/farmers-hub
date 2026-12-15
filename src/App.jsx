@@ -531,12 +531,19 @@ function TrialSignupBox() {
 
   return (
     <div className="workspacePanel compactPanel trialSignupBox">
-      <p className="eyebrow">Start your trial</p>
-      <h3>Create your account</h3>
-      <p className="importExportText">
-        Start with 15 days of full access. No subscription is required today.
-      </p>
-
+      <h3>{authMode === "create" ? "Create your account" : "Sign in"}</h3>
+      <button
+        className="textButton authSwitchButton"
+        type="button"
+        onClick={() => {
+          setAuthError("");
+          setAuthMode(authMode === "create" ? "signin" : "create");
+        }}
+      >
+        {authMode === "create"
+          ? "Have an account? Sign in"
+          : "Create an account"}
+      </button>
       <button
         className="primaryButton fullButton"
         type="button"
@@ -598,18 +605,7 @@ function TrialSignupBox() {
         </button>
       </form>
 
-      <button
-        className="textButton authSwitchButton"
-        type="button"
-        onClick={() => {
-          setAuthError("");
-          setAuthMode(authMode === "create" ? "signin" : "create");
-        }}
-      >
-        {authMode === "create"
-          ? "Already have an account? Sign in"
-          : "Need an account? Create one"}
-      </button>
+
     </div>
   );
 }
@@ -822,21 +818,19 @@ function WelcomePricingModal({ onClose }) {
   return (
     <div className="pricingModalOverlay">
       <div className="pricingModal pricingModalCompact">
-        <button className="modalCloseButton" type="button" onClick={onClose}>
+        <button className="modalCloseButton" aria-label="Close welcome" type="button" onClick={onClose}>
           <X size={18} />
         </button>
 
         <div className="pricingModalScroll">
           <div className="pricingModalHeader compactSignupHeader">
             <p className="eyebrow">Welcome to Market Vendor Toolkit</p>
-            <h2>Start with full access for 15 days.</h2>
-            <p>
-              Create your account to try every Market Vendor Toolkit module free for 15 days.
-              No subscription is required to start. After the trial, choose the plan
-              that fits how many tools you want to keep using.
-            </p>
+            <h2>Try every tool free for 15 days.</h2>
+            <p>No subscription required. Choose a plan after your trial.</p>
           </div>
-
+          <TrialSignupBox />
+          <details className="toolkitPlans">
+            <summary>Explore features and monthly plans</summary>
           <div className="pricingFeatureGrid compactFeatureGrid">
             <div>
               <strong>Plan your market day</strong>
@@ -865,7 +859,7 @@ function WelcomePricingModal({ onClose }) {
             setCheckoutLoading={setCheckoutLoading}
           />
 
-          <TrialSignupBox />
+          </details>
         </div>
       </div>
     </div>
@@ -1021,7 +1015,7 @@ function AccountStatusCard({ compact = false }) {
 }
 
 function AppShell({ children }) {
-  const { accountProfile, authLoading, accountLoading } = useAuth();
+  const { user, accountProfile, authLoading, accountLoading } = useAuth();
 
   if (authLoading || accountLoading) {
     return (
@@ -1047,6 +1041,12 @@ function AppShell({ children }) {
       : "comfortableDensity";
 
   const currentTitle = getCurrentModuleTitle(location.pathname);
+  useEffect(() => {
+    if (!user?.uid || !modules.some(item => item.path === location.pathname)) return;
+    const key = "toolkitRecent_" + user.uid;
+    const paths = (localStorage.getItem(key) || "").split(",").filter(Boolean);
+    localStorage.setItem(key, [...new Set([location.pathname, ...paths])].slice(0, 4).join(","));
+  }, [user?.uid, location.pathname]);
 
   useEffect(() => {
     setMobileModulesOpen(false);
@@ -1081,7 +1081,7 @@ function AppShell({ children }) {
               type="button"
               onClick={() => setMobileModulesOpen((current) => !current)}
               aria-expanded={mobileModulesOpen}
-              aria-controls="farmers-hub-mobile-nav"
+              aria-controls="market-vendor-toolkit-mobile-nav"
             >
               <Menu size={16} />
               Modules
@@ -1099,7 +1099,6 @@ function AppShell({ children }) {
 
             <div className="desktopBrandText appSidebarBrandText">
               <h1>Market Vendor Toolkit</h1>
-              <p>Farmers Hub</p>
             </div>
           </GuardedLink>
 
@@ -1117,7 +1116,7 @@ function AppShell({ children }) {
 
         <div className="appSidebarScroll">
           <nav
-            id="farmers-hub-mobile-nav"
+            id="market-vendor-toolkit-mobile-nav"
             className={`nav modernNav ${mobileModulesOpen ? "mobileOpen" : ""}`}
           >
             <GuardedLink

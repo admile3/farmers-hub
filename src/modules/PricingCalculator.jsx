@@ -744,10 +744,6 @@ export default function PricingCalculator() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  useEffect(() => {
-    const guideHidden = localStorage.getItem("hideModuleGuide_pricing") === "true";
-    if (!guideHidden) setShowGuide(true);
-  }, []);
 
   useEffect(() => {
     if (!statusMessage) return undefined;
@@ -1168,7 +1164,7 @@ export default function PricingCalculator() {
   async function saveCurrentProduct() {
 
     if (!user) {
-      setStatusMessage("Sign in from the Farmers Hub sidebar to save products.");
+      setStatusMessage("Sign in from the Market Vendor Toolkit sidebar to save products.");
       return;
     }
 
@@ -1430,7 +1426,7 @@ export default function PricingCalculator() {
           accent="pricing"
           icon={Calculator}
           title="Sign in to save your product list."
-          description="Build a product directory, calculate costs, set prices, and save your product records to your Farmers Hub account."
+          description="Build a product directory, calculate costs, set prices, and save your product records to your Market Vendor Toolkit account."
           actions={[
             {
               label: "Sign in with Google",
@@ -1794,7 +1790,7 @@ export default function PricingCalculator() {
         </div>
 
         <div className="placeholderBox compactPlaceholder pricingClarityNotice">
-          <strong>Pricing clarity:</strong> enter material, packaging, labor, and overhead costs here. Farmers Hub will calculate estimated cost per unit, suggested retail price, suggested wholesale price, and profit margins.
+          <strong>Pricing clarity:</strong> enter material, packaging, labor, and overhead costs here. Market Vendor Toolkit will calculate estimated cost per unit, suggested retail price, suggested wholesale price, and profit margins.
         </div>
 
         <div className="formGrid compactFormGrid">

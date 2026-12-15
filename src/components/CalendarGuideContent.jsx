@@ -14,7 +14,7 @@ export default function CalendarGuideContent() {
     <div className="moduleGuideContent">
       <section className="moduleGuideIntro">
         <p>
-          Calendar pulls dated work from other Farmers Hub modules and combines it
+          Calendar pulls dated work from other Market Vendor Toolkit modules and combines it
           with your own manually added events, giving you one place to track markets,
           deadlines, production days, deliveries, reminders, and meetings.
         </p>

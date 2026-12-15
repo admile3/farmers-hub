@@ -244,7 +244,7 @@ export default function DesignSystemPreview() {
         eyebrow="Design System"
         accent="orders"
         icon={Package}
-        title="Preview shared Farmers Hub layout components."
+        title="Preview shared Market Vendor Toolkit layout components."
         description="Use this page to test shared heroes, stat cards, panels, filters, tables, record lists, empty states, buttons, forms, guide modals, status pills, confirmation dialogs, save states, toast notifications, action menus, and form fields before applying them across every module."
         actions={[
           {
@@ -682,7 +682,7 @@ export default function DesignSystemPreview() {
 
             <div>
               <h2>Shared Component Testing</h2>
-              <p>This page lets you test shared Farmers Hub layout components before applying them to production modules.</p>
+              <p>This page lets you test shared Market Vendor Toolkit layout components before applying them to production modules.</p>
             </div>
           </section>
 

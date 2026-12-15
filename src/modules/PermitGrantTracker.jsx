@@ -235,13 +235,6 @@ export default function PermitGrantTracker() {
     return () => window.clearTimeout(timer);
   }, [statusMessage]);
 
-  useEffect(() => {
-    const guideHidden = localStorage.getItem("hideModuleGuide_permitGrant") === "true";
-
-    if (!guideHidden) {
-      setShowGuide(true);
-    }
-  }, []);
 
   async function loadItems() {
     if (!user) return;

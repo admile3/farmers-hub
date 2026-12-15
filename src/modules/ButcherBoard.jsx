@@ -397,10 +397,6 @@ export default function ButcherBoard() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [showGuide, setShowGuide] = useState(false);
 
-  useEffect(() => {
-    const guideHidden = localStorage.getItem("hideModuleGuide_livestock") === "true";
-    if (!guideHidden) setShowGuide(true);
-  }, []);
 
   useEffect(() => {
     if (user) {

@@ -11,7 +11,8 @@ import { useAuth } from "../AuthContext.jsx";
 import {
   downloadBackupFile,
   exportHubData,
-  importHubData
+  importHubData,
+  isToolkitBackup
 } from "../services/hubBackupService.js";
 
 export default function ImportExport() {
@@ -50,10 +51,10 @@ export default function ImportExport() {
     try {
       const backup = await exportHubData(user.uid, user.email || "");
       downloadBackupFile(backup);
-      showStatus("Farmers Hub backup exported.");
+      showStatus("Market Vendor Toolkit backup exported.");
     } catch (error) {
       console.error(error);
-      showStatus("Could not export Farmers Hub data.", "error");
+      showStatus("Could not export Market Vendor Toolkit data.", "error");
     } finally {
       setWorking(false);
     }
@@ -70,8 +71,8 @@ export default function ImportExport() {
       try {
         const parsed = JSON.parse(reader.result);
 
-        if (!parsed?.data || parsed?.app !== "Farmers Hub") {
-          showStatus("That file does not look like a Farmers Hub backup.", "error");
+        if (!isToolkitBackup(parsed)) {
+          showStatus("That file does not look like a Market Vendor Toolkit backup.", "error");
           return;
         }
 
@@ -94,7 +95,7 @@ export default function ImportExport() {
     }
 
     if (!importData) {
-      showStatus("Choose a Farmers Hub backup file first.", "error");
+      showStatus("Choose a Market Vendor Toolkit backup file first.", "error");
       return;
     }
 
@@ -117,7 +118,7 @@ export default function ImportExport() {
       }
     } catch (error) {
       console.error(error);
-      showStatus("Could not import Farmers Hub backup.", "error");
+      showStatus("Could not import Market Vendor Toolkit backup.", "error");
     } finally {
       setWorking(false);
     }
@@ -133,7 +134,7 @@ export default function ImportExport() {
         <section className="moduleHero compactHero">
           <div>
             <p className="eyebrow">Import / Export</p>
-            <h2>Sign in to move your Farmers Hub data.</h2>
+            <h2>Sign in to move your Market Vendor Toolkit data.</h2>
             <p>
               Export your saved tools from one account, then import them into another
               signed-in account.
@@ -163,7 +164,7 @@ export default function ImportExport() {
       <section className="moduleHero compactHero noActionHero">
         <div>
           <p className="eyebrow">Import / Export</p>
-          <h2>Move your Farmers Hub data between accounts.</h2>
+          <h2>Move your Market Vendor Toolkit data between accounts.</h2>
           <p>
             Export a full backup from one signed-in account, then sign into another
             account and import the same backup file.
@@ -209,7 +210,7 @@ export default function ImportExport() {
           </div>
 
           <p className="importExportText">
-            Choose a Farmers Hub backup file. Importing will add new records and update
+            Choose a Market Vendor Toolkit backup file. Importing will add new records and update
             records with matching IDs in the currently signed-in account.
           </p>
 

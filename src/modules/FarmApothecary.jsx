@@ -389,10 +389,6 @@ export default function FarmApothecary() {
     return () => window.clearTimeout(timer);
   }, [statusMessage]);
 
-  useEffect(() => {
-    const guideHidden = localStorage.getItem("hideModuleGuide_farm-apothecary") === "true";
-    if (!guideHidden) setShowGuide(true);
-  }, []);
 
   async function loadData() {
     if (!user) return;

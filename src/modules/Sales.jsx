@@ -310,7 +310,7 @@ function formatChartDateLabel(dateString, chartRange) {
   });
 }
 
-function getChartTickIndexes(rows, chartRange) {
+function getChartTickIndexes(rows, chartRange, width) {
   if (!rows.length) return [];
 
   const tickCounts = {
@@ -320,7 +320,7 @@ function getChartTickIndexes(rows, chartRange) {
     year: 12
   };
 
-  const tickCount = Math.min(tickCounts[chartRange] || 7, rows.length);
+  const tickCount = Math.min(tickCounts[chartRange] || 7, Math.max(2, Math.floor(width / 72)), rows.length);
   const lastIndex = rows.length - 1;
 
   return Array.from({ length: tickCount }, (_, index) =>
@@ -392,6 +392,16 @@ export default function Sales() {
   const [queryText, setQueryText] = useState("");
   const [timeframe, setTimeframe] = useState("30");
   const [saleTypeFilter, setSaleTypeFilter] = useState("All sales");
+  const [chartPanel, setChartPanel] = useState(null);
+  const [chartWidth, setChartWidth] = useState(500);
+  useEffect(() => {
+    if (!chartPanel) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setChartWidth(Math.max(280, Math.floor(entry.contentRect.width)));
+    });
+    observer.observe(chartPanel);
+    return () => observer.disconnect();
+  }, [chartPanel]);
   const [chartRange, setChartRange] = useState("week");
   const [statusMessage, setStatusMessage] = useState("");
   const [showGuide, setShowGuide] = useState(false);
@@ -510,15 +520,6 @@ export default function Sales() {
     loadSquareStatus();
   }, [user?.uid]);
 
-  useEffect(() => {
-    if (!user?.uid) return;
-
-    const guideHidden = localStorage.getItem("hideModuleGuide_sales") === "true";
-
-    if (!guideHidden) {
-      setShowGuide(true);
-    }
-  }, [user?.uid]);
 
   useEffect(() => {
     if (!user?.uid) return;
@@ -970,19 +971,18 @@ export default function Sales() {
           </div>
 
           {chartRows.length ? (
-            <div className="salesLineChart salesChartWrapper">
+            <div ref={setChartPanel} className="salesLineChart salesChartWrapper">
               {(() => {
                 const chartHeight = 300;
-                const chartWidth = 1000;
                 const paddingLeft = 58;
-                const paddingRight = 22;
+                const paddingRight = 32;
                 const paddingTop = 24;
                 const paddingBottom = 42;
                 const highestValue = Math.max(...chartRows.map((row) => row.total), 0);
                 const maxValue = Math.max(highestValue, 100);
                 const yTicks = buildYAxisTicks(maxValue);
                 const yMax = Math.max(...yTicks, 100);
-                const tickIndexes = getChartTickIndexes(chartRows, chartRange);
+                const tickIndexes = getChartTickIndexes(chartRows, chartRange, chartWidth);
 
                 const plotWidth = chartWidth - paddingLeft - paddingRight;
                 const plotHeight = chartHeight - paddingTop - paddingBottom;

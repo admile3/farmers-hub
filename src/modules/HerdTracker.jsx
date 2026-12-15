@@ -387,12 +387,6 @@ export default function HerdTracker() {
     loadData();
   }, []);
 
-  useEffect(() => {
-    const guideHidden =
-      localStorage.getItem("hideModuleGuide_herd-tracker") === "true";
-
-    if (!guideHidden) setShowGuide(true);
-  }, []);
 
   const selectedAnimal = useMemo(() => {
     return animals.find((animal) => animal.id === selectedAnimalId) || null;

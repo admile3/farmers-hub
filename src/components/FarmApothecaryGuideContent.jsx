@@ -92,7 +92,7 @@ export default function FarmApothecaryGuideContent() {
           <h3>Send finished products forward.</h3>
           <p>
             Finished products can be added to Products & Pricing or sent directly to
-            Inventory using the same pattern as other Farmers Hub modules.
+            Inventory using the same pattern as other Market Vendor Toolkit modules.
           </p>
         </div>
 

@@ -101,18 +101,6 @@ export default function Lists() {
     return () => window.clearTimeout(timer);
   }, [statusMessage]);
 
-  useEffect(() => {
-    if (!user) return;
-
-    window.localStorage.removeItem("farmersHubListsGuideSeen");
-
-    const guideHidden =
-      window.localStorage.getItem("hideModuleGuide_lists") === "true";
-
-    if (!guideHidden) {
-      setIsGuideOpen(true);
-    }
-  }, [user]);
 
   async function loadLists() {
     if (!user) return;
@@ -176,7 +164,7 @@ export default function Lists() {
     }
 
     if (!user) {
-      setStatusMessage("Sign in from the Farmers Hub sidebar to save lists.");
+      setStatusMessage("Sign in from the Market Vendor Toolkit sidebar to save lists.");
       return false;
     }
 
@@ -351,7 +339,7 @@ export default function Lists() {
         <ModuleHero
           eyebrow="Lists"
           title="Create reusable checklists for your vendor workflows."
-          description="Sign in to save market prep, production, shopping, permits, delivery, and idea lists to your Farmers Hub account."
+          description="Sign in to save market prep, production, shopping, permits, delivery, and idea lists to your Market Vendor Toolkit account."
           icon={ClipboardList}
           accent="lists"
           className="listsHero"
