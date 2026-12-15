@@ -495,15 +495,20 @@ function TrialSignupBox() {
   const [showPassword, setShowPassword] = useState(false);
   const [authActionLoading, setAuthActionLoading] = useState("");
   const [authError, setAuthError] = useState("");
+  const [googleError, setGoogleError] = useState("");
+
+  useEffect(() => {
+    setGoogleError("");
+  }, [authMode]);
 
   async function handleGoogle() {
     try {
       setAuthError("");
+      setGoogleError("");
       setAuthActionLoading("google");
       await loginWithGoogle();
     } catch (error) {
-      console.error("Google sign-in error:", error);
-      setAuthError(friendlyAuthError(error));
+      setGoogleError(error?.code || "unknown");
     } finally {
       setAuthActionLoading("");
     }
@@ -514,6 +519,7 @@ function TrialSignupBox() {
 
     try {
       setAuthError("");
+      setGoogleError("");
       setAuthActionLoading("email");
 
       if (authMode === "create") {
@@ -553,6 +559,26 @@ function TrialSignupBox() {
         <LogIn size={16} />
         {authActionLoading === "google" ? "Opening Google..." : "Continue with Google"}
       </button>
+
+      {googleError && (
+        <p role="alert" className="googleSignInError">
+          {googleError === "auth/unauthorized-domain" ? (
+            <>
+              Google sign-in isn’t enabled at this address.{" "}
+              <a href="https://farmers-hub-inky.vercel.app/">Open the live Market Vendor Toolkit</a>
+              {" "}and choose Continue with Google there.
+            </>
+          ) : googleError === "auth/popup-blocked" ? (
+            "Allow pop-ups for this site, then try Google sign-in again."
+          ) : googleError === "auth/popup-closed-by-user" ? (
+            "The Google window closed before sign-in finished. Choose Continue with Google to reopen it."
+          ) : googleError === "auth/network-request-failed" ? (
+            "Couldn’t connect to Google. Check your connection and try again."
+          ) : (
+            "Google sign-in couldn’t finish. Try again or use email below."
+          )}
+        </p>
+      )}
 
       <form className="trialEmailForm" onSubmit={handleEmailAuth}>
         <label>
@@ -817,7 +843,7 @@ function WelcomePricingModal({ onClose }) {
 
   return (
     <div className="pricingModalOverlay">
-      <div className="pricingModal pricingModalCompact">
+      <div className="pricingModal pricingModalCompact" role="dialog" aria-modal="true" aria-label="Welcome to Market Vendor Toolkit">
         <button className="modalCloseButton" aria-label="Close welcome" type="button" onClick={onClose}>
           <X size={18} />
         </button>
