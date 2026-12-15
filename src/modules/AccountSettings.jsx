@@ -214,6 +214,9 @@ export default function AccountSettings() {
         settings
       });
 
+      // An explicit account preference replaces this device's sidebar override.
+      localStorage.removeItem("toolkitDensity_" + user.uid);
+      window.dispatchEvent(new Event("toolkitDensityChanged"));
       await refreshAccountProfile();
 
       setSavedSnapshot(
@@ -513,6 +516,7 @@ export default function AccountSettings() {
               className={`accountChoiceCard ${
                 settings.dashboardDensity === "comfortable" ? "selected" : ""
               }`}
+              aria-pressed={settings.dashboardDensity === "comfortable"}
               onClick={() => updateSetting("dashboardDensity", "comfortable")}
             >
               <Settings2 size={18} />
@@ -525,6 +529,7 @@ export default function AccountSettings() {
               className={`accountChoiceCard ${
                 settings.dashboardDensity === "compact" ? "selected" : ""
               }`}
+              aria-pressed={settings.dashboardDensity === "compact"}
               onClick={() => updateSetting("dashboardDensity", "compact")}
             >
               <LayoutDashboard size={18} />

@@ -1043,17 +1043,6 @@ function AccountStatusCard({ compact = false }) {
 function AppShell({ children }) {
   const { user, accountProfile, authLoading, accountLoading } = useAuth();
 
-  if (authLoading || accountLoading) {
-    return (
-      <div className="appLoadingScreen">
-        <div className="appLoadingCard">
-          <h2>Loading Market Vendor Toolkit...</h2>
-          <p>Checking your account and workspace settings.</p>
-        </div>
-      </div>
-    );
-  }
-
   const location = useLocation();
   const [mobileModulesOpen, setMobileModulesOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(() => {
@@ -1061,10 +1050,22 @@ function AppShell({ children }) {
     return window.localStorage.getItem("marketVendorSidebarHidden") === "true";
   });
 
-  const densityClass =
-    accountProfile?.settings?.dashboardDensity === "compact"
-      ? "compactDensity"
-      : "comfortableDensity";
+  const densityKey = "toolkitDensity_" + (user?.uid || "guest");
+  const [deviceDensity, setDeviceDensity] = useState(() => localStorage.getItem(densityKey));
+  useEffect(() => {
+    const syncDensity = () => setDeviceDensity(localStorage.getItem(densityKey));
+    syncDensity();
+    window.addEventListener("toolkitDensityChanged", syncDensity);
+    return () => window.removeEventListener("toolkitDensityChanged", syncDensity);
+  }, [densityKey]);
+  const compact = (deviceDensity || accountProfile?.settings?.dashboardDensity) === "compact";
+  const densityClass = compact ? "compactDensity" : "comfortableDensity";
+
+  function toggleDensity() {
+    const next = compact ? "comfortable" : "compact";
+    localStorage.setItem(densityKey, next);
+    setDeviceDensity(next);
+  }
 
   const currentTitle = getCurrentModuleTitle(location.pathname);
   useEffect(() => {
@@ -1085,6 +1086,17 @@ function AppShell({ children }) {
       sidebarHidden ? "true" : "false"
     );
   }, [sidebarHidden]);
+
+  if (authLoading || accountLoading) {
+    return (
+      <div className="appLoadingScreen">
+        <div className="appLoadingCard">
+          <h2>Loading Market Vendor Toolkit...</h2>
+          <p>Checking your account and workspace settings.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`app ${densityClass} ${sidebarHidden ? "sidebarHidden" : ""}`}>
@@ -1128,16 +1140,23 @@ function AppShell({ children }) {
             </div>
           </GuardedLink>
 
-          <button
-            className="sidebarHideButton appSidebarHideButton"
-            type="button"
-            onClick={() => setSidebarHidden(true)}
-            aria-label="Hide left toolbar"
-            title="Hide toolbar"
-          >
-            <EyeOff size={15} />
-            <span>Hide</span>
-          </button>
+          <div className="sidebarViewControls">
+            <button type="button" className="appSidebarHideButton"
+              aria-pressed={compact} onClick={toggleDensity}
+              title="Toggle compact spacing on this device">
+              {compact && <span aria-hidden="true">✓</span>} Compact
+            </button>
+            <button
+              className="sidebarHideButton appSidebarHideButton"
+              type="button"
+              onClick={() => setSidebarHidden(true)}
+              aria-label="Hide left toolbar"
+              title="Hide toolbar"
+            >
+              <EyeOff size={15} />
+              <span>Hide</span>
+            </button>
+          </div>
         </div>
 
         <div className="appSidebarScroll">
@@ -1145,6 +1164,12 @@ function AppShell({ children }) {
             id="market-vendor-toolkit-mobile-nav"
             className={`nav modernNav ${mobileModulesOpen ? "mobileOpen" : ""}`}
           >
+            {mobileModulesOpen && (
+              <button type="button" className="secondaryButton mobileDensityButton"
+                onClick={toggleDensity} aria-pressed={compact}>
+                {compact && <span aria-hidden="true">✓</span>} Compact
+              </button>
+            )}
             <GuardedLink
               to="/"
               className={`navLink modernNavLink dashboardNav ${

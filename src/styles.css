@@ -14457,6 +14457,7 @@ tr:last-child td {
 
 .sidebarAccountHeader {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   gap: 8px;
@@ -14470,8 +14471,12 @@ tr:last-child td {
 .sidebarAccountHeader .accountStatusPill {
   margin: 0 !important;
   width: fit-content !important;
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
 }
+
+.sidebarUserRow > div {min-width: 0; overflow-wrap: anywhere}
+.sidebarUserRow > div:first-child {flex-shrink: 0}
 
 .sidebarUserRow {
   align-items: center !important;
@@ -14531,7 +14536,7 @@ tr:last-child td {
   font-weight: 900;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1050px) {
   .appSidebar.modernSidebar,
   .modernSidebar.appSidebar {
     height: auto !important;
@@ -15304,3 +15309,32 @@ tr:last-child td {
 .salesFilterGrid label, .salesFilterGrid select {min-width:0; max-width:100%}
 .toolkitShortcutHeader {display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:16px; font-size:15px}
 .toolkitShortcutHeader a {color:#34552d; font-weight:600}
+
+.sidebarViewControls {display:grid; grid-template-columns: 1.3fr 1fr; gap:8px}
+.sidebarViewControls button[aria-pressed=true] {background:white !important; color:#264627 !important}
+.sidebarAccountCard .sidebarAccountButton {padding-inline:4px !important; gap:4px}
+.sidebarAccountButton svg {flex-shrink:0}
+.accountChoiceCard[aria-pressed=true] {background:#edf4e9; box-shadow:inset 0 0 0 2px #36582a}
+.compactDensity .appSidebarScroll .modernNav {gap:2px !important}
+.compactDensity .appSidebarScroll .modernNavLink {padding-block:5px !important; min-height:30px !important}
+.compactDensity .dashboardWorkspaceGrid,
+.compactDensity .dashboardCustomStatGrid,
+.compactDensity .hubStatGrid,
+.compactDensity .modulePage,
+.compactDensity .toolkitQuick {gap:8px !important}
+.compactDensity .modulePage .workspacePanel,
+.compactDensity .dashboardPanel,
+.compactDensity .appSidebarAccount .sidebarAccountCard,
+.compactDensity .farmhubModuleHero {padding:12px !important}
+.compactDensity .farmhubModuleHero,
+.compactDensity .hubStatGrid,
+.compactDensity .toolkitQuick {margin-block:8px !important}
+.compactDensity .hubStatCard,
+.compactDensity .toolkitTool .dashboardWorkspaceCard,
+.compactDensity .toolkitQuick a {padding-block:7px !important; min-height:44px !important}
+.compactDensity .dashboardWorkspaceText p {display:none}
+.compactDensity .dashboardWorkspaceIcon {width:32px; height:32px}
+.mobileDensityButton[aria-pressed=true] {background:#e2ecd9; color:#243f20}
+@media (max-width:1050px) {
+  .compactDensity .appSidebarScroll .modernNavLink {min-height:44px !important}
+}
