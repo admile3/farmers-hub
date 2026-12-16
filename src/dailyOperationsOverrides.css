@@ -182,33 +182,6 @@
   }
 }
 
-@media print {
-  .dailyOpsWorkspaceShell > .farmhubModuleHero,
-  .dailyOpsWorkspaceShell > .moduleShortcuts,
-  .dailyOpsWorkspaceContent .dailyOperationsPage > :not(.dailyOpsPrintTag) {
-    display: none !important;
-  }
-
-  .dailyOpsWorkspaceShell,
-  .dailyOpsWorkspaceContent,
-  .dailyOperationsPage {
-    display: block !important;
-    width: auto !important;
-    height: auto !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-
-  .dailyOperationsPage .dailyOpsPrintTag {
-    display: grid !important;
-    position: fixed !important;
-    inset: 0 !important;
-    margin: auto !important;
-    break-inside: avoid !important;
-    page-break-inside: avoid !important;
-  }
-}
 
 .dailyOpsWorkspaceShell, .dailyOperationsPage { gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .dailyOpsWorkspaceContent { min-width: 0; overflow-wrap: anywhere; }

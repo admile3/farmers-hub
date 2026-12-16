@@ -1,29 +1,28 @@
-.dailyOpsPrintTag .dailyOpsBarcodeSvg {
-  display: none !important;
-}
-
-.dailyOpsQrCode {
-  display: block;
-  width: 150px;
-  height: 150px;
-  background: #fff;
-  shape-rendering: crispEdges;
-}
-
 @media print {
-  .dailyOpsPrintTag {
-    grid-template-rows: auto auto 1fr auto;
+  /* The tag is a direct child of body, outside the app's print layout. */
+  body:has(> .dailyOpsPrintTag) > :not(.dailyOpsPrintTag) {
+    display: none !important;
   }
 
-  .dailyOpsPrintTag .dailyOpsQrCode {
-    width: 1.12in !important;
-    height: 1.12in !important;
-    max-width: 1.12in;
-    max-height: 1.12in;
-    background: #fff;
+  body > .dailyOpsPrintTag {
+    display: grid;
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: 3in;
+    height: 2in;
+    padding: .06in;
+    box-sizing: border-box;
+    align-content: center;
+    justify-items: center;
+    text-align: center;
+    background: white;
+    color: black;
+    font: 700 9pt/1.1 sans-serif;
+    overflow-wrap: anywhere;
   }
 
-  .dailyOpsPrintTag code {
-    margin-top: 0.02in;
-  }
+  .dailyOpsPrintTag strong { font-size: 14pt; }
+  .dailyOpsPrintTag svg { width: 1.12in; height: 1.12in; }
+  .dailyOpsPrintTag code { font: 9pt/1 monospace; }
 }
