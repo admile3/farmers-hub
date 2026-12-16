@@ -5114,25 +5114,6 @@ tr:last-child td {
   scrollbar-gutter: stable;
 }
 
-.ordersEditorModal::-webkit-scrollbar,
-.ordersEditorPanel::-webkit-scrollbar {
-  width: 10px;
-}
-
-.ordersEditorModal::-webkit-scrollbar-track,
-.ordersEditorPanel::-webkit-scrollbar-track {
-  margin: 18px 0;
-  background: transparent;
-}
-
-.ordersEditorModal::-webkit-scrollbar-thumb,
-.ordersEditorPanel::-webkit-scrollbar-thumb {
-  border: 3px solid transparent;
-  border-radius: 999px;
-  background-clip: content-box;
-  background-color: rgba(80, 71, 51, 0.42);
-}
-
 .ordersFloatingSaveBar {
   position: sticky;
   top: 12px;
@@ -15908,3 +15889,57 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
   .permitGrantModule .permitModalActions { flex-wrap:wrap; }
 }
 .permitGrantModule .permitDateKind { display:block; font-size:.75rem; margin-top:3px; }
+
+/* Keep the scroll surface inside the frame in record, list and calendar dialogs. */
+.permitModal {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: calc(100dvh - 48px);
+}
+.permitModal > .permitModalHeader { flex: none; }
+.permitModal > :is(.permitModalForm, .calendarEventDetail) {
+  min-height: 0;
+  overflow: auto;
+  margin: 4px 5px 14px 0;
+  padding-block: 14px 8px;
+  --popup-track-inset: 4px;
+}
+
+/* Native scrolling keeps wheel, touch, keyboard and system contrast behavior. */
+:is(.permitModalForm, .calendarEventDetail, .moduleGuideBody, .pricingModalScroll,
+    .inventoryModalForm, .inventoryModal, .customersModal, .ordersEditorModal,
+    .ordersEditorPanel, .dailyOpsModal, .bakingModeModal, .pantryEditModal,
+    .productionCompletionModal, .flowerPromptModal, .dashboardStatPickerModal,
+    .moduleModalCard, .guide-modal, .unsavedChangesModal, .unsavedPrompt, dialog) {
+  overscroll-behavior: contain;
+
+  @media (forced-colors: none) {
+    @supports not selector(::-webkit-scrollbar) {
+      scrollbar-width: thin;
+      scrollbar-color: #788b70 transparent;
+    }
+    &::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+    &::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+    &::-webkit-scrollbar-track {
+      margin: var(--popup-track-inset, 20px);
+      background: transparent;
+    }
+    &::-webkit-scrollbar-thumb {
+      min-height: 36px;
+      border: 3px solid transparent;
+      border-radius: 999px;
+      background: #788b70 padding-box;
+    }
+    &::-webkit-scrollbar-thumb:hover { background-color: #526b47; }
+    &::-webkit-scrollbar-thumb:active { background-color: #38582b; }
+    &::-webkit-scrollbar-corner { background: transparent; }
+  }
+}
+
+@media screen {
+  html:has(.permitModalOverlay, .inventoryModalOverlay, .dailyOpsModalOverlay,
+           .ordersEditorOverlay, .pricingModalOverlay, dialog:modal) {
+    overflow: hidden;
+  }
+}
