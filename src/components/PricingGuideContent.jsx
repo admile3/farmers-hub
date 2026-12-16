@@ -247,8 +247,9 @@ export default function PricingGuideContent() {
           <span className="moduleGuideStepNumber">Step 6</span>
           <h3>Save and manage products.</h3>
           <p>
-            Save products to your directory, search existing products, filter by category or status,
-            and update pricing as costs change.
+            Choose Needs pricing to find products missing a positive unit cost or retail price.
+            Retail below cost shows items selling at a loss. To check stock, open a
+            product’s menu and choose Search inventory. The search uses the product name.
           </p>
         </div>
 

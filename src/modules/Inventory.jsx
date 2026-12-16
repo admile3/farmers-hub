@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
@@ -513,7 +514,8 @@ export default function Inventory() {
   const [existingItemSearch, setExistingItemSearch] = useState("");
   const [selectedExistingItemId, setSelectedExistingItemId] = useState("");
   const [selectedDirectoryVariantId, setSelectedDirectoryVariantId] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
+  const { state } = useLocation();
+  const [searchTerm, setSearchTerm] = useState(state?.productSearch || "");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [locationFilter, setLocationFilter] = useState("All");

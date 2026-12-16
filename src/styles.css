@@ -15636,3 +15636,34 @@ tr:last-child td {
   .ordersModule .ordersLineRow .iconButton {width:44px}
   .ordersModule .ordersSubPanel .workspaceHeader h3 {font-size:1rem}
 }
+
+.pricingPage .pricingProductDetailsPanel {scroll-margin-top:84px}
+.pricingPage .pricingProductDetailsGrid {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; align-items:end
+}
+.pricingProductDetailsGrid > *, .pricingProductDetailsGrid :is(select,input,.moneyInputWrap) {min-width:0; max-width:100%}
+.priceReview {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:16px 0}
+.priceReview > div {display:grid; align-content:start; gap:4px; padding:14px; background:#edf3e7; border-radius:14px; overflow-wrap:anywhere}
+.priceReview b {font-size:1.35rem}
+.priceReview span {font-size:.875rem}
+.priceReview .priceLoss {background:#fff1e8; color:#913718}
+.productExtras summary {color:#34552d; font-weight:700; cursor:pointer; padding:14px 0}
+@media(max-width:1100px) {
+  .pricingPage .pricingProductDetailsGrid {grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
+}
+@media(max-width:650px) {
+  .pricingProductDetailsGrid > label:first-child {grid-column:1/-1}
+  .pricingProductDetailsGrid :is(input,select) {font-size:16px; min-height:44px; padding-inline:7px}
+  .priceReview {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .priceReview > div {padding:10px}
+  .priceReview > div:first-child {grid-column:1/-1}
+}
+.pricingProductDetailsGrid > label {display:grid; gap:6px; font-size:.85rem; font-weight:700}
+.pricingProductDetailsGrid .moneyInputWrap input {padding-left:26px}
+@media(max-width:650px) {
+  .pricingDirectoryPanel .farmhubWorkspaceActions {display:grid; grid-template-columns:1fr 1fr}
+  .pricingDirectoryPanel .farmhubFilterBar {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+  .pricingDirectoryPanel .farmhubFilterSearch, .pricingDirectoryPanel .farmhubFilterControl:nth-child(2) {grid-column:1/-1}
+  .pricingDirectoryPanel .farmhubFilterControl {min-width:0}
+  .pricingDirectoryPanel .farmhubFilterControl select {width:100%; min-width:0; padding-inline:7px}
+}
