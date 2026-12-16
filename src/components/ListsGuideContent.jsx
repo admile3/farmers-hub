@@ -27,7 +27,7 @@ export default function ListsGuideContent() {
           <h3>Start with your list dashboard.</h3>
           <p>
             The dashboard shows how many lists you have, how many checklist items
-            are saved, how many are completed, and your overall progress.
+            are saved, how many are completed, and your overall progress. Choose Unfinished, Completed or Empty to filter saved lists. Totals cover all lists.
           </p>
         </div>
 
@@ -135,7 +135,7 @@ export default function ListsGuideContent() {
           <h3>Check items off as you work.</h3>
           <p>
             Click the check circle or item name to mark an item complete. The
-            list progress updates automatically.
+            list progress updates automatically. Choose Reset Checks to uncheck completed items and reuse the list.
           </p>
         </div>
 

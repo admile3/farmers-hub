@@ -1,5 +1,6 @@
 import {
   collection,
+  writeBatch,
   deleteDoc,
   doc,
   getDoc,
@@ -135,4 +136,16 @@ export async function updateListItem(userId, listId, itemId, updates) {
 
 export async function deleteListItem(userId, listId, itemId) {
   await deleteDoc(doc(db, "users", userId, "lists", listId, "items", itemId));
+}
+
+export async function resetListChecks(userId, listId, items) {
+  const batch = writeBatch(db);
+  for (const item of items) {
+    if (!item.checked) continue;
+    batch.update(doc(listItemsCollection(userId, listId), item.id), {
+      checked: false,
+      updatedAt: serverTimestamp()
+    });
+  }
+  await batch.commit();
 }

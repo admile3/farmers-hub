@@ -15849,3 +15849,27 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
 .calendarModule .calendarMainPanel .farmhubWorkspaceHeader,
 .calendarModule .calendarMainPanel .farmhubWorkspaceToolbar { margin:0; padding:0; min-width:0; }
 .calendarModule .calendarMainPanel .farmhubWorkspaceBody { grid-column:1/-1; min-width:0; margin:0; padding:0; }
+
+.listsSharedModule .listsGrid { grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr)); gap:12px; }
+.listsSharedModule .listCard { gap:10px; padding:15px; align-content:start; overflow-wrap:anywhere; }
+.listsSharedModule .listCard h3, .listsSharedModule .listCard p { margin:0; }
+.listsSharedModule .listsGrid .permitEmptyState { grid-column:1/-1; }
+.listsSharedModule .listDetailHeader { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-start; }
+.listsSharedModule .listDetailHeader .danger { margin-left:auto; }
+.listsSharedModule .listItemNameButton, .listsSharedModule .listDetailHero { overflow-wrap:anywhere; min-width:0; }
+.listsSharedModule .listAddItemPanel input, .listsSharedModule .permitSearch input { min-width:0; width:100%; }
+.listsSharedModule .listAddItemPanel input:focus-visible { outline:2px solid var(--green); }
+.listsSharedModule .listItem { padding:7px 10px; }
+.listsSharedModule .listItemsPanel { gap:7px; }
+.listsSharedModule button:disabled { opacity:.55; cursor:default; }
+.listsSharedModule .listsFilterBar { display:flex; flex-wrap:wrap; justify-content:space-between; padding:14px 16px; gap:10px; }
+.listsSharedModule .listsFilterBar h3, .listsSharedModule .listsFilterBar p { margin:0; }
+.listsSharedModule .listsFilterBar small { color:var(--muted); font-size:.8rem; font-weight:500; margin-left:6px; }
+.listsSharedModule .listsFilterBar .permitSearch { flex:1 1 220px; max-width:440px; min-width:0; min-height:40px; }
+@media (max-width:440px) {
+  .listsSharedModule .listBackSuffix { display:none; }
+  .listsSharedModule .listDetailHeader .secondaryButton { padding:0 7px; font-size:13px; gap:4px; }
+  .listsSharedModule .listDetailHeader { gap:5px; }
+  .listsSharedModule .listDetailHero, .listsSharedModule .listProgressCard { padding:14px; gap:8px; }
+  .listsSharedModule .listAddItemPanel button { width:100%; justify-content:center; }
+}
