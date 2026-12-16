@@ -15873,3 +15873,38 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
   .listsSharedModule .listDetailHero, .listsSharedModule .listProgressCard { padding:14px; gap:8px; }
   .listsSharedModule .listAddItemPanel button { width:100%; justify-content:center; }
 }
+
+.permitGrantModule .permitFilterPanelCompact .permitFilterBar {
+  grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)) !important; padding:0; border:0; box-shadow:none;
+}
+.permitGrantModule :is(.permitFilterBar,.permitModalForm) :is(label,input,select,textarea,.permitSearch) { min-width:0; max-width:100%; }
+.permitGrantModule :is(.permitFilterHeader,.permitRecordsHeader) { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.permitGrantModule .permitRecordsHeader > div { margin-right:auto; }
+.permitGrantModule .permitRecordsPanel { container-type:inline-size; min-width:0; }
+.permitGrantModule .permitTable { min-width:0; }
+.permitGrantModule :is(.permitTableHeader,.permitTableRow) {
+  grid-template-columns:1.5fr 1fr 1.2fr 1fr .8fr 90px 96px 108px 1.2fr 115px; gap:8px;
+}
+.permitGrantModule :is(.permitTableRow,.permitRecordCard,.permitModal) { overflow-wrap:anywhere; }
+.permitGrantModule .permitTableRow > span { min-width:0; }
+.permitGrantModule :is(.permitStatusPill,.permitTypePill,.permitPriorityPill) { white-space:normal; text-align:center; }
+.permitGrantModule .permitRecordCard { background:white; border:1px solid var(--border); border-radius:15px; padding:14px; display:grid; gap:12px; align-content:start; min-width:0; }
+.permitGrantModule :is(.permitRecordCardTop,.permitCardPills,.permitCardActions) { display:flex; gap:7px; align-items:center; flex-wrap:wrap; }
+.permitGrantModule .permitRecordCardTop { justify-content:space-between; }
+.permitGrantModule .permitCardTitle { font-size:1rem; }
+.permitGrantModule .permitRecordCard p { margin:3px 0 0; font-size:.85rem; color:var(--muted); }
+.permitGrantModule .permitCardDetails { display:grid; grid-template-columns:1fr 1fr; gap:9px; font-size:.85rem; }
+.permitGrantModule .permitCardDetails span { display:block; color:var(--muted); font-size:.78rem; }
+.permitGrantModule .permitCardActions { border-top:1px solid var(--border); padding-top:10px; }
+.permitGrantModule .permitSelectedFile button { margin-left:8px; background:none; border:0; text-decoration:underline; cursor:pointer; }
+@container (max-width:1199px) {
+  .permitGrantModule .permitTableDesktopWrap { display:none; }
+  .permitGrantModule .permitMobileCardList { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); }
+}
+@media(max-width:760px) {
+  .permitGrantModule .permitFilterPanelCompact .permitFilterBar { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  .permitGrantModule .permitSearch { grid-column:1/-1; }
+  .permitGrantModule .permitModalForm { grid-template-columns:minmax(0,1fr); }
+  .permitGrantModule .permitModalActions { flex-wrap:wrap; }
+}
+.permitGrantModule .permitDateKind { display:block; font-size:.75rem; margin-top:3px; }

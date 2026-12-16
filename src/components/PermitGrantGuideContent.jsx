@@ -105,8 +105,8 @@ export default function PermitGrantGuideContent() {
           <span className="moduleGuideStepNumber">Step 3</span>
           <h3>Watch deadline status.</h3>
           <p>
-            Use the dashboard cards to monitor active records, expiring items, expired records,
-            missing documents, and upcoming grant deadlines.
+            Due soon uses each record’s reminder window in days, weeks or months. Use the filters to find overdue records,
+            missing documents and upcoming deadlines. Reminders appear here in the tracker.
           </p>
         </div>
 
@@ -122,11 +122,11 @@ export default function PermitGrantGuideContent() {
 
             <div className="guideMiniGrid three">
               <div>
-                <span>Active</span>
+                <span>Approved or complete</span>
                 <strong>4</strong>
               </div>
               <div>
-                <span>Expiring</span>
+                <span>Due soon</span>
                 <strong>2</strong>
               </div>
               <div>
@@ -141,10 +141,10 @@ export default function PermitGrantGuideContent() {
       <section className="moduleGuideSection">
         <div className="moduleGuideStepText">
           <span className="moduleGuideStepNumber">Step 4</span>
-          <h3>Attach documents and links.</h3>
+          <h3>Save document references and links.</h3>
           <p>
-            Add application links, portal links, uploaded document names, or reference files
-            so everything related to the record stays easy to find.
+            Add a document link to reopen a file stored online. Selecting a local file saves only its name
+            for reference.
           </p>
         </div>
 
@@ -160,7 +160,7 @@ export default function PermitGrantGuideContent() {
 
             <div className="guideSavedRecipe">
               <strong>Home-Based Processor Permit.pdf</strong>
-              <span>Uploaded document attached to record</span>
+              <span>Document link saved</span>
             </div>
 
             <div className="guideSavedRecipe">
@@ -177,7 +177,7 @@ export default function PermitGrantGuideContent() {
           <h3>Search and filter records.</h3>
           <p>
             Use search, type filters, status filters, and record filters to quickly find
-            permits, grants, missing documents, expired records, or upcoming renewals.
+            permits, grants, missing documents, overdue records, or upcoming renewals.
           </p>
         </div>
 
@@ -254,7 +254,7 @@ export default function PermitGrantGuideContent() {
       <div className="moduleGuideTip permitGrantGuideTip">
         <AlertTriangle size={18} />
         <p>
-          Tip: keep renewal dates and document fields updated so this module works as a compliance reminder system, not just a file list.
+          Keep renewal dates current. Submitted and completed records show renewal dates only. Denied records have no pending deadline.
         </p>
       </div>
     </div>

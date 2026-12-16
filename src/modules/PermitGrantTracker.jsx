@@ -1,3 +1,5 @@
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
+import { getDueStatus, getRelevantDate, reminderAmount } from "../lib/permitDeadlines.js";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -6,7 +8,7 @@ import {
   Edit3,
   ExternalLink,
   FileText,
-  Filter,
+  RotateCcw,
   Plus,
   Save,
   Search,
@@ -135,10 +137,6 @@ const starterItems = [
   }
 ];
 
-function todayISO() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function makeId() {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
@@ -152,32 +150,13 @@ function createSampleItems() {
   );
 }
 
-function daysUntil(dateString) {
-  if (!dateString) return null;
-
-  const today = new Date(todayISO());
-  const date = new Date(dateString);
-  const diff = date.getTime() - today.getTime();
-
-  return Math.ceil(diff / (1000 * 60 * 60 * 24));
-}
-
-function getRelevantDate(item) {
-  if (item.status === "Approved" && item.renewalDate) return item.renewalDate;
-  if (item.renewalDate) return item.renewalDate;
-  return item.dueDate || "";
-}
-
-function getDueStatus(item) {
-  const relevantDate = getRelevantDate(item);
-  const days = daysUntil(relevantDate);
-
-  if (days === null) return { label: "No Date", tone: "neutral", days: null };
-  if (days < 0) return { label: "Expired", tone: "danger", days };
-  if (days === 0) return { label: "Due Today", tone: "danger", days };
-  if (days <= 7) return { label: `Due in ${days}d`, tone: "danger", days };
-  if (days <= 30) return { label: `In ${days}d`, tone: "warning", days };
-  return { label: `In ${days}d`, tone: "good", days };
+function safeLink(value) {
+  try {
+    const url = new URL(value);
+    return ["https:", "http:"].includes(url.protocol) ? url.href : "";
+  } catch {
+    return "";
+  }
 }
 
 function statusClass(status) {
@@ -188,8 +167,8 @@ function normalizeRecord(record) {
   return {
     ...blankRecord,
     ...record,
-    fee: record.fee === "" ? "" : Number(record.fee) || 0,
-    reminderAmount: Number(record.reminderAmount) || 30
+    fee: record.fee == null || record.fee === "" ? "" : Number(record.fee) || 0,
+    reminderAmount: reminderAmount(record.reminderAmount)
   };
 }
 
@@ -212,11 +191,11 @@ export default function PermitGrantTracker() {
   const [recordFilter, setRecordFilter] = useState("All Records");
   const [showGuide, setShowGuide] = useState(false);
 
-  function markPermitGrantDirty() {
+  function markPermitGrantDirty(draft) {
     markUnsaved({
       source: "Permit & Grant Tracker",
       onSave: async () => {
-        const saved = await saveRecord(editingRecord);
+        const saved = await saveRecord(draft);
 
         if (!saved) {
           throw new Error("Permit or grant record could not be saved.");
@@ -277,7 +256,7 @@ export default function PermitGrantTracker() {
           active: sum.active + (isActive ? 1 : 0),
           expiringSoon:
             sum.expiringSoon +
-            (dueStatus.days !== null && dueStatus.days >= 0 && dueStatus.days <= 30
+            (dueStatus.inWindow
               ? 1
               : 0),
           expired: sum.expired + (dueStatus.days !== null && dueStatus.days < 0 ? 1 : 0),
@@ -313,16 +292,12 @@ export default function PermitGrantTracker() {
 
       const matchesRecord =
         recordFilter === "All Records" ||
-        (recordFilter === "Expiring Soon" &&
-          dueStatus.days !== null &&
-          dueStatus.days >= 0 &&
-          dueStatus.days <= 30) ||
-        (recordFilter === "Expired" && dueStatus.days !== null && dueStatus.days < 0) ||
-        (recordFilter === "Missing Docs" && !item.documentName && !item.documentUrl) ||
-        (recordFilter === "Grants" && item.type === "Grant");
+        (recordFilter === "Due soon" && dueStatus.inWindow) ||
+        (recordFilter === "Overdue" && dueStatus.days !== null && dueStatus.days < 0) ||
+        (recordFilter === "Missing docs" && !item.documentName && !item.documentUrl);
 
       return matchesSearch && matchesType && matchesStatus && matchesRecord;
-    });
+    }).sort((a, b) => (getRelevantDate(a) || "9999").localeCompare(getRelevantDate(b) || "9999"));
   }, [items, searchTerm, typeFilter, statusFilter, recordFilter]);
 
   function openNewRecord() {
@@ -348,26 +323,9 @@ export default function PermitGrantTracker() {
   }
 
   function updateEditingRecord(field, value) {
-    markPermitGrantDirty();
-
-    setEditingRecord((current) => ({
-      ...current,
-      [field]: value
-    }));
-  }
-
-  function handleDocumentSelection(event) {
-    const file = event.target.files?.[0];
-
-    if (!file) return;
-
-    markPermitGrantDirty();
-
-    setEditingRecord((current) => ({
-      ...current,
-      documentName: file.name,
-      documentUrl: ""
-    }));
+    const draft = { ...editingRecord, [field]: value };
+    setEditingRecord(draft);
+    markPermitGrantDirty(draft);
   }
 
   async function saveRecord(record = editingRecord) {
@@ -376,8 +334,13 @@ export default function PermitGrantTracker() {
       return false;
     }
 
+    if ([record.link, record.documentUrl].some(value => value?.trim() && !safeLink(value))) {
+      setStatusMessage("Enter a full link beginning with https:// or http://.");
+      return false;
+    }
     const cleanRecord = normalizeRecord({
       ...record,
+      documentUrl: record.documentUrl?.trim() || "",
       name: record.name.trim(),
       agency: record.agency.trim(),
       link: record.link.trim(),
@@ -434,7 +397,7 @@ export default function PermitGrantTracker() {
   }
 
   async function loadSampleRecords() {
-    if (items.length > 0) {
+    if (user) {
       const confirmed = window.confirm(
         "This will add sample permit, insurance, and grant records. Continue?"
       );
@@ -464,6 +427,7 @@ export default function PermitGrantTracker() {
   }
 
   async function removeItem(id) {
+    if (!window.confirm("Delete this record permanently?")) return;
     if (!user) {
       setItems((current) => current.filter((item) => item.id !== id));
       setStatusMessage("Record deleted locally.");
@@ -484,7 +448,7 @@ export default function PermitGrantTracker() {
     return (
       <div className="modulePage permitGrantModule">
         <ModuleHero
-          eyebrow="Permits & Grants"
+          eyebrow="Planning"
           title="Sign in to save permits, grants, licenses, insurance, and renewals."
           description="Track required records, application links, documents, renewal dates, deadlines, and reminders in one organized workspace."
           accent="grant"
@@ -515,20 +479,13 @@ export default function PermitGrantTracker() {
       ) : null}
 
       <ModuleHero
-        eyebrow="Permits & Grants"
-        title="Track permits, grants, licenses, insurance, and renewal deadlines."
-        description="Keep required records, application links, documents, renewal dates, deadlines, and reminders in one place."
+        eyebrow="Planning"
+        title="Permit &amp; Grant Tracker"
+        description="Track applications, deadlines and renewals for your business."
         accent="grant"
         icon={ShieldCheck}
         className="permitGrantHero"
         actions={[
-          {
-            label: "Load Sample Records",
-            icon: FileText,
-            variant: "secondary",
-            onClick: loadSampleRecords,
-            disabled: saving
-          },
           {
             label: "Guide",
             icon: CircleHelp,
@@ -544,44 +501,44 @@ export default function PermitGrantTracker() {
         ]}
       />
 
-      <section className="hubStatGrid permitGrantStatGrid">
+      <ModuleShortcuts label="Record filters" items={[
+        ["All Records", FileText, items.length], ["Due soon", CalendarDays, summary.expiringSoon],
+        ["Overdue", AlertTriangle, summary.expired], ["Missing docs", Upload, summary.missingDocs]
+      ].map(([label, icon, count]) => ({
+        label, icon, count: loadingItems ? null : count,
+        pressed: recordFilter === label, onClick: () => setRecordFilter(label)
+      }))} />
+
+      <section className="hubStatGrid catalogStats" aria-label="All record totals">
         <StatCard
           icon={ShieldCheck}
-          label="Active"
+          label="Approved / complete"
           value={summary.active}
-          sub="Currently active"
+          sub="records"
           accent="market"
         />
 
         <StatCard
           icon={CalendarDays}
-          label="Expiring Soon"
+          label="Due soon"
           value={summary.expiringSoon}
-          sub="In reminder window"
+          sub="in reminder window"
           accent="sourdough"
         />
 
         <StatCard
           icon={AlertTriangle}
-          label="Expired"
+          label="Overdue"
           value={summary.expired}
-          sub="Overdue records"
+          sub="past deadline"
           accent="spice"
-        />
-
-        <StatCard
-          icon={Upload}
-          label="Missing Docs"
-          value={summary.missingDocs}
-          sub="Need upload"
-          accent="pricing"
         />
 
         <StatCard
           icon={FileText}
           label="Upcoming Grants"
           value={summary.upcomingGrants}
-          sub="Deadlines approaching"
+          sub="next 60 days"
           accent="grant"
         />
       </section>
@@ -592,7 +549,12 @@ export default function PermitGrantTracker() {
             <p className="eyebrow">Filters</p>
             <h3>Find Records</h3>
           </div>
-          <Filter size={18} />
+          <button type="button" className="secondaryButton compactButton" onClick={() => {
+            setSearchTerm("");
+            setTypeFilter("All Types");
+            setStatusFilter("All Statuses");
+            setRecordFilter("All Records");
+          }}><RotateCcw size={14}/> Clear filters</button>
         </div>
 
         <div className="permitFilterBar">
@@ -601,7 +563,7 @@ export default function PermitGrantTracker() {
             <input
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Search by name, agency, or notes..."
+              aria-label="Search records" placeholder="Name, agency or notes"
             />
           </div>
 
@@ -631,19 +593,6 @@ export default function PermitGrantTracker() {
             </select>
           </label>
 
-          <label>
-            <span>Record View</span>
-            <select
-              value={recordFilter}
-              onChange={(event) => setRecordFilter(event.target.value)}
-            >
-              <option>All Records</option>
-              <option>Expiring Soon</option>
-              <option>Expired</option>
-              <option>Missing Docs</option>
-              <option>Grants</option>
-            </select>
-          </label>
         </div>
       </section>
 
@@ -654,6 +603,9 @@ export default function PermitGrantTracker() {
             <h3>Records</h3>
           </div>
 
+          <button type="button" className="secondaryButton compactButton" disabled={saving} onClick={loadSampleRecords}>
+            <FileText size={14}/> Load Sample Records
+          </button>
           <span className="permitRecordsCount">
             {loadingItems
               ? "Loading..."
@@ -714,7 +666,7 @@ export default function PermitGrantTracker() {
                       </div>
 
                       <div>
-                        <span>Due / Renewal</span>
+                        <span>{relevantDate && relevantDate === item.renewalDate ? "Renewal" : "Deadline"}</span>
                         <strong>{relevantDate || "Not set"}</strong>
                       </div>
 
@@ -741,8 +693,8 @@ export default function PermitGrantTracker() {
                       {item.documentName || item.documentUrl ? (
                         <span className="permitDocument">
                           <FileText size={14} />
-                          {item.documentUrl ? (
-                            <a href={item.documentUrl} target="_blank" rel="noreferrer">
+                          {safeLink(item.documentUrl) ? (
+                            <a href={safeLink(item.documentUrl)} target="_blank" rel="noreferrer">
                               {item.documentName || "Open Document"}
                             </a>
                           ) : (
@@ -758,10 +710,10 @@ export default function PermitGrantTracker() {
                     </div>
 
                     <div className="permitCardActions">
-                      {item.link ? (
+                      {safeLink(item.link) ? (
                         <a
                           className="secondaryButton compactButton"
-                          href={item.link}
+                          href={safeLink(item.link)}
                           target="_blank"
                           rel="noreferrer"
                         >
@@ -802,8 +754,8 @@ export default function PermitGrantTracker() {
                   <span>Status</span>
                   <span>Priority</span>
                   <span>Issue</span>
-                  <span>Due / Renewal</span>
-                  <span>Reminder</span>
+                  <span>Next date</span>
+                  <span>Timing</span>
                   <span>Document</span>
                   <span>Actions</span>
                 </div>
@@ -843,7 +795,12 @@ export default function PermitGrantTracker() {
 
                       <span className="permitMuted">{item.issueDate || "—"}</span>
 
-                      <span className="permitMuted">{getRelevantDate(item) || "—"}</span>
+                      <span className="permitMuted">
+                        {getRelevantDate(item) || "—"}
+                        {getRelevantDate(item) && <small className="permitDateKind">
+                          {getRelevantDate(item) === item.renewalDate ? "Renewal" : "Deadline"}
+                        </small>}
+                      </span>
 
                       <span>
                         <span className={`permitDeadlinePill ${dueStatus.tone}`}>
@@ -860,8 +817,8 @@ export default function PermitGrantTracker() {
                         {item.documentName || item.documentUrl ? (
                           <span className="permitDocument">
                             <FileText size={14} />
-                            {item.documentUrl ? (
-                              <a href={item.documentUrl} target="_blank" rel="noreferrer">
+                            {safeLink(item.documentUrl) ? (
+                              <a href={safeLink(item.documentUrl)} target="_blank" rel="noreferrer">
                                 {item.documentName || "Open Document"}
                               </a>
                             ) : (
@@ -877,17 +834,17 @@ export default function PermitGrantTracker() {
                       </span>
 
                       <span className="permitActions">
-                        {item.link ? (
-                          <a href={item.link} target="_blank" rel="noreferrer">
+                        {safeLink(item.link) ? (
+                          <a aria-label={"Open link for " + item.name} href={safeLink(item.link)} target="_blank" rel="noreferrer">
                             <ExternalLink size={16} />
                           </a>
                         ) : null}
 
-                        <button type="button" onClick={() => openEditRecord(item)}>
+                        <button type="button" aria-label={"Edit " + item.name} onClick={() => openEditRecord(item)}>
                           <Edit3 size={16} />
                         </button>
 
-                        <button type="button" onClick={() => removeItem(item.id)}>
+                        <button type="button" aria-label={"Delete " + item.name} onClick={() => removeItem(item.id)}>
                           <Trash2 size={16} />
                         </button>
                       </span>
@@ -899,8 +856,7 @@ export default function PermitGrantTracker() {
           </>
         ) : (
           <div className="permitEmptyState">
-            No records yet. Add your first permit, grant, license, insurance,
-            or renewal, or load sample records to explore the tracker.
+            {items.length ? "No matching records. Try clearing the filters." : "Choose Add Record to start tracking a permit, grant or renewal."}
           </div>
         )}
       </section>
@@ -921,11 +877,11 @@ export default function PermitGrantTracker() {
             <div className="permitModalHeader">
               <h3>
                 {items.some((item) => item.id === editingRecord.id)
-                  ? "Edit Permit / Grant / Document"
-                  : "Add Permit / Grant / Document"}
+                  ? "Edit Record"
+                  : "Add Record"}
               </h3>
 
-              <button type="button" onClick={closeModal}>
+              <button type="button" aria-label="Close" onClick={closeModal}>
                 <X size={20} />
               </button>
             </div>
@@ -940,7 +896,7 @@ export default function PermitGrantTracker() {
               <label className="permitFull">
                 Name *
                 <input
-                  value={editingRecord.name}
+                  required autoFocus value={editingRecord.name}
                   onChange={(event) => updateEditingRecord("name", event.target.value)}
                   placeholder="e.g., Cottage Food License"
                 />
@@ -1063,7 +1019,7 @@ export default function PermitGrantTracker() {
                 Reminder Amount
                 <input
                   type="number"
-                  value={editingRecord.reminderAmount}
+                  min="0" step="1" value={editingRecord.reminderAmount}
                   onChange={(event) =>
                     updateEditingRecord("reminderAmount", event.target.value)
                   }
@@ -1087,7 +1043,7 @@ export default function PermitGrantTracker() {
               <label className="permitFull">
                 Link
                 <input
-                  value={editingRecord.link}
+                  type="url" pattern="https?://.+" title="Use a full http or https link" value={editingRecord.link}
                   onChange={(event) => updateEditingRecord("link", event.target.value)}
                   placeholder="Application, portal, or reference URL"
                 />
@@ -1103,11 +1059,21 @@ export default function PermitGrantTracker() {
               </label>
 
               <label className="permitFull">
-                Document Upload
-                <input type="file" onChange={handleDocumentSelection} />
+                Document link
+                <input type="url" pattern="https?://.+" title="Use a full http or https link" placeholder="https://…" value={editingRecord.documentUrl || ""}
+                  onChange={event => updateEditingRecord("documentUrl", event.target.value)} />
+              </label>
+              <label className="permitFull">
+                Document reference
+                <input type="file" onChange={event => {
+                  const file = event.target.files?.[0];
+                  if (file) updateEditingRecord("documentName", file.name);
+                }} />
+                <small>Only the filename is saved. Add a link above to open the document later.</small>
                 {editingRecord.documentName ? (
                   <span className="permitSelectedFile">
-                    Selected: {editingRecord.documentName}
+                    {editingRecord.documentName}
+                    <button type="button" onClick={() => updateEditingRecord("documentName", "")}>Clear name</button>
                   </span>
                 ) : null}
               </label>
