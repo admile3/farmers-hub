@@ -15,8 +15,8 @@ export default function SalesGuideContent() {
     <div className="moduleGuideContent salesGuideContent">
       <section className="moduleGuideIntro">
         <p>
-          Sales helps you track daily revenue, product-based sales, market totals,
-          completed order revenue, and sales trends across your farm business.
+          Choose Sale for a purchase or Daily total for unrecorded revenue. Tap today’s net
+          to review today’s records. Reports includes sales trends and Square imports.
         </p>
       </section>
 
@@ -194,10 +194,10 @@ export default function SalesGuideContent() {
       <section className="moduleGuideSection">
         <div className="moduleGuideStepText">
           <span className="moduleGuideStepNumber">Step 6</span>
-          <h3>Use Square imports later.</h3>
+          <h3>Import Square sales from Reports.</h3>
           <p>
-            Square integration can be added as a future upgrade to pull in daily,
-            weekly, or monthly sales totals once the core Sales records are working.
+            Connect your Square account and select the dates to import. Check the sales log
+            before entering any daily totals to avoid counting the same revenue twice.
           </p>
         </div>
 

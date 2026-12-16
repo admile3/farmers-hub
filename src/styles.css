@@ -15456,3 +15456,96 @@ tr:last-child td {
   }
   .compactDensity .toolkitTool .dashboardWorkspaceText h3 {font-size: .875rem; margin: 0}
 }
+
+/* Keep the entry controls and today's sales together at the market. */
+.salesDeskHeader, .salesEntryHeading, .salesLoadError {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+}
+.salesDeskHeader {
+  padding:16px 20px; background:white; border:1px solid var(--border);
+  border-top:5px solid #45693d; border-radius:18px; margin-bottom:12px;
+}
+.salesDeskHeader h2 {font:700 2rem/1.1 Georgia,serif; margin:0 0 4px}
+.salesDeskHeader span {color:var(--muted); font-size:.83rem}
+.salesToday {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-left:auto;
+  background:#f1f6ed; color:#203e1c; border:1px solid #dae6d4; padding:10px 14px;
+  border-radius:14px; text-align:left;
+}
+.salesToday strong {font-size:1.2rem; overflow-wrap:anywhere}
+.salesLoadError {margin-bottom:12px; color:#8c341c}
+.salesViews {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px;
+  padding:4px; background:#eeeee6; border-radius:16px; margin-bottom:14px;
+}
+.salesViews button {
+  background:transparent; color:#374935; border:0; border-radius:12px;
+  display:flex; align-items:center; justify-content:center; gap:7px;
+  font-weight:700; padding:8px; min-height:42px;
+}
+.salesViews button:hover {background:white}
+.salesViews button[aria-pressed=true] {background:#34552d; color:white}
+.salesModule .salesView-log {grid-template-columns:minmax(0,1fr)}
+.salesModule .salesEntryPanel {margin:0; min-inline-size:0; container-type:inline-size}
+.salesEntryHeading {margin-bottom:12px}
+.salesEntryHeading h3, .salesLineItemsHeader h4, .dailyEntryHint {margin:0}
+.salesLineItemsHeader {justify-content:space-between}
+.salesModule .salesLineItem {
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  background:#fafbf7; align-items:end;
+}
+.salesLineItem label {grid-column:span 3; min-width:0}
+.salesLineItem label:nth-of-type(n+3) {grid-column:span 2}
+.salesLineItem .salesLineTotal {grid-column:span 5; display:flex; justify-content:space-between; align-items:center}
+.salesLineItem .iconButton {justify-self:end; min-width:40px; min-height:40px}
+.salesModule .salesFormStack :is(input,select,textarea) {width:100%; min-width:0}
+.salesModule .salesFormStack label {min-width:0; display:grid; gap:4px}
+.salesModule .salesTotalBar {justify-content:space-between; background:#eef4e9}
+.salesModule .salesTotalBar > div {min-width:0; overflow-wrap:anywhere}
+.saleExtras summary {cursor:pointer; color:#34552d; padding:10px 0; font-size:.9rem; font-weight:700}
+.saleExtras .salesFormGrid {margin-bottom:12px}
+.dailyEntryHint {font-size:.9rem; color:var(--muted)}
+.salesModule .salesListItem button:first-child {min-width:0; overflow-wrap:anywhere}
+@container (min-width: 790px) {
+  .salesModule .salesLineItem {grid-template-columns:1.6fr 1.4fr .65fr .85fr .85fr 1fr 40px}
+  .salesModule .salesLineItem label:nth-of-type(n), .salesLineItem .salesLineTotal {grid-column:auto}
+  .salesLineItem .salesLineTotal {display:grid}
+}
+@media (max-width:1180px) {
+  .salesView-entry .salesDirectoryPanel {display:none}
+  .salesModule .salesFormGrid.three {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:640px) {
+  .salesDeskHeader {padding:10px; gap:6px}
+  .salesDeskHeader h2 {font-size:1.45rem}
+  .salesDeskHeader span {font-size:.74rem}
+  .salesDeskHeader .secondaryButton {padding:6px; min-height:44px; font-size:.8rem}
+  .salesDeskHeader .secondaryButton svg {display:none}
+  .salesToday {display:grid; gap:0; padding:6px 9px}
+  .salesToday strong {font-size:1rem}
+  .salesViews button {flex-direction:column; font-size:.8rem; gap:4px; padding:6px 1px}
+  .salesModule .salesEntryPanel {padding:12px}
+  .salesModule .salesFormStack {gap:9px}
+  .salesModule .salesFormGrid.three {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .salesFormGrid.three label:first-child {grid-column:1 / -1}
+  .salesModule .salesLineItem {padding:9px; gap:7px}
+  .salesLineItem label:first-child, .salesLineItem label:nth-child(2) {grid-column:1 / -1}
+  .salesLineItem .iconButton {min-width:44px; min-height:44px}
+  .salesModule .salesTotalBar {padding:10px; gap:8px}
+  .salesModule .salesTotalBar .primaryButton {width:100%}
+}
+.salesModule .salesTotalBar > div, .salesModule .salesListValue {display:grid; gap:3px}
+.salesModule .salesListValue {min-width:0}
+.salesModule .salesListItem .iconButton {width:44px; height:44px}
+.salesModule .salesFilterGrid .searchBox {width:100%; max-width:none}
+@media (max-width:900px) {
+  .salesModule .salesListItem {grid-template-columns:minmax(0,1fr) auto auto; gap:8px}
+  .salesModule .saleBasics {grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:8px}
+}
+@media (max-width:640px) {
+  .salesModule .salesTotalBar .primaryButton {width:auto; padding-inline:12px}
+  .salesModule .salesTotalBar > div {font-size:.9rem}
+  .salesModule .salesFormStack .saleBasics input {padding-inline:5px}
+  .salesModule .salesFormStack .saleBasics select {padding-inline:6px}
+  .salesModule .salesDeskHeader, .salesModule .salesViews {margin-bottom:0}
+}
