@@ -15461,17 +15461,6 @@ tr:last-child td {
   display:flex; align-items:center; justify-content:space-between; gap:12px;
 }
 .salesLoadError {margin-bottom:12px; color:#8c341c}
-.salesViews {
-  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px;
-  padding:4px; background:#eeeee6; border-radius:16px; margin-bottom:14px;
-}
-.salesViews button {
-  background:transparent; color:#374935; border:0; border-radius:12px;
-  display:flex; align-items:center; justify-content:center; gap:7px;
-  font-weight:700; padding:8px; min-height:42px;
-}
-.salesViews button:hover {background:white}
-.salesViews button[aria-pressed=true] {background:#34552d; color:white}
 .salesModule .salesView-log {grid-template-columns:minmax(0,1fr)}
 .salesModule .salesEntryPanel {margin:0; min-inline-size:0; container-type:inline-size}
 .salesEntryHeading {margin-bottom:12px}
@@ -15503,7 +15492,6 @@ tr:last-child td {
   .salesModule .salesFormGrid.three {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media (max-width:640px) {
-  .salesViews button {flex-direction:column; font-size:.8rem; gap:4px; padding:6px 1px}
   .salesModule .salesEntryPanel {padding:12px}
   .salesModule .salesFormStack {gap:9px}
   .salesModule .salesFormGrid.three {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -15527,7 +15515,6 @@ tr:last-child td {
   .salesModule .salesTotalBar > div {font-size:.9rem}
   .salesModule .salesFormStack .saleBasics input {padding-inline:5px}
   .salesModule .salesFormStack .saleBasics select {padding-inline:6px}
-  .salesModule .salesViews {margin-bottom:0}
 }
 
 .salesExport {
@@ -15545,15 +15532,6 @@ tr:last-child td {
 }
 
 /* Orders: open work first, then closest fulfillment date. */
-.orderQueues {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:14px}
-.orderQueues button {
-  display:flex; justify-content:space-between; align-items:center; gap:6px;
-  border:1px solid var(--border); background:white; color:#334829;
-  border-radius:14px; padding:12px 16px; font-weight:700; text-align:left;
-}
-.orderQueues button:hover {border-color:#54774b}
-.orderQueues button[aria-pressed=true] {color:white; background:#34552d}
-.orderQueues strong {font-size:1.25rem}
 .orderFilters {display:grid; grid-template-columns:minmax(0,1fr) minmax(145px,22%) auto; gap:10px; margin-bottom:12px}
 .orderFilters :is(input,select) {min-width:0; width:100%}
 .orderBlank {padding:24px; text-align:center}
@@ -15602,8 +15580,6 @@ tr:last-child td {
   .ordersModule .ordersSubPanel .workspaceHeader {flex-direction:row; align-items:center; margin:0}
   .orderOpen {grid-template-columns:1.3fr 1fr; gap:10px; padding:12px 4px}
   .orderOpen > svg {display:none}
-  .orderQueues {grid-template-columns:1fr 1fr; gap:6px}
-  .orderQueues button {padding:9px 12px; font-size:.9rem; min-height:44px}
   .orderFilters {grid-template-columns:minmax(0,1fr) auto}
   .orderFilters input {grid-column:1 / -1}
   .orderFilters :is(select,input,button) {min-height:44px}
@@ -15647,14 +15623,7 @@ tr:last-child td {
 }
 
 /* Inventory */
-.stockAlerts, .stockValues {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
-.stockAlerts button {
-  display:flex; gap:8px; align-items:center; padding:12px; border:1px solid var(--border);
-  border-radius:14px; color:var(--ink); background:white; font-weight:750; text-align:left
-}
-.stockAlerts strong {margin-left:auto; font-size:1.2rem}
-.stockAlerts button[aria-pressed=true] {background:#34552d; color:white}
-.stockAlerts button:hover {border-color:#34552d}
+.stockValues {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
 .stockValues {font-size:.875rem; color:var(--muted); padding:0 10px; overflow-wrap:anywhere}
 .stockValues strong {color:var(--ink)}
 .stockDirectory {container-type:inline-size; min-width:0}
@@ -15694,8 +15663,7 @@ tr:last-child td {
   .stockDirectory select {padding-inline:6px}
 }
 @media(max-width:1050px) {
-  .stockAlerts, .stockValues {grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px}
-  .stockAlerts button {padding:10px 8px; gap:5px; font-size:.87rem; min-height:44px}
+  .stockValues {grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px}
 }
 .inventoryModalForm .farmhubFormFieldLabel {align-items:flex-start}
 @media(max-width:640px) {
@@ -15709,9 +15677,7 @@ tr:last-child td {
 /* Market Prep Planner */
 .marketPrepPage .scrollAnchor {scroll-margin-top:80px}
 .marketPrepPage .moduleHero {margin-bottom:0}
-.prepLinks, .marketPrepPage .marketPrepAddProductForm, .prepEdit {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
-.prepLinks button {display:flex; align-items:center; justify-content:center; gap:8px; background:#edf3e7; border:1px solid #d4dfca; color:#274326; font-weight:750; padding:10px; border-radius:14px; min-height:44px}
-.prepLinks button:hover {background:#dce9d4}
+.marketPrepPage .marketPrepAddProductForm, .prepEdit {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
 .marketPrepPage summary {cursor:pointer; color:#34552d; font-weight:700; padding:10px 0}
 .marketPrepPage :is(.marketPrepSectionGrid,.prepLine,.prepEdit) :is(input:not([type=checkbox]),select,label) {min-width:0; width:100%; max-width:100%}
 .marketPrepPage :is(.marketPrepAddProductForm,.prepEdit,.prepLine) label {display:grid; gap:6px; font-size:.875rem; font-weight:700}
@@ -15739,8 +15705,6 @@ tr:last-child td {
   .marketPrepPage .marketPrepAddProductForm,.prepEdit {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:760px) {
-  .prepLinks {grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px}
-  .prepLinks button {padding:6px; font-size:.875rem}
   .prepLine {grid-template-columns:minmax(0,1fr) 100px; gap:10px}
   .prepTarget {grid-column:1/-1}
   .marketPrepPage .marketPrepSectionGrid > * {min-width:0}
@@ -15770,4 +15734,44 @@ tr:last-child td {
   .marketPrepPrintSection:last-child {break-inside:auto}
   .marketPrepPrintTable {font-size:10px !important; min-width:0 !important}
   .marketPrepPrintTable tr {break-inside:avoid}
+}
+
+/* Shared row below the module header */
+.moduleShortcuts {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-auto-rows:1fr;
+  gap:10px;
+}
+.moduleShortcuts button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:44px;
+  padding:5px 8px;
+  border:1px solid #bdcfb1;
+  border-radius:14px;
+  background:#e2ecd9;
+  color:#274326;
+  font-size:inherit;
+  font-weight:750;
+  line-height:1.15;
+  text-align:center;
+}
+.moduleShortcuts svg {flex:none}
+.moduleShortcuts strong {font-weight:800; font-variant-numeric:tabular-nums}
+.moduleShortcuts button:hover {background:#d6e6ca; border-color:#8da87b}
+.moduleShortcuts button[aria-pressed=true] {
+  background:#cbdfbc;
+  border-color:#719261;
+  box-shadow:inset 0 0 0 1px #719261;
+}
+.moduleShortcuts button:focus-visible {outline:3px solid #34552d; outline-offset:2px}
+@media(max-width:760px) {
+  .moduleShortcuts {grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px}
+  .moduleShortcuts button {font-size:.875rem; gap:5px; padding-inline:4px}
+}
+@media print {
+  .moduleShortcuts {display:none !important}
 }

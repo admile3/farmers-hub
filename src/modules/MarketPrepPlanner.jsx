@@ -1,3 +1,4 @@
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { localDateKey as todayISO } from "../lib/routines.js";
 import { marketPickups, prepReference } from "../lib/marketPrep.js";
 import { getInventoryItems } from "../services/inventoryService.js";
@@ -780,7 +781,7 @@ export default function MarketPrepPlanner() {
   const sectionCards = [
     { title: "Market Setup", icon: CalendarDays, ref: setupRef },
     { title: "Add Product", icon: Sprout, ref: forecastRef },
-    { title: `Packed ${packedCount}/${products.length}`, icon: PackageCheck, ref: packListRef },
+    { title: "Packed", count: `${packedCount}/${products.length}`, icon: PackageCheck, ref: packListRef },
     { title: "Saved Plans", icon: ClipboardList, ref: savedPlansRef }
   ];
 
@@ -838,13 +839,12 @@ export default function MarketPrepPlanner() {
         </div>
       ) : null}
 
-      <nav className="prepLinks marketPrepNoPrint" aria-label="Market prep sections">
-        {sectionCards.map(({ icon: Icon, title, ref }) => (
-          <button key={title} type="button" onClick={() => scrollToSection(ref)}>
-            <Icon size={16} />{title}
-          </button>
-        ))}
-      </nav>
+      <ModuleShortcuts
+        label="Market prep sections"
+        items={sectionCards.map(({ icon, title, count, ref }) => ({
+          label: title, icon, count, onClick: () => scrollToSection(ref)
+        }))}
+      />
 
       <section className="marketPrepNoPrint marketPrepTopGrid marketPrepSectionGrid">
         <div className="workspacePanel compactPanel scrollAnchor marketPrepPrintDetails" ref={setupRef}>

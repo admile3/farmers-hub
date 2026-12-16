@@ -1,3 +1,4 @@
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { daysUntil, bestByLabel } from "../lib/inventory.js";
 import { localDateKey } from "../lib/routines.js";
 import { useLocation } from "react-router-dom";
@@ -1161,19 +1162,21 @@ export default function Inventory() {
       />
 
       {loadFailed && <div role="alert">Inventory may be out of date. <button className="secondaryButton" onClick={loadInventoryItems}>Retry</button></div>}
-      <div className="stockAlerts" role="group" aria-label="Inventory alerts">
-        {[
+      <ModuleShortcuts
+        label="Inventory alerts"
+        items={[
           ["Low Stock", inventorySummary.lowStockItems, TrendingDown],
           ["Out of Stock", inventorySummary.outOfStockItems, PackageCheck],
           ["Use/Sell Soon", inventorySummary.useSellSoonItems, CalendarClock],
           ["Expired", inventorySummary.expiredItems, AlertCircle]
-        ].map(([label, count, Icon]) => (
-          <button key={label} type="button" aria-pressed={statusFilter === label}
-            onClick={() => setStatusFilter(statusFilter === label ? "All" : label)}>
-            <Icon size={17} /><span>{label}</span><strong>{loading || loadFailed ? "—" : count}</strong>
-          </button>
-        ))}
-      </div>
+        ].map(([label, count, icon]) => ({
+          label,
+          icon,
+          count: loading || loadFailed ? "—" : count,
+          pressed: statusFilter === label,
+          onClick: () => setStatusFilter(statusFilter === label ? "All" : label)
+        }))}
+      />
       {!loading && !loadFailed && <div className="stockValues">
         <span><strong>{inventorySummary.activeItems}</strong> active items</span>
         <span>Cost <strong>{formatCurrency(inventorySummary.totalValue)}</strong></span>

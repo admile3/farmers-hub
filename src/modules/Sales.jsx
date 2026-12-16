@@ -1,3 +1,4 @@
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { downloadSales } from "../lib/salesWorkbook";
 import { localDateKey } from "../lib/routines";
 import { enteredLines, lineError } from "../lib/saleEntry";
@@ -944,19 +945,20 @@ export default function Sales() {
         Sales couldn’t refresh. Figures may be out of date.{" "}
         <button className="secondaryButton" type="button" onClick={loadData}>Retry</button>
       </div>}
-      <nav className="salesViews" aria-label="Sales views">
-        {[
+      <ModuleShortcuts
+        label="Sales views"
+        items={[
           ["line-items", "Sale", Receipt],
           ["daily-total", "Daily total", CalendarDays],
           ["log", "Sales log", ClipboardList],
           ["reports", "Reports", BarChart3]
-        ].map(([key, label, Icon]) => (
-          <button type="button" key={key} aria-pressed={(view === "entry" ? activeMode : view) === key}
-            onClick={() => key === "log" || key === "reports" ? setView(key) : openEntry(key)}>
-            <Icon size={17} />{label}
-          </button>
-        ))}
-      </nav>
+        ].map(([key, label, icon]) => ({
+          label,
+          icon,
+          pressed: (view === "entry" ? activeMode : view) === key,
+          onClick: () => key === "log" || key === "reports" ? setView(key) : openEntry(key)
+        }))}
+      />
 
       {view === "reports" && <>
       <section className="hubStatGrid salesStatGrid salesSharedStatGrid">

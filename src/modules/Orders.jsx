@@ -1,9 +1,14 @@
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { localDateKey as todayString } from "../lib/routines";
 import { compareOrders, dueLabel, matchesQueue } from "../lib/orderQueue";
 import { useNewEntry } from "../lib/useNewEntry";
 import { useEffect, useMemo, useState } from "react";
 import {
+  CalendarDays,
   CircleHelp,
+  ClipboardList,
+  ClockAlert,
+  PackageCheck,
   DollarSign,
   Edit3,
   Package,
@@ -903,7 +908,8 @@ export default function Orders() {
     }).sort(compareOrders);
   }, [orders, queryText, statusFilter, today]);
 
-  const queues = ["Open orders", "Overdue", "Due today", "Ready"];
+  const queueIcons = { "Open orders": ClipboardList, Overdue: ClockAlert, "Due today": CalendarDays, Ready: PackageCheck };
+  const queues = Object.keys(queueIcons);
   const outstanding = orders.filter(orderIsCommitted).reduce((sum, order) =>
     sum + (Number(order.totals?.balanceDue ?? order.totals?.total) || 0), 0);
 
@@ -967,15 +973,16 @@ export default function Orders() {
         ]}
       />
 
-      <nav className="orderQueues" aria-label="Order views">
-        {queues.map(label => (
-          <button key={label} type="button" aria-pressed={statusFilter === label}
-            onClick={() => { setStatusFilter(label); setQueryText(""); }}>
-            <span>{label}</span>
-            <strong>{loading || loadFailed ? "—" : orders.filter(order => matchesQueue(order, label, today)).length}</strong>
-          </button>
-        ))}
-      </nav>
+      <ModuleShortcuts
+        label="Order views"
+        items={queues.map(label => ({
+          label,
+          icon: queueIcons[label],
+          count: loading || loadFailed ? "—" : orders.filter(order => matchesQueue(order, label, today)).length,
+          pressed: statusFilter === label,
+          onClick: () => { setStatusFilter(label); setQueryText(""); }
+        }))}
+      />
 
       <section className="orderDirectory workspacePanel" aria-label="Order directory">
         <div className="orderFilters">
