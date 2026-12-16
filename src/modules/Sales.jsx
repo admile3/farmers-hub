@@ -1,3 +1,4 @@
+import { downloadSales } from "../lib/salesWorkbook";
 import { localDateKey } from "../lib/routines";
 import { enteredLines, lineError } from "../lib/saleEntry";
 import { useNewEntry } from "../lib/useNewEntry";
@@ -10,6 +11,7 @@ import {
   CircleHelp,
   ClipboardList,
   DollarSign,
+  Download,
   FileCheck2,
   PackagePlus,
   Plus,
@@ -472,13 +474,25 @@ export default function Sales() {
     });
   }, [sales, queryText, timeframe, saleTypeFilter, today]);
 
+  const [exporting, setExporting] = useState(false);
+  const chartStartDate = startDateForTimeframe(RANGE_DAYS[chartRange]);
   const reportingSales = useMemo(() => {
-    const chartStartDate = startDateForTimeframe(RANGE_DAYS[chartRange]);
-
     return sales.filter((sale) => {
       return sale.saleDate >= chartStartDate && sale.saleDate <= today;
     });
-  }, [sales, chartRange, today]);
+  }, [sales, chartStartDate, today]);
+
+  async function exportReport() {
+    setExporting(true);
+    try {
+      await downloadSales(reportingSales, chartStartDate, today);
+    } catch (error) {
+      console.error("Sales export failed", error);
+      setStatusMessage("Couldn’t export the Excel file. Please try again.");
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const reportingSummary = useMemo(
     () => summarizeSales(reportingSales),
@@ -1020,6 +1034,20 @@ export default function Sales() {
             </div>
           </div>
 
+          <div className="salesExport">
+            <span>
+              {formatDate(chartStartDate)} – {formatDate(today)} ·{" "}
+              {loading ? "Loading…" : loadFailed ? "Unavailable" :
+                `${reportingSales.length} ${reportingSales.length === 1 ? "record" : "records"}`}
+            </span>
+            <button type="button" className="primaryButton compactPrimary"
+              disabled={exporting || loading || loadFailed || !reportingSales.length}
+              onClick={exportReport}>
+              <Download size={16} />
+              {exporting ? "Preparing…" : "Export Excel"}
+            </button>
+          </div>
+
           {chartRows.length ? (
             <div ref={setChartPanel} className="salesLineChart salesChartWrapper">
               {(() => {
@@ -1409,7 +1437,7 @@ export default function Sales() {
                         value={line.productId}
                         onChange={(event) => handleProductSelect(line.id, event.target.value)}
                       >
-                        <option value="">Manual or quick-add product</option>
+                        <option value="">Manual entry</option>
                         {productOptions.map((product) => (
                           <option key={product.id} value={product.id}>
                             {product.name}

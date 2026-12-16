@@ -15549,3 +15549,17 @@ tr:last-child td {
   .salesModule .salesFormStack .saleBasics select {padding-inline:6px}
   .salesModule .salesDeskHeader, .salesModule .salesViews {margin-bottom:0}
 }
+
+.salesExport {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+  padding:10px 0;
+  color:var(--muted);
+  font-size:.875rem;
+}
+@media (max-width:640px) {
+  .salesExport .primaryButton {width:100%}
+}

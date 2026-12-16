@@ -18,7 +18,8 @@
     "react": "latest",
     "react-dom": "latest",
     "react-router-dom": "latest",
+    "stripe": "^18.0.0",
     "vite": "latest",
-    "stripe": "^18.0.0"
+    "write-excel-file": "^4.1.17"
   }
 }
