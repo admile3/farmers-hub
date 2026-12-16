@@ -226,7 +226,7 @@ export default function BakingPlannerGuideContent({ selectedMode, onSelectMode }
           <span className="moduleGuideStepNumber">Step 5</span>
           <h3>Create a Bake Plan.</h3>
           <p>
-            Add saved recipes to a bake cycle, enter quantities, and update room conditions.
+            Choose recipes, set the production date, enter quantities and update room conditions. Save Changes keeps the plan and date together.
             The planner checks dough totals, starter needs, mixer load, proofing capacity, and warnings.
           </p>
         </div>
@@ -264,7 +264,7 @@ export default function BakingPlannerGuideContent({ selectedMode, onSelectMode }
           <span className="moduleGuideStepNumber">Step 6</span>
           <h3>Review the Production Sheet.</h3>
           <p>
-            Use the generated sheet for ingredient pulls, pantry matches, package estimates,
+            Choose Production Sheet beside Guide to review ingredient pulls, pantry matches, package estimates,
             inventory alerts, environmental adjustments, bake costs, and the production timeline.
           </p>
         </div>

@@ -15957,3 +15957,44 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
 .plantingSchedulerShared .plantingTaskToolbar { justify-content:start; }
 .plantingSchedulerShared .plantingTaskToolbar select { width:100%; }
 .plantingSchedulerShared .plantingPanelToggle button.selected { background:#c9dfba; color:#213e20; box-shadow:inset 0 0 0 1px #779b62; }
+
+.bakingPlannerShared .page { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+.bakingPlannerShared .bakeTools { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.bakeTools > span { display:flex; align-items:center; gap:7px; margin-right:auto; font-size:.84rem; color:var(--muted); }
+.bakingPlannerShared .bakeTools .secondaryButton { border:1px solid var(--border); }
+.bakingPlannerShared .bakeTools [aria-pressed=true] { background:#dcead2; }
+.bakingPlannerShared .bakeLibrary { margin-top:10px; max-height:58vh; overflow:auto; gap:8px; padding:2px 4px; scrollbar-width:thin; scrollbar-color:#788b70 transparent; }
+.bakingPlannerShared .bakeLibrary .recipe-select { flex:none; overflow-wrap:anywhere; }
+.bakingPlannerShared :is(.field,.input-wrap,.text-field,.panel,.card,.grid > *) { min-width:0; max-width:100%; }
+@media(max-width:620px) {
+  .bakeTools > span { width:100%; }
+  .bakeTools button { flex:1; }
+  .bakingPlannerShared .bakeLibrary { max-height:230px; }
+}
+@media print {
+  .bakingPlannerShared .page > :is(.farmhubModuleHero,.catalogStats,.bakeTools) { display:none !important; }
+}
+
+.bakingPlannerShared .farmhubHeroButton, .bakingPlannerShared .bakeTools button {
+  font-size:.84rem; font-weight:850;
+}
+.bakingPlannerShared .farmhubHeroButton.secondaryButton { border:1px solid var(--border); }
+.bakingPlannerShared .bakeLibraryHeading { flex-wrap:wrap; gap:8px; align-items:center; }
+.bakingPlannerShared .bakeLibraryHeading .btn { padding:7px 10px; white-space:nowrap; min-height:34px; }
+.bakingPlannerShared .bakeLibraryHeading h2 { font-size:1.1rem; }
+@page bakingSheet { size:letter landscape; margin:.35in; }
+@media print {
+  body:has(.bakePrintSheet) { page:bakingSheet; }
+  .app:has(.bakePrintSheet) > :not(main), .bakePrintSheet .production-actions { display:none !important; }
+  .app:has(.bakePrintSheet), .app:has(.bakePrintSheet) .modernMain,
+  .bakingPlannerShared:has(.bakePrintSheet), .bakePrintSheet :is(.card,.panel) {
+    display:block !important; margin:0 !important; padding:0 !important;
+    overflow:visible !important; width:100% !important; max-width:none !important;
+    min-height:0 !important; border:0 !important;
+  }
+  .bakingPlannerShared .bakePrintSheet :is(th,td,.pullIngredientButton) {
+    font-size:9pt !important; padding:4px !important; white-space:normal !important;
+  }
+  .bakePrintSheet tr { break-inside:avoid; }
+  .bakingPlannerShared .bakePrintSheet .section-head p { font-size:9pt !important; }
+}
