@@ -1,9 +1,9 @@
+import { localDateKey as todayString } from "../lib/routines";
+import { compareOrders, dueLabel, matchesQueue } from "../lib/orderQueue";
 import { useNewEntry } from "../lib/useNewEntry";
 import { useEffect, useMemo, useState } from "react";
 import {
-  CheckCircle2,
   CircleHelp,
-  ClipboardList,
   DollarSign,
   Edit3,
   Package,
@@ -18,22 +18,18 @@ import { doc, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../AuthContext.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
-import EmptyState from "../components/EmptyState.jsx";
-import FilterBar from "../components/FilterBar.jsx";
 import FormField from "../components/FormField.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
 import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
 import OrdersGuideContent from "../components/OrdersGuideContent.jsx";
-import RecordList from "../components/RecordList.jsx";
 import SaveButton from "../components/SaveButton.jsx";
-import StatCard from "../components/StatCard.jsx";
 import StatusPill from "../components/StatusPill.jsx";
 import Toast from "../components/Toast.jsx";
 import WorkspacePanel from "../components/WorkspacePanel.jsx";
 import { getCustomers, saveCustomer } from "../services/customerService.js";
 import { getProducts } from "../services/productService.js";
 import { getSpiceRecipes } from "../services/spiceKitchenService.js";
-import { deleteOrder, getOrders, saveOrder } from "../services/orderService.js";
+import { deleteOrder, getOrders, makeOrderId, saveOrder } from "../services/orderService.js";
 
 const ORDER_STATUSES = [
   "Draft",
@@ -54,9 +50,9 @@ const FULFILLMENT_TYPES = [
 ];
 
 const CUSTOMER_MODES = [
-  { value: "saved", label: "Saved customer" },
-  { value: "quickAdd", label: "Quick add to Customers" },
-  { value: "oneTime", label: "One-time customer" }
+  { value: "saved", label: "Saved" },
+  { value: "quickAdd", label: "Save new" },
+  { value: "oneTime", label: "One-time" }
 ];
 
 const CUSTOMER_TYPES = [
@@ -82,23 +78,6 @@ function money(value) {
 
 function normalize(value) {
   return String(value || "").toLowerCase().trim();
-}
-
-function todayString() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function orderDateStatus(dueDate) {
-  if (!dueDate) return "none";
-
-  const today = todayString();
-  if (dueDate < today) return "overdue";
-  if (dueDate === today) return "today";
-  return "future";
-}
-
-function isClosedOrder(order) {
-  return ["Completed", "Cancelled"].includes(order?.status);
 }
 
 function orderIsCommitted(order) {
@@ -185,8 +164,7 @@ function isLineItemFilled(item) {
   return Boolean(
     String(item?.productId || "").trim() ||
       String(item?.productName || "").trim() ||
-      Number(item?.quantity) ||
-      Number(item?.unitPrice)
+      (item?.unitPrice !== "" && item?.unitPrice != null)
   );
 }
 
@@ -418,6 +396,8 @@ function getOrderStatusVariant(status) {
 export default function Orders() {
   const { user, loginWithGoogle } = useAuth();
 
+  const [today, setToday] = useState(todayString);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [ordersReady, setOrdersReady] = useState(false);
   const [orders, setOrders] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -435,6 +415,30 @@ export default function Orders() {
   const [toast, setToast] = useState(null);
   const [showGuide, setShowGuide] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+
+  useEffect(() => {
+    const timer = setInterval(() => setToday(todayString()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  function closeEditor() {
+    if (saving || (saveDirty && !window.confirm("Discard unsaved order changes?"))) return;
+    setEditorOpen(false);
+  }
+
+  useEffect(() => {
+    if (!editorOpen) return;
+    const original = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKey = event => {
+      if (event.key === "Escape") closeEditor();
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      document.body.style.overflow = original;
+      window.removeEventListener("keydown", handleKey);
+    };
+  }, [editorOpen, saving, saveDirty]);
 
   useEffect(() => {
     if (user) {
@@ -499,6 +503,7 @@ export default function Orders() {
 
       setOrders(Array.isArray(savedOrders) ? savedOrders : []);
       setOrdersReady(true);
+      setLoadFailed(false);
       setCustomers(Array.isArray(savedCustomers) ? savedCustomers : []);
       setProducts([
         ...normalizedManualProducts,
@@ -506,6 +511,7 @@ export default function Orders() {
         ...buildBakingOrderProducts(bakingRecipes)
       ]);
     } catch (error) {
+      setLoadFailed(true);
       console.error("Could not load orders data:", error);
       showToast({
         variant: "error",
@@ -537,12 +543,15 @@ export default function Orders() {
   }
 
   function updateCustomerMode(value) {
+    if (value === form.customerMode) return;
     markDirty();
     setForm((current) => ({
       ...current,
       customerMode: value,
       customerId: "",
-      customerSnapshot: blankCustomerSnapshot()
+      customerSnapshot: value === "saved" || current.customerMode === "saved"
+        ? blankCustomerSnapshot()
+        : current.customerSnapshot
     }));
   }
 
@@ -593,6 +602,10 @@ export default function Orders() {
       lineItems: current.lineItems.map((item) => {
         if (item.id !== lineId) return item;
 
+        if (field === "mode") {
+          if (value === "manual") return { ...item, mode: value, productId: "", sourceLabel: "", category: "" };
+          return { ...item, mode: value };
+        }
         if (field === "productId") {
           const product = products.find((saved) => saved.id === value);
 
@@ -642,9 +655,10 @@ export default function Orders() {
     setSelectedOrderId("");
     setForm({
       ...blankOrder(),
+      customerMode: customers.length ? "saved" : "oneTime",
       orderNumber: getNextOrderNumber(orders)
     });
-    setSaveDirty(true);
+    setSaveDirty(false);
     setSaveSaved(false);
     setSaveError(false);
     setEditorOpen(true);
@@ -707,7 +721,7 @@ export default function Orders() {
   }
 
   async function handleSaveOrder() {
-    if (!user) return;
+    if (!user || saving) return;
 
     const customerName = String(
       form.customerSnapshot?.name || form.customerSnapshot?.businessName || ""
@@ -723,17 +737,21 @@ export default function Orders() {
       return;
     }
 
+    if (form.lineItems.some(item => item.mode === "product" && !item.productId)) {
+      showToast({ variant: "warning", title: "Choose a product", message: "Select a product or switch to Manual." });
+      return;
+    }
     const filledLineItems = (form.lineItems || []).filter(isLineItemFilled);
 
     if (
       !filledLineItems.length ||
-      filledLineItems.every((item) => !String(item.productName || "").trim())
+      filledLineItems.some(item => !String(item.productName || "").trim() || !(Number(item.quantity) > 0) || Number(item.unitPrice) < 0)
     ) {
       setSaveError(true);
       showToast({
         variant: "warning",
         title: "Line item needed",
-        message: "Add at least one line item before saving."
+        message: "Enter an item name, a positive quantity and a nonnegative price."
       });
       return;
     }
@@ -761,11 +779,8 @@ export default function Orders() {
         totals
       });
 
-      const savedId = await saveOrder(user.uid, {
-        ...orderToSave,
-        calendarEvent: buildOrderCalendarEvent(orderToSave, orderToSave.id || "")
-      });
-
+      // Generate the ID before writing so the calendar link and order save together.
+      const savedId = orderToSave.id || makeOrderId();
       const finalizedOrder = {
         ...orderToSave,
         id: savedId,
@@ -805,7 +820,7 @@ export default function Orders() {
       showToast({
         variant: "success",
         title: "Order saved",
-        message: "Order saved and calendar updated."
+        message: orderToSave.orderNumber + " · " + orderToSave.status
       });
 
       window.setTimeout(() => {
@@ -875,6 +890,7 @@ export default function Orders() {
             customer.email,
             customer.phone,
             order.status,
+            order.dueDate,
             order.fulfillmentType,
             order.internalNotes,
             ...(order.lineItems || []).map((item) => item.productName)
@@ -883,46 +899,13 @@ export default function Orders() {
             .some((value) => value.includes(search))
         : true;
 
-      const matchesStatus =
-        statusFilter === "All orders" ||
-        (statusFilter === "Open orders"
-          ? !["Completed", "Cancelled"].includes(order.status)
-          : order.status === statusFilter);
+      return matchesSearch && matchesQueue(order, statusFilter, today);
+    }).sort(compareOrders);
+  }, [orders, queryText, statusFilter, today]);
 
-      return matchesSearch && matchesStatus;
-    });
-  }, [orders, queryText, statusFilter]);
-
-  const stats = useMemo(() => {
-    const activeOrders = orders.filter((order) => !isClosedOrder(order));
-    const draftOrders = orders.filter((order) => order.status === "Draft");
-    const overdueOrders = activeOrders.filter(
-      (order) => orderDateStatus(order.dueDate) === "overdue"
-    );
-    const dueTodayOrdersCount = activeOrders.filter(
-      (order) => orderDateStatus(order.dueDate) === "today"
-    );
-    const committedOrders = activeOrders.filter(orderIsCommitted);
-    const committedValue = committedOrders.reduce((sum, order) => {
-      return sum + (Number(order.totals?.balanceDue ?? order.totals?.total) || 0);
-    }, 0);
-
-    return {
-      active: activeOrders.length,
-      draft: draftOrders.length,
-      overdue: overdueOrders.length,
-      dueToday: dueTodayOrdersCount.length,
-      committedValue
-    };
-  }, [orders]);
-
-  const dueTodayOrders = useMemo(() => {
-    return orders
-      .filter((order) => !isClosedOrder(order))
-      .filter((order) => orderDateStatus(order.dueDate) === "today")
-      .sort((a, b) => String(a.orderNumber || "").localeCompare(String(b.orderNumber || "")))
-      .slice(0, 5);
-  }, [orders]);
+  const queues = ["Open orders", "Overdue", "Due today", "Ready"];
+  const outstanding = orders.filter(orderIsCommitted).reduce((sum, order) =>
+    sum + (Number(order.totals?.balanceDue ?? order.totals?.total) || 0), 0);
 
   const totals = calculateOrder(form);
 
@@ -967,176 +950,74 @@ export default function Orders() {
         <OrdersGuideContent />
       </ModuleGuideModal>
 
-      <ModuleHero
-        eyebrow="Orders"
-        accent="orders"
-        icon={Package}
-        title="Manage customer orders from request to fulfillment."
-        description="Select saved customers, quick-add new customers, enter one-time orders, and build line items from your product directory or manual entries."
-        actions={[
-          {
-            label: "Guide",
-            icon: CircleHelp,
-            variant: "secondary",
-            onClick: () => setShowGuide(true)
-          },
-          {
-            label: "New Order",
-            icon: Plus,
-            onClick: startNewOrder
-          }
-        ]}
-      />
+      <header className="salesDeskHeader orderHeader">
+        <div>
+          <h2>Orders</h2>
+          <span>{loading || loadFailed ? "Checking orders" : money(outstanding) + " due on committed orders"}</span>
+        </div>
+        <button type="button" className="secondaryButton" onClick={() => setShowGuide(true)}>
+          <CircleHelp size={16} />Guide
+        </button>
+        <button type="button" className="primaryButton" disabled={!ordersReady || loading || loadFailed}
+          onClick={startNewOrder}><Plus size={17} />New order</button>
+      </header>
 
-      <section className="hubStatGrid ordersStatGrid">
-        <StatCard
-          icon={ClipboardList}
-          label="Active"
-          value={loading ? "..." : stats.active}
-          sub="not completed or cancelled"
-          accent="orders"
-        />
-        <StatCard
-          icon={Package}
-          label="Drafts"
-          value={loading ? "..." : stats.draft}
-          sub="not counted in value"
-          accent="sourdough"
-        />
-        <StatCard
-          icon={CheckCircle2}
-          label="Overdue"
-          value={loading ? "..." : stats.overdue}
-          sub="past due and still open"
-          accent="grant"
-        />
-        <StatCard
-          icon={DollarSign}
-          label="Confirmed Value"
-          value={loading ? "..." : money(stats.committedValue)}
-          sub="confirmed, production, ready"
-          accent="pricing"
-        />
+      <nav className="orderQueues" aria-label="Order views">
+        {queues.map(label => (
+          <button key={label} type="button" aria-pressed={statusFilter === label}
+            onClick={() => { setStatusFilter(label); setQueryText(""); }}>
+            <span>{label}</span>
+            <strong>{loading || loadFailed ? "—" : orders.filter(order => matchesQueue(order, label, today)).length}</strong>
+          </button>
+        ))}
+      </nav>
+
+      <section className="orderDirectory workspacePanel" aria-label="Order directory">
+        <div className="orderFilters">
+          <input type="search" value={queryText} placeholder="Search customer, item, date or order"
+            aria-label="Search orders" onChange={event => setQueryText(event.target.value)} />
+          <select aria-label="Filter orders" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+            {[...queues, "All orders", ...ORDER_STATUSES.filter(status => status !== "Ready")].map(label =>
+              <option key={label}>{label}</option>)}
+          </select>
+          <button type="button" className="secondaryButton" onClick={loadData} disabled={loading}>
+            <RefreshCw size={15} />Refresh
+          </button>
+        </div>
+        {loadFailed ? <p role="alert">Orders couldn’t load. Select Refresh to try again.</p>
+          : loading ? <p role="status">Loading orders…</p>
+          : !filteredOrders.length ? (
+            <div className="orderBlank">
+              <h3>{!orders.length ? "Create your first order" : queryText ? "No matches" : "No orders in this view"}</h3>
+              {!orders.length ? <p>Choose New order to enter a customer, items and a fulfillment date.</p> :
+                <button className="secondaryButton" type="button" onClick={() => { setQueryText(""); setStatusFilter("All orders"); }}>Show all orders</button>}
+            </div>
+          ) : filteredOrders.map(order => {
+            const due = dueLabel(order, today);
+            return (
+              <article key={order.id} className="orderQueueRow">
+                <button className="orderOpen" type="button" onClick={() => loadOrder(order)}>
+                  <span><strong>{orderCustomerDisplay(order)}</strong>
+                    <small>{order.orderNumber} · {compactLineSummary(order.lineItems || []) || "No items"}</small>
+                  </span>
+                  <span data-due={due}><strong>{due}</strong>
+                    <small>{due === "Overdue" && order.dueDate + " · "}{order.fulfillmentType || "Not set"}</small>
+                  </span>
+                  <StatusPill label={order.status || "Draft"} variant={getOrderStatusVariant(order.status)} />
+                  <span><strong>{money(order.totals?.total)}</strong>
+                    <small>{money(order.totals?.balanceDue ?? order.totals?.total)} due</small>
+                  </span>
+                  <Edit3 size={16} aria-hidden="true" />
+                </button>
+                <button className="iconButton" type="button" aria-label={`Delete order ${order.orderNumber}`}
+                  onClick={() => requestDeleteOrder(order)}><Trash2 size={16} /></button>
+              </article>
+            );
+          })}
       </section>
 
-      <WorkspacePanel
-        eyebrow="Due Today"
-        title={
-          loading
-            ? "Checking today's orders..."
-            : `${stats.dueToday} order${stats.dueToday === 1 ? "" : "s"} due today`
-        }
-        actions={[
-          {
-            label: "Refresh",
-            icon: RefreshCw,
-            variant: "secondary",
-            onClick: loadData
-          }
-        ]}
-      >
-        {dueTodayOrders.length ? (
-          <RecordList
-            records={dueTodayOrders}
-            selectedRecordId={selectedOrderId}
-            onRecordClick={loadOrder}
-            getTitle={(order) => order.orderNumber || "Untitled Order"}
-            getSubtitle={(order) => orderCustomerDisplay(order)}
-            getMeta={(order) => [
-              { label: "Status", value: order.status || "Draft" },
-              { label: "Total", value: money(order.totals?.total || 0) }
-            ]}
-            renderStatus={(order) => (
-              <StatusPill
-                label={order.status || "Draft"}
-                variant={getOrderStatusVariant(order.status)}
-              />
-            )}
-          />
-        ) : (
-          <EmptyState
-            icon={ClipboardList}
-            title={loading ? "Loading due today..." : "No orders due today"}
-            message={
-              loading
-                ? "Checking your saved orders."
-                : "Orders with today's due date will appear here."
-            }
-          />
-        )}
-      </WorkspacePanel>
-
-      <WorkspacePanel
-        eyebrow="Directory"
-        title="Order Directory"
-        actions={[
-          {
-            label: "Refresh",
-            icon: RefreshCw,
-            variant: "secondary",
-            onClick: loadData
-          }
-        ]}
-        toolbar={
-          <FilterBar
-            searchValue={queryText}
-            onSearchChange={setQueryText}
-            searchPlaceholder="Search orders, customers, or products"
-            filters={[
-              {
-                label: "Status",
-                value: statusFilter,
-                onChange: setStatusFilter,
-                options: ["Open orders", "All orders", ...ORDER_STATUSES]
-              }
-            ]}
-            actions={[
-              {
-                label: "New Order",
-                icon: Plus,
-                onClick: startNewOrder
-              }
-            ]}
-          />
-        }
-      >
-        <RecordList
-          records={filteredOrders}
-          selectedRecordId={selectedOrderId}
-          onRecordClick={loadOrder}
-          emptyMessage={loading ? "Loading orders..." : orders.length ? "No orders match your filters." : "Choose New Order to add a customer, items and a due date."}
-          getTitle={(order) => order.orderNumber || "Untitled Order"}
-          getSubtitle={(order) => orderCustomerDisplay(order)}
-          getMeta={(order) => [
-            { label: "Due", value: order.dueDate || "No due date" },
-            { label: "Total", value: money(order.totals?.total || 0) },
-            { label: "Fulfillment", value: order.fulfillmentType || "Not set" }
-          ]}
-          renderStatus={(order) => (
-            <StatusPill
-              label={order.status || "Draft"}
-              variant={getOrderStatusVariant(order.status)}
-            />
-          )}
-          renderActions={(order) => (
-            <div className="itemActions">
-              <button type="button" aria-label="Edit order" onClick={() => loadOrder(order)}>
-                <Edit3 size={14} />
-              </button>
-              <button
-                type="button"
-                aria-label="Delete order"
-                onClick={() => requestDeleteOrder(order)}
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
-          )}
-        />
-      </WorkspacePanel>
-
       {editorOpen ? (
-        <div className="ordersEditorOverlay" role="dialog" aria-modal="true">
+        <div className="ordersEditorOverlay" aria-label={form.id ? "Edit order" : "New order"} role="dialog" aria-modal="true">
           <WorkspacePanel
             eyebrow="Editor"
             title={form.id ? form.orderNumber || "Edit Order" : "New Order"}
@@ -1146,33 +1027,20 @@ export default function Orders() {
                 label: "Close",
                 icon: X,
                 variant: "secondary",
-                onClick: () => setEditorOpen(false)
+                onClick: closeEditor,
+                disabled: saving
               }
             ]}
           >
             <div className="ordersFloatingSaveBar">
-  <SaveButton
-    dirty={saveDirty || !form.id}
-    saving={saving}
-    saved={saveSaved}
-    error={saveError}
-    label="Save Order"
-    dirtyLabel="Save Order"
-    onClick={handleSaveOrder}
-  />
-</div>
+              <div><span>Balance due</span><strong>{money(totals.balanceDue)}</strong></div>
+              <SaveButton dirty={saveDirty} saving={saving} saved={saveSaved} error={saveError}
+                label="Save order" dirtyLabel="Save order" errorLabel="Retry save" onClick={handleSaveOrder} />
+            </div>
 
-            <div className="formGrid compactFormGrid">
-              <FormField label="Order Number">
-                <input
-                  value={form.orderNumber}
-                  onChange={(event) => updateOrderField("orderNumber", event.target.value)}
-                  placeholder="ORD-000001"
-                />
-              </FormField>
-
+            <div className="orderBasics">
               <FormField label="Status">
-                <select
+                <select aria-label="Status"
                   value={form.status}
                   onChange={(event) => updateOrderField("status", event.target.value)}
                 >
@@ -1181,37 +1049,15 @@ export default function Orders() {
                   ))}
                 </select>
               </FormField>
-
-              <FormField label="Order Date">
-                <input
-                  type="date"
-                  value={form.orderDate}
-                  onChange={(event) => updateOrderField("orderDate", event.target.value)}
-                />
-              </FormField>
-
-              <FormField label="Due / Fulfillment Date">
-                <input
+              <FormField label="Due date">
+                <input aria-label="Due date"
                   type="date"
                   value={form.dueDate}
                   onChange={(event) => updateOrderField("dueDate", event.target.value)}
                 />
               </FormField>
-
-              <FormField label="Calendar Sync">
-                <select
-                  value={form.calendarSyncEnabled === false ? "off" : "on"}
-                  onChange={(event) =>
-                    updateOrderField("calendarSyncEnabled", event.target.value === "on")
-                  }
-                >
-                  <option value="on">Show due date on Calendar</option>
-                  <option value="off">Do not show on Calendar</option>
-                </select>
-              </FormField>
-
               <FormField label="Fulfillment">
-                <select
+                <select aria-label="Fulfillment"
                   value={form.fulfillmentType}
                   onChange={(event) =>
                     updateOrderField("fulfillmentType", event.target.value)
@@ -1222,9 +1068,8 @@ export default function Orders() {
                   ))}
                 </select>
               </FormField>
-
               <FormField label="Pricing">
-                <select
+                <select aria-label="Pricing"
                   value={form.pricingMode}
                   onChange={(event) => updatePricingMode(event.target.value)}
                 >
@@ -1233,12 +1078,41 @@ export default function Orders() {
                 </select>
               </FormField>
             </div>
+            <details className="orderMore">
+              <summary>Order number, date &amp; calendar</summary>
+              <div className="formGrid compactFormGrid">
+              <FormField label="Order Number">
+                <input aria-label="Order Number"
+                  value={form.orderNumber}
+                  onChange={(event) => updateOrderField("orderNumber", event.target.value)}
+                  placeholder="ORD-000001"
+                />
+              </FormField>
+              <FormField label="Order Date">
+                <input aria-label="Order Date"
+                  type="date"
+                  value={form.orderDate}
+                  onChange={(event) => updateOrderField("orderDate", event.target.value)}
+                />
+              </FormField>
+              <FormField label="Calendar Sync">
+                <select aria-label="Calendar Sync"
+                  value={form.calendarSyncEnabled === false ? "off" : "on"}
+                  onChange={(event) =>
+                    updateOrderField("calendarSyncEnabled", event.target.value === "on")
+                  }
+                >
+                  <option value="on">Show due date on Calendar</option>
+                  <option value="off">Do not show on Calendar</option>
+                </select>
+              </FormField>
+              </div>
+            </details>
 
             <div className="ordersSubPanel">
               <div className="workspaceHeader compactPanelHeader">
                 <div>
-                  <p className="eyebrow">Customer</p>
-                  <h3>Customer Info</h3>
+                  <h3>Customer</h3>
                 </div>
                 <Users size={20} />
               </div>
@@ -1260,7 +1134,7 @@ export default function Orders() {
 
               {form.customerMode === "saved" ? (
                 <FormField label="Saved Customer">
-                  <select
+                  <select aria-label="Saved Customer"
                     value={form.customerId}
                     onChange={(event) => selectSavedCustomer(event.target.value)}
                   >
@@ -1278,7 +1152,7 @@ export default function Orders() {
 
               <div className="formGrid compactFormGrid">
                 <FormField label="Customer Name" required>
-                  <input
+                  <input aria-label="Customer Name"
                     value={form.customerSnapshot.name}
                     disabled={form.customerMode === "saved" && Boolean(form.customerId)}
                     onChange={(event) => updateCustomerSnapshot("name", event.target.value)}
@@ -1286,8 +1160,12 @@ export default function Orders() {
                   />
                 </FormField>
 
+              </div>
+              <details className="orderMore" open={form.customerMode === "quickAdd" || Boolean(form.customerSnapshot.businessName)}>
+                <summary>Business, contact details &amp; notes</summary>
+                <div className="formGrid compactFormGrid">
                 <FormField label="Business Name">
-                  <input
+                  <input aria-label="Business Name"
                     value={form.customerSnapshot.businessName}
                     disabled={form.customerMode === "saved" && Boolean(form.customerId)}
                     onChange={(event) =>
@@ -1298,7 +1176,7 @@ export default function Orders() {
                 </FormField>
 
                 <FormField label="Email">
-                  <input
+                  <input aria-label="Email"
                     type="email"
                     value={form.customerSnapshot.email}
                     disabled={form.customerMode === "saved" && Boolean(form.customerId)}
@@ -1308,7 +1186,7 @@ export default function Orders() {
                 </FormField>
 
                 <FormField label="Phone">
-                  <input
+                  <input aria-label="Phone"
                     value={form.customerSnapshot.phone}
                     disabled={form.customerMode === "saved" && Boolean(form.customerId)}
                     onChange={(event) => updateCustomerSnapshot("phone", event.target.value)}
@@ -1319,7 +1197,7 @@ export default function Orders() {
                 {form.customerMode === "quickAdd" ? (
                   <>
                     <FormField label="Customer Type">
-                      <select
+                      <select aria-label="Customer Type"
                         value={form.customerSnapshot.customerType}
                         onChange={(event) =>
                           updateCustomerSnapshot("customerType", event.target.value)
@@ -1332,7 +1210,7 @@ export default function Orders() {
                     </FormField>
 
                     <FormField label="Preferred Contact">
-                      <input
+                      <input aria-label="Preferred Contact"
                         value={form.customerSnapshot.preferredContact}
                         onChange={(event) =>
                           updateCustomerSnapshot("preferredContact", event.target.value)
@@ -1344,14 +1222,16 @@ export default function Orders() {
                 ) : null}
 
                 <FormField label="Customer / Order Notes" fullWidth>
-                  <input
+                  <input aria-label="Customer / Order Notes"
                     value={form.customerSnapshot.notes || ""}
                     disabled={form.customerMode === "saved" && Boolean(form.customerId)}
                     onChange={(event) => updateCustomerSnapshot("notes", event.target.value)}
                     placeholder="Preferences, allergies, delivery notes, or context"
                   />
                 </FormField>
-              </div>
+                </div>
+              </details>
+
 
               {form.customerMode === "quickAdd" ? (
                 <p className="ordersHelperText">
@@ -1379,15 +1259,6 @@ export default function Orders() {
                 </button>
               </div>
 
-              <div className="ordersLineHeader">
-                <span>Item</span>
-                <span>Qty</span>
-                <span>Unit</span>
-                <span>Price</span>
-                <span>Total</span>
-                <span></span>
-              </div>
-
               <div className="ordersLineList">
                 {form.lineItems.map((item) => (
                   <div className="ordersLineRow" key={item.id}>
@@ -1395,9 +1266,9 @@ export default function Orders() {
                       <div className="ordersLineMode">
                         <button
                           type="button"
-                          className={item.productId ? "selected" : ""}
+                          className={item.mode === "product" || item.productId ? "selected" : ""}
                           onClick={() =>
-                            updateLineItem(item.id, "productId", products[0]?.id || "")
+                            updateLineItem(item.id, "mode", "product")
                           }
                           disabled={!products.length}
                         >
@@ -1405,20 +1276,23 @@ export default function Orders() {
                         </button>
                         <button
                           type="button"
-                          className={!item.productId ? "selected" : ""}
-                          onClick={() => updateLineItem(item.id, "productId", "")}
+                          className={item.mode !== "product" && !item.productId ? "selected" : ""}
+                          onClick={() => updateLineItem(item.id, "mode", "manual")}
                         >
                           Manual
                         </button>
                       </div>
 
-                      {item.productId ? (
+                      {item.productId || item.mode === "product" ? (
                         <select
-                          value={item.productId}
+                          aria-label="Product" value={item.productId}
                           onChange={(event) =>
                             updateLineItem(item.id, "productId", event.target.value)
                           }
                         >
+                          <option value="" disabled>Choose product</option>
+                          {item.productId && !products.some(product => product.id === item.productId) &&
+                            <option value={item.productId}>{item.productName}</option>}
                           {products.map((product) => (
                             <option key={product.id} value={product.id}>
                               {product.name} ({product.sourceLabel})
@@ -1427,7 +1301,7 @@ export default function Orders() {
                         </select>
                       ) : (
                         <input
-                          value={item.productName}
+                          aria-label="Manual item name" value={item.productName}
                           onChange={(event) =>
                             updateLineItem(item.id, "productName", event.target.value)
                           }
@@ -1436,15 +1310,18 @@ export default function Orders() {
                       )}
                     </div>
 
+                    <label>Qty
                     <input
-                      type="number"
+                      type="number" inputMode="decimal"
                       step="0.01"
                       value={item.quantity}
                       onChange={(event) =>
                         updateLineItem(item.id, "quantity", event.target.value)
                       }
                     />
+                    </label>
 
+                    <label>Unit
                     <input
                       value={item.unitLabel}
                       onChange={(event) =>
@@ -1452,9 +1329,11 @@ export default function Orders() {
                       }
                       placeholder="each"
                     />
+                    </label>
 
+                    <label>Price
                     <input
-                      type="number"
+                      type="number" inputMode="decimal"
                       step="0.01"
                       value={item.unitPrice}
                       onChange={(event) =>
@@ -1462,6 +1341,7 @@ export default function Orders() {
                       }
                       placeholder="0.00"
                     />
+                    </label>
 
                     <span className="ordersLineTotal">
                       {money((Number(item.quantity) || 0) * (Number(item.unitPrice) || 0))}
@@ -1491,8 +1371,8 @@ export default function Orders() {
 
               <div className="ordersTotalsGrid">
                 <FormField label="Discount $">
-                  <input
-                    type="number"
+                  <input aria-label="Discount $"
+                    type="number" inputMode="decimal"
                     step="0.01"
                     value={form.discountAmount}
                     onChange={(event) =>
@@ -1503,8 +1383,8 @@ export default function Orders() {
                 </FormField>
 
                 <FormField label="Service / Delivery Fee $">
-                  <input
-                    type="number"
+                  <input aria-label="Service / Delivery Fee $"
+                    type="number" inputMode="decimal"
                     step="0.01"
                     value={form.serviceFee}
                     onChange={(event) =>
@@ -1515,8 +1395,8 @@ export default function Orders() {
                 </FormField>
 
                 <FormField label="Tax %">
-                  <input
-                    type="number"
+                  <input aria-label="Tax %"
+                    type="number" inputMode="decimal"
                     step="0.01"
                     value={form.taxRate}
                     onChange={(event) => updateOrderField("taxRate", event.target.value)}
@@ -1525,8 +1405,8 @@ export default function Orders() {
                 </FormField>
 
                 <FormField label="Deposit Paid $">
-                  <input
-                    type="number"
+                  <input aria-label="Deposit Paid $"
+                    type="number" inputMode="decimal"
                     step="0.01"
                     value={form.depositPaid}
                     onChange={(event) =>
@@ -1564,7 +1444,7 @@ export default function Orders() {
 
               <div className="formGrid compactFormGrid">
                 <FormField label="Customer Notes" fullWidth>
-                  <textarea
+                  <textarea aria-label="Customer Notes"
                     value={form.customerNotes}
                     onChange={(event) => updateOrderField("customerNotes", event.target.value)}
                     placeholder="Notes visible to the customer, packing slip, or invoice later"
@@ -1572,7 +1452,7 @@ export default function Orders() {
                 </FormField>
 
                 <FormField label="Internal Notes" fullWidth>
-                  <textarea
+                  <textarea aria-label="Internal Notes"
                     value={form.internalNotes}
                     onChange={(event) => updateOrderField("internalNotes", event.target.value)}
                     placeholder="Internal production notes, delivery notes, or reminders"

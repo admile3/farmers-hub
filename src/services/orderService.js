@@ -9,7 +9,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../firebase";
 
-function makeOrderId() {
+export function makeOrderId() {
   return `order-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 

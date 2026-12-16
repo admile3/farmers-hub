@@ -2940,7 +2940,6 @@ tr:last-child td {
     display: none;
   }
 
-  .ordersLineRow,
   .pricingComparisonRow,
   .pricingEditableRow,
   .customersTableRow {
@@ -15562,4 +15561,78 @@ tr:last-child td {
 }
 @media (max-width:640px) {
   .salesExport .primaryButton {width:100%}
+}
+
+/* Orders: open work first, then closest fulfillment date. */
+.orderHeader > div {margin-right:auto}
+.orderQueues {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:14px}
+.orderQueues button {
+  display:flex; justify-content:space-between; align-items:center; gap:6px;
+  border:1px solid var(--border); background:white; color:#334829;
+  border-radius:14px; padding:12px 16px; font-weight:700; text-align:left;
+}
+.orderQueues button:hover {border-color:#54774b}
+.orderQueues button[aria-pressed=true] {color:white; background:#34552d}
+.orderQueues strong {font-size:1.25rem}
+.orderFilters {display:grid; grid-template-columns:minmax(0,1fr) minmax(145px,22%) auto; gap:10px; margin-bottom:12px}
+.orderFilters :is(input,select) {min-width:0; width:100%}
+.orderBlank {padding:24px; text-align:center}
+.orderQueueRow {display:flex; align-items:center; border-top:1px solid var(--border)}
+.orderQueueRow:hover {background:#f7f9f3}
+.orderQueueRow .iconButton {width:44px; height:44px; flex:none}
+.orderOpen {
+  display:grid; grid-template-columns:2fr 1fr 1fr 1fr 20px; align-items:center;
+  min-width:0; flex:1; padding:14px 10px; gap:12px; text-align:left;
+  background:transparent; color:var(--ink); border:0; font-size:.95rem;
+}
+.orderOpen > span {min-width:0; overflow-wrap:anywhere; justify-self:start}
+.orderOpen small {display:block; color:var(--muted); margin-top:4px; font-size:.82rem}
+.orderOpen [data-due="Overdue"] strong {color:#aa351a}
+.orderOpen [data-due="Due today"] strong {color:#86520e}
+.ordersModule .ordersFloatingSaveBar {
+  pointer-events:auto; top:0; height:auto; align-items:center; justify-content:space-between;
+  padding:9px 12px; margin:0 0 12px; gap:10px;
+  background:#edf3e9; border:1px solid #d6e2d0; border-radius:14px;
+}
+.ordersFloatingSaveBar > div {display:grid; font-size:.82rem}
+.ordersFloatingSaveBar strong {font-size:1.12rem}
+.ordersModule .ordersFloatingSaveBar .farmhubSaveButton {width:auto; box-shadow:none}
+.ordersModule .ordersEditorModal {scroll-padding-top:90px; overscroll-behavior:contain}
+.ordersEditorModal .farmhubWorkspaceHeader {display:flex; flex-direction:row; justify-content:space-between; align-items:center}
+.ordersEditorModal .farmhubWorkspaceActions {width:auto}
+.orderBasics {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
+.orderMore summary {padding:10px 0; cursor:pointer; color:#34552d; font-weight:700; font-size:.9rem}
+.ordersSubPanel .ordersCustomerModeGrid {margin:0}
+.ordersLineRow label {display:grid; gap:6px; font-size:.85rem; min-width:0}
+.ordersModule .ordersLineRow {grid-template-columns:minmax(180px,2fr) 0.6fr 0.7fr 0.8fr 0.8fr 44px}
+.ordersModule .ordersLineRow > *, .ordersModule .ordersEditorModal :is(input,select,textarea,.farmhubFormField) {min-width:0; max-width:100%}
+.ordersModule .ordersLineTotal {overflow-wrap:anywhere}
+.ordersModule .ordersEditorModal :is(input,select,textarea) {width:100%}
+@media(max-width:900px) {
+  .ordersModule .ordersLineRow {grid-template-columns:repeat(3,minmax(0,1fr)); align-items:end}
+  .ordersLineProduct {grid-column:1 / -1}
+  .ordersLineTotal {grid-column:span 2}
+  .ordersLineRow .iconButton {justify-self:end}
+  .ordersModule .ordersCustomerModeGrid {display:grid; grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ordersModule .ordersChoiceButton {padding-inline:3px; font-size:.8rem; white-space:normal}
+  .orderBasics, .ordersModule .ordersTotalsGrid {grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end}
+  .ordersModule .ordersEditorModal :is(button,input,select) {min-height:44px}
+  .ordersModule .ordersEditorModal :is(input,select,textarea) {font-size:16px; padding-inline:7px}
+  .ordersModule .ordersSubPanel {padding:10px; min-width:0}
+  .ordersModule .ordersSubPanel .workspaceHeader {flex-direction:row; align-items:center; margin:0}
+  .orderOpen {grid-template-columns:1.3fr 1fr; gap:10px; padding:12px 4px}
+  .orderOpen > svg {display:none}
+  .orderQueues {grid-template-columns:1fr 1fr; gap:6px}
+  .orderQueues button {padding:9px 12px; font-size:.9rem; min-height:44px}
+  .orderFilters {grid-template-columns:minmax(0,1fr) auto}
+  .orderFilters input {grid-column:1 / -1}
+  .orderFilters :is(select,input,button),.orderHeader button {min-height:44px}
+}
+@media(max-width:640px) {
+  .ordersModule :is(.orderDirectory,.ordersEditorModal) {padding:12px}
+  .orderHeader {display:grid; grid-template-columns:1fr auto}
+  .orderHeader .primaryButton {grid-column:1/-1}
+  .ordersModule .ordersLineRow {padding:8px; gap:6px}
+  .ordersModule .ordersLineRow .iconButton {width:44px}
+  .ordersModule .ordersSubPanel .workspaceHeader h3 {font-size:1rem}
 }

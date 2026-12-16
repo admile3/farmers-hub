@@ -81,8 +81,8 @@ export default function OrdersGuideContent() {
             </div>
 
             <div className="ordersGuideChoiceGrid">
-              <span className="selected">Saved customer</span>
-              <span>Quick add</span>
+              <span className="selected">Saved</span>
+              <span>Save new</span>
               <span>One-time</span>
             </div>
 
@@ -204,10 +204,12 @@ export default function OrdersGuideContent() {
       <section className="moduleGuideSection">
         <div className="moduleGuideStepText">
           <span className="moduleGuideStepNumber">Step 6</span>
-          <h3>Use the order directory.</h3>
+          <h3>Find orders due today.</h3>
           <p>
-            Search and filter orders by customer, product, order number, due date,
-            or status. Open any order to update details or delete it.
+            Open orders excludes completed and cancelled orders. Choose Overdue,
+            Due today, or Ready to narrow the list. Search by customer, item,
+            order number, or date. Open an order, change its status, and save.
+            Choose All orders to see past orders too.
           </p>
         </div>
 
