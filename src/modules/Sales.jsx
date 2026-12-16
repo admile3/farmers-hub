@@ -917,26 +917,29 @@ export default function Sales() {
         </div>
       ) : null}
 
-      <header className="salesDeskHeader">
-        <div>
-          <h2>Sales</h2>
-          <span>{formatDate(today)}</span>
-        </div>
-        <button type="button" className="salesToday" disabled={loadFailed || loading}
-          onClick={() => {
-            setTimeframe("1");
-            setQueryText("");
-            setSaleTypeFilter("All sales");
-            setView("log");
-          }}>
-          <span>Today’s net</span>
-          <strong>{loadFailed ? "Unavailable" : loading ? "…" : money(todayNet)}</strong>
-          {!loadFailed && !loading && <span>{todaySales.length} {todaySales.length === 1 ? "record" : "records"} →</span>}
-        </button>
-        <button type="button" className="secondaryButton" onClick={() => setShowGuide(true)}>
-          <CircleHelp size={16} />Guide
-        </button>
-      </header>
+      <ModuleHero
+        eyebrow="Revenue"
+        accent="sales"
+        icon={DollarSign}
+        title="Sales"
+        description={loading || loadFailed ? formatDate(today) :
+          `${formatDate(today)} · ${money(todayNet)} net · ${todaySales.length} ${todaySales.length === 1 ? "record" : "records"}`}
+        actions={[
+          { label: "Guide", icon: CircleHelp, variant: "secondary", onClick: () => setShowGuide(true) },
+          {
+            label: "View Today",
+            icon: Receipt,
+            className: "salesToday",
+            disabled: loadFailed || loading,
+            onClick: () => {
+              setTimeframe("1");
+              setQueryText("");
+              setSaleTypeFilter("All sales");
+              setView("log");
+            }
+          }
+        ]}
+      />
       {loadFailed && <div role="alert" className="salesLoadError">
         Sales couldn’t refresh. Figures may be out of date.{" "}
         <button className="secondaryButton" type="button" onClick={loadData}>Retry</button>

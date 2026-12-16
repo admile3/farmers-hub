@@ -15457,21 +15457,9 @@ tr:last-child td {
 }
 
 /* Keep the entry controls and today's sales together at the market. */
-.salesDeskHeader, .salesEntryHeading, .salesLoadError {
+.salesEntryHeading, .salesLoadError {
   display:flex; align-items:center; justify-content:space-between; gap:12px;
 }
-.salesDeskHeader {
-  padding:16px 20px; background:white; border:1px solid var(--border);
-  border-top:5px solid #45693d; border-radius:18px; margin-bottom:12px;
-}
-.salesDeskHeader h2 {font:700 2rem/1.1 Georgia,serif; margin:0 0 4px}
-.salesDeskHeader span {color:var(--muted); font-size:.83rem}
-.salesToday {
-  display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-left:auto;
-  background:#f1f6ed; color:#203e1c; border:1px solid #dae6d4; padding:10px 14px;
-  border-radius:14px; text-align:left;
-}
-.salesToday strong {font-size:1.2rem; overflow-wrap:anywhere}
 .salesLoadError {margin-bottom:12px; color:#8c341c}
 .salesViews {
   display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px;
@@ -15515,13 +15503,6 @@ tr:last-child td {
   .salesModule .salesFormGrid.three {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media (max-width:640px) {
-  .salesDeskHeader {padding:10px; gap:6px}
-  .salesDeskHeader h2 {font-size:1.45rem}
-  .salesDeskHeader span {font-size:.74rem}
-  .salesDeskHeader .secondaryButton {padding:6px; min-height:44px; font-size:.8rem}
-  .salesDeskHeader .secondaryButton svg {display:none}
-  .salesToday {display:grid; gap:0; padding:6px 9px}
-  .salesToday strong {font-size:1rem}
   .salesViews button {flex-direction:column; font-size:.8rem; gap:4px; padding:6px 1px}
   .salesModule .salesEntryPanel {padding:12px}
   .salesModule .salesFormStack {gap:9px}
@@ -15546,7 +15527,7 @@ tr:last-child td {
   .salesModule .salesTotalBar > div {font-size:.9rem}
   .salesModule .salesFormStack .saleBasics input {padding-inline:5px}
   .salesModule .salesFormStack .saleBasics select {padding-inline:6px}
-  .salesModule .salesDeskHeader, .salesModule .salesViews {margin-bottom:0}
+  .salesModule .salesViews {margin-bottom:0}
 }
 
 .salesExport {
@@ -15564,7 +15545,6 @@ tr:last-child td {
 }
 
 /* Orders: open work first, then closest fulfillment date. */
-.orderHeader > div {margin-right:auto}
 .orderQueues {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:14px}
 .orderQueues button {
   display:flex; justify-content:space-between; align-items:center; gap:6px;
@@ -15626,12 +15606,10 @@ tr:last-child td {
   .orderQueues button {padding:9px 12px; font-size:.9rem; min-height:44px}
   .orderFilters {grid-template-columns:minmax(0,1fr) auto}
   .orderFilters input {grid-column:1 / -1}
-  .orderFilters :is(select,input,button),.orderHeader button {min-height:44px}
+  .orderFilters :is(select,input,button) {min-height:44px}
 }
 @media(max-width:640px) {
   .ordersModule :is(.orderDirectory,.ordersEditorModal) {padding:12px}
-  .orderHeader {display:grid; grid-template-columns:1fr auto}
-  .orderHeader .primaryButton {grid-column:1/-1}
   .ordersModule .ordersLineRow {padding:8px; gap:6px}
   .ordersModule .ordersLineRow .iconButton {width:44px}
   .ordersModule .ordersSubPanel .workspaceHeader h3 {font-size:1rem}

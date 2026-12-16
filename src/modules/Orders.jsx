@@ -950,17 +950,22 @@ export default function Orders() {
         <OrdersGuideContent />
       </ModuleGuideModal>
 
-      <header className="salesDeskHeader orderHeader">
-        <div>
-          <h2>Orders</h2>
-          <span>{loading || loadFailed ? "Checking orders" : money(outstanding) + " due on committed orders"}</span>
-        </div>
-        <button type="button" className="secondaryButton" onClick={() => setShowGuide(true)}>
-          <CircleHelp size={16} />Guide
-        </button>
-        <button type="button" className="primaryButton" disabled={!ordersReady || loading || loadFailed}
-          onClick={startNewOrder}><Plus size={17} />New order</button>
-      </header>
+      <ModuleHero
+        eyebrow="Fulfillment"
+        accent="orders"
+        icon={Package}
+        title="Orders"
+        description={loadFailed ? "Order balances unavailable." : loading ? "Checking orders…" : money(outstanding) + " due on committed orders."}
+        actions={[
+          { label: "Guide", icon: CircleHelp, variant: "secondary", onClick: () => setShowGuide(true) },
+          {
+            label: "New Order",
+            icon: Plus,
+            disabled: !ordersReady || loading || loadFailed,
+            onClick: startNewOrder
+          }
+        ]}
+      />
 
       <nav className="orderQueues" aria-label="Order views">
         {queues.map(label => (
