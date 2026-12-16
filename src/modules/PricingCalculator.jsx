@@ -1,8 +1,11 @@
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { useNavigate } from "react-router-dom";
 import { useNewEntry } from "../lib/useNewEntry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Calculator,
+  CircleAlert,
+  TrendingDown,
   Package,
   Plus,
   Save,
@@ -610,7 +613,7 @@ export default function PricingCalculator() {
   const detailsRef = useRef(null);
   const fieldsRef = useRef(null);
   const navigate = useNavigate();
-  const [pricingFilter, setPricingFilter] = useState("All pricing");
+  const [pricingFilter, setPricingFilter] = useState("All products");
   const imageInputRef = useRef(null);
 
   const [products, setProducts] = useState([]);
@@ -691,11 +694,14 @@ export default function PricingCalculator() {
         statusFilter === "All statuses" || product.status === statusFilter;
 
       if (!matchesSearch || !matchesCategory || !matchesStatus) return false;
-      if (pricingFilter === "All pricing") return true;
+      if (pricingFilter === "All products") return true;
       const item = applyVariantToProduct(product, getDirectoryVariantId(product, directoryVariantSelections));
       const cost = calculateProduct(item).costPerUnit;
       const price = Number(item.retailPrice);
-      return pricingFilter === "Needs pricing" ? !(cost > 0 && price > 0) : price > 0 && price < cost;
+      const priced = cost > 0 && price > 0;
+      if (pricingFilter === "Priced") return priced;
+      if (pricingFilter === "Needs pricing") return !priced;
+      return priced && price < cost;
     });
   }, [allDirectoryProducts, queryText, categoryFilter, statusFilter, pricingFilter, directoryVariantSelections]);
 
@@ -1453,7 +1459,21 @@ export default function PricingCalculator() {
         ]}
       />
 
-      <section className="hubStatGrid pricingStatGrid">
+      <ModuleShortcuts
+        label="Product pricing filters"
+        items={[
+          ["All products", Package],
+          ["Priced", Tag],
+          ["Needs pricing", CircleAlert],
+          ["Below cost", TrendingDown]
+        ].map(([label, icon]) => ({
+          label,
+          icon,
+          pressed: pricingFilter === label,
+          onClick: () => setPricingFilter(label)
+        }))}
+      />
+      <section className="hubStatGrid catalogStats" aria-label="Product totals">
         <StatCard icon={Package} label="Products" value={loadingProducts ? "..." : allDirectoryProducts.length} sub="manual + module products" accent="pricing" />
         <StatCard icon={Tag} label="Active" value={loadingProducts ? "..." : stats.activeCount} sub="currently available" accent="market" />
         <StatCard icon={Target} label="Avg Margin" value={loadingProducts ? "..." : stats.productsWithPricing ? percent(stats.averageRetailMargin) : "—"} sub="retail margin" accent="spice" />
@@ -1485,12 +1505,6 @@ export default function PricingCalculator() {
               onSearchChange={setQueryText}
               searchPlaceholder="Search products or SKU"
               filters={[
-                {
-                  label: "Pricing",
-                  value: pricingFilter,
-                  onChange: setPricingFilter,
-                  options: ["All pricing", "Needs pricing", "Retail below cost"]
-                },
                 {
                   label: "Category",
                   value: categoryFilter,
@@ -1533,11 +1547,13 @@ export default function PricingCalculator() {
           ) : (
             <EmptyState
               icon={Package}
-              title={loadingProducts ? "Loading products" : "No products found"}
+              title={loadingProducts ? "Loading products" : allDirectoryProducts.length ? "No matching products" : "No products found"}
               message={
                 loadingProducts
                   ? "Product records are loading."
-                  : "Choose Add Product to enter your costs and selling price, or load the sample."
+                  : allDirectoryProducts.length
+                    ? "Try All products or change the search, category or status."
+                    : "Choose Add Product to enter your costs and selling price, or load the sample."
               }
             />
           )}

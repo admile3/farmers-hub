@@ -248,7 +248,7 @@ export default function PricingGuideContent() {
           <h3>Save and manage products.</h3>
           <p>
             Choose Needs pricing to find products missing a positive unit cost or retail price.
-            Retail below cost shows items selling at a loss. To check stock, open a
+            Below cost shows items with a retail price below unit cost. To check stock, open a
             product’s menu and choose Search inventory. The search uses the product name.
           </p>
         </div>

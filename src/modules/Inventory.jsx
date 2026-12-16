@@ -1,3 +1,4 @@
+import StatCard from "../components/StatCard.jsx";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { daysUntil, bestByLabel } from "../lib/inventory.js";
 import { localDateKey } from "../lib/routines.js";
@@ -7,6 +8,9 @@ import {
   AlertCircle,
   CalendarClock,
   CircleHelp,
+  Calculator,
+  Boxes,
+  Tag,
   Minus,
   Edit3,
   PackageCheck,
@@ -1177,12 +1181,12 @@ export default function Inventory() {
           onClick: () => setStatusFilter(statusFilter === label ? "All" : label)
         }))}
       />
-      {!loading && !loadFailed && <div className="stockValues">
-        <span><strong>{inventorySummary.activeItems}</strong> active items</span>
-        <span>Cost <strong>{formatCurrency(inventorySummary.totalValue)}</strong></span>
-        <span>Wholesale <strong>{formatCurrency(inventorySummary.totalWholesaleValue)}</strong></span>
-        <span>Retail <strong>{formatCurrency(inventorySummary.totalRetailValue)}</strong></span>
-      </div>}
+      <section className="hubStatGrid catalogStats" aria-label="Inventory totals">
+        <StatCard icon={PackageCheck} label="Active items" value={loading || loadFailed ? "—" : inventorySummary.activeItems} accent="inventory" />
+        <StatCard icon={Calculator} label="Total cost" value={loading || loadFailed ? "—" : formatCurrency(inventorySummary.totalValue)} accent="pricing" />
+        <StatCard icon={Boxes} label="Wholesale" value={loading || loadFailed ? "—" : formatCurrency(inventorySummary.totalWholesaleValue)} accent="orders" />
+        <StatCard icon={Tag} label="Retail" value={loading || loadFailed ? "—" : formatCurrency(inventorySummary.totalRetailValue)} accent="market" />
+      </section>
       <WorkspacePanel
         eyebrow="Directory"
         title="Inventory Items"
