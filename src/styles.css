@@ -3020,8 +3020,7 @@ tr:last-child td {
   .toolGrid,
   .compactToolGrid,
   .plantingTaskGrid,
-  .ordersTodayList,
-  .calendarGrid {
+  .ordersTodayList {
     grid-template-columns: 1fr !important;
   }
 
@@ -15814,3 +15813,39 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
   .contactOrders .contactHeading {flex-wrap:wrap}
   .contactOrders button {min-height:44px}
 }
+
+/* Calendar date targets sit behind independent event links. */
+.calendarModule .calendarToolbarActions { display:flex; width:auto; gap:6px; }
+.calendarModule .calendarToolbarActions button { width:38px; padding:0; }
+.calendarModule .calendarDateButton { border:0; background:none; padding:0; color:inherit; text-align:inherit; }
+.calendarDateButton::after { content:""; position:absolute; inset:0; }
+.calendarDay:focus-within { outline:2px solid var(--calendar); outline-offset:1px; }
+.calendarModule .calendarDayEvents { pointer-events:none; grid-template-columns:minmax(0,1fr); }
+.calendarModule .calendarEventDot { position:relative; pointer-events:auto; display:block; }
+.calendarDateCount { display:none; }
+.calendarModule .calendarGrid-day .calendarDay { min-height:130px; }
+.calendarModule .calendarWeekHeader, .calendarModule .calendarGrid-month { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }
+.calendarModule .calendarWeekHeader { text-align:center; }
+.calendarModule .calendarGrid-month .calendarDay { min-height:88px; padding:7px; gap:3px; }
+.calendarModule .calendarGrid-week { grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); }
+.calendarModule .calendarGrid-week .calendarDay { min-height:86px; }
+.calendarModule .calendarSideStack, .calendarModule .calendarMainPanel { min-width:0; overflow-wrap:anywhere; }
+@media(max-width:900px) {
+  .calendarModule .calendarGrid-month, .calendarModule .calendarWeekHeader { gap:3px; }
+  .calendarModule .calendarWeekHeader { font-size:10px; letter-spacing:0; }
+  .calendarModule .calendarGrid-month .calendarDay { min-height:54px; padding:3px 0; align-items:center; border-radius:9px; }
+  .calendarGrid-month .calendarDateButton { display:grid; justify-items:center; }
+  .calendarGrid-month .calendarDateCount { display:block; background:var(--calendar); color:white; font-size:11px; padding:1px 5px; border-radius:10px; }
+  .calendarGrid-month .calendarDayEvents { display:none; }
+  .calendarModule .calendarGrid-week { grid-template-columns:1fr; }
+}
+
+.calendarModule .calendarMainPanel {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:12px 6px;
+}
+.calendarModule .calendarMainPanel .farmhubWorkspaceHeader,
+.calendarModule .calendarMainPanel .farmhubWorkspaceToolbar { margin:0; padding:0; min-width:0; }
+.calendarModule .calendarMainPanel .farmhubWorkspaceBody { grid-column:1/-1; min-width:0; margin:0; padding:0; }
