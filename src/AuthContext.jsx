@@ -58,9 +58,9 @@ export function AuthProvider({ children }) {
         setAccountProfile(null);
         setAccessStatus({
           ...defaultAccessStatus,
-          status: "expired",
+          status: "unavailable",
           hasAccess: false,
-          isExpired: true
+          isExpired: false
         });
       } finally {
         setAccountLoading(false);

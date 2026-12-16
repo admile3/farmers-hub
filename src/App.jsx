@@ -1040,6 +1040,46 @@ function AccountStatusCard({ compact = false }) {
   );
 }
 
+const navigationGroups = [
+  ["Market day", ["/sales", "/orders", "/market-prep", "/daily-operations", "/customers"]],
+  ["Products & stock", ["/pricing", "/inventory", "/thermal-printer"]],
+  ["Planning", ["/calendar", "/lists", "/permit-grants", "/planting-scheduler"]],
+  ["Production", ["/baking-planner", "/spice-kitchen", "/preserved-foods", "/farm-apothecary", "/flower-studio", "/butcherboard", "/herd-tracker"]]
+];
+
+function ModuleGroups({ pathname, uid }) {
+  const storageKey = "toolkitNav_" + (uid || "guest");
+  const [collapsed, setCollapsed] = useState(() =>
+    (localStorage.getItem(storageKey) || "").split("|").filter(Boolean)
+  );
+  function toggle(label) {
+    const next = collapsed.includes(label)
+      ? collapsed.filter(item => item !== label) : [...collapsed, label];
+    setCollapsed(next);
+    localStorage.setItem(storageKey, next.join("|"));
+  }
+  return navigationGroups.map(([label, paths]) => {
+    const expanded = !collapsed.includes(label);
+    return (
+      <div className="moduleGroup" key={label}>
+        <button type="button" aria-expanded={expanded} onClick={() => toggle(label)}>
+          {label}<span aria-hidden="true">{expanded ? "−" : "+"}</span>
+        </button>
+        {expanded && paths.map(path => {
+          const item = modules.find(entry => entry.path === path);
+          const Icon = item.icon;
+          return (
+            <GuardedLink key={path} to={path} aria-current={pathname === path ? "page" : undefined}
+              className={`navLink modernNavLink moduleNav ${item.accent} ${pathname === path ? "active" : ""}`}>
+              <Icon size={18} /><span>{item.title}</span>
+            </GuardedLink>
+          );
+        })}
+      </div>
+    );
+  });
+}
+
 function AppShell({ children }) {
   const { user, accountProfile, authLoading, accountLoading } = useAuth();
 
@@ -1180,22 +1220,7 @@ function AppShell({ children }) {
               <span>Dashboard</span>
             </GuardedLink>
 
-            {modules.map((module) => {
-              const Icon = module.icon;
-
-              return (
-                <GuardedLink
-                  key={module.path}
-                  to={module.path}
-                  className={`navLink modernNavLink moduleNav ${module.accent} ${
-                    location.pathname === module.path ? "active" : ""
-                  }`}
-                >
-                  <Icon size={18} />
-                  <span>{module.title}</span>
-                </GuardedLink>
-              );
-            })}
+            <ModuleGroups key={user?.uid || "guest"} pathname={location.pathname} uid={user?.uid} />
           </nav>
 
           <div className="appSidebarAccount">
@@ -1441,6 +1466,22 @@ function NotFound() {
 }
 
 export default function App() {
+  const { accessStatus, refreshAccountProfile, accountLoading, logout } = useAuth();
+  if (accessStatus.status === "unavailable") {
+    return (
+      <main className="appLoadingScreen">
+        <section className="appLoadingCard" role="alert">
+          <h2>We couldn’t load your account</h2>
+          <p>Check your connection and retry to verify your access.</p>
+          <button className="primaryButton" disabled={accountLoading} onClick={refreshAccountProfile}>
+            {accountLoading ? "Checking…" : "Try again"}
+          </button>
+          <button className="secondaryButton" onClick={logout}>Sign out</button>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <>
       <ScrollToTop />

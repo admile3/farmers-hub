@@ -1,3 +1,4 @@
+import { useNewEntry } from "../lib/useNewEntry";
 import { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
@@ -417,6 +418,7 @@ function getOrderStatusVariant(status) {
 export default function Orders() {
   const { user, loginWithGoogle } = useAuth();
 
+  const [ordersReady, setOrdersReady] = useState(false);
   const [orders, setOrders] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [products, setProducts] = useState([]);
@@ -496,6 +498,7 @@ export default function Orders() {
       }));
 
       setOrders(Array.isArray(savedOrders) ? savedOrders : []);
+      setOrdersReady(true);
       setCustomers(Array.isArray(savedCustomers) ? savedCustomers : []);
       setProducts([
         ...normalizedManualProducts,
@@ -632,6 +635,8 @@ export default function Orders() {
           : [blankLineItem()]
     }));
   }
+
+  useNewEntry(startNewOrder, ordersReady);
 
   function startNewOrder() {
     setSelectedOrderId("");
@@ -1099,7 +1104,7 @@ export default function Orders() {
           records={filteredOrders}
           selectedRecordId={selectedOrderId}
           onRecordClick={loadOrder}
-          emptyMessage={loading ? "Loading orders..." : "No orders match your filters."}
+          emptyMessage={loading ? "Loading orders..." : orders.length ? "No orders match your filters." : "Choose New Order to add a customer, items and a due date."}
           getTitle={(order) => order.orderNumber || "Untitled Order"}
           getSubtitle={(order) => orderCustomerDisplay(order)}
           getMeta={(order) => [

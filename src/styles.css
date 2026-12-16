@@ -15338,3 +15338,54 @@ tr:last-child td {
 @media (max-width:1050px) {
   .compactDensity .appSidebarScroll .modernNavLink {min-height:44px !important}
 }
+
+/* Market-day dashboard and grouped navigation */
+.moduleGroup {display:grid; min-width:0; gap:2px}
+.moduleGroup > button {
+  display:flex; align-items:center; justify-content:space-between;
+  border:0; background:transparent; color:#406038; padding:7px 10px;
+  font-size:.78rem; font-weight:800; letter-spacing:.055em; text-transform:uppercase;
+}
+.moduleGroup > button:hover {background:#eef3e9; border-radius:10px}
+.moduleGroup > button span {font-size:1.05rem}
+.marketDay {margin-block:16px}
+.marketDay h2 {font-size:1.25rem; margin:18px 0 10px}
+.dayActions, .daySummary {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
+.dayActions a, .daySummary a {
+  min-width:0; border-radius:14px; padding:13px; text-decoration:none;
+  overflow-wrap:anywhere; color:#20351d;
+}
+.dayActions a {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  background:#34552d; color:white; font-weight:750; min-height:46px;
+}
+.dayActions svg {flex-shrink:0}
+.dayActions a:hover {background:#213f1e}
+.daySummary a {display:grid; align-content:start; gap:6px; background:white; border:1px solid var(--border)}
+.daySummary a:hover {border-color:#50734a}
+.daySummary span {color:#51634c; font-size:.82rem}
+.daySummary strong {font-size:.96rem}
+.app .toolkitQuick a {background:#edf2e6; color:#284720; border:1px solid #d4decc}
+.app .toolkitQuick a:hover {background:#dfead5}
+.compactDensity .marketDay :is(.daySummary,.dayActions) a {padding-block:8px}
+.salesEntryPanel, .pricingProductDetailsPanel, .marketPrepPrintDetails {scroll-margin-top:14px}
+@media(max-width:1050px) {
+  .appSidebarScroll .modernNav.mobileOpen {
+    display:grid; grid-template-columns:minmax(0,1fr); max-height:70dvh;
+    overflow-y:auto; overscroll-behavior:contain;
+  }
+  .moduleGroup > button {min-height:44px}
+  .salesEntryPanel, .pricingProductDetailsPanel, .marketPrepPrintDetails {scroll-margin-top:78px}
+}
+@media(max-width:760px) {
+  .dayActions,.daySummary {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .dayActions a,.daySummary a {padding:10px; font-size:.88rem}
+  .dayActions a {justify-content:flex-start}
+  .app :is(.salesModule,.ordersModule,.inventoryModule,.pricingPage,.marketPrepPage,.dailyOperationsPage)
+    :is(.farmhubModuleHeroActions button,.workspacePanel button.primaryButton,.dailyOpsTabs button,input:not([type=checkbox],[type=radio]),select) {
+    min-height:44px; font-size:16px;
+  }
+  .app :is(.salesModule,.ordersModule,.inventoryModule,.pricingPage,.marketPrepPage,.dailyOperationsPage)
+    .farmhubModuleHeroText h2 {font-size:1.6rem; line-height:1.13}
+}
+.pricingProductDetailsGrid {scroll-margin-top:90px}

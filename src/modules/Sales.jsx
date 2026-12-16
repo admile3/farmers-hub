@@ -1,3 +1,4 @@
+import { useNewEntry } from "../lib/useNewEntry";
 import { useEffect, useMemo, useState } from "react";
 import {
   Banknote,
@@ -630,12 +631,20 @@ export default function Sales() {
     }));
   }
 
+  useNewEntry(startNewProductSale, Boolean(user));
+
+  function showEntry() {
+    document.querySelector(".salesEntryPanel")?.scrollIntoView({ block: "start" });
+  }
+
   function startNewProductSale() {
+    showEntry();
     setActiveMode("line-items");
     setSaleDraft(blankSale());
   }
 
   function startNewDailyTotal() {
+    showEntry();
     setActiveMode("daily-total");
     setDailyDraft(blankDailyEntry());
   }
@@ -1769,7 +1778,7 @@ export default function Sales() {
               ))
             ) : (
               <p className="dashboardEmpty">
-                {loading ? "Loading sales..." : "No saved sales match this view."}
+                {loading ? "Loading sales..." : sales.length ? "No saved sales match this view." : "Choose Add Sale for one purchase or Daily Total for a full market day."}
               </p>
             )}
           </div>

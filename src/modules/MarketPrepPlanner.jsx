@@ -1,3 +1,4 @@
+import { useNewEntry } from "../lib/useNewEntry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUp,
@@ -552,6 +553,8 @@ export default function MarketPrepPlanner() {
     scrollToSection(setupRef);
   }
 
+  useNewEntry(() => scrollToSection(setupRef), Boolean(user));
+
   function startNewPlan() {
     markMarketPrepDirty();
     const blank = createBlankPlan();
@@ -564,7 +567,7 @@ export default function MarketPrepPlanner() {
     setWeatherForecast(blank.weatherForecast);
     setProducts(blank.products);
     setStatusMessage("Started a new empty market plan.");
-    scrollToTop();
+    scrollToSection(setupRef);
   }
 
   function loadSampleProducts() {
@@ -1099,7 +1102,7 @@ export default function MarketPrepPlanner() {
                 </div>
               ))
             ) : (
-              <div className="placeholderBox compactPlaceholder">No saved market plans yet.</div>
+              <div className="placeholderBox compactPlaceholder">Enter a market name and date in Market Setup, then choose Save.</div>
             )}
           </div>
         </div>

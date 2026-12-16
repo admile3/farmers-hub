@@ -1,3 +1,4 @@
+import { useNewEntry } from "../lib/useNewEntry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUp,
@@ -608,6 +609,7 @@ export default function PricingCalculator() {
 
   const directoryRef = useRef(null);
   const detailsRef = useRef(null);
+  const fieldsRef = useRef(null);
   const pricingRef = useRef(null);
   const imageInputRef = useRef(null);
 
@@ -861,13 +863,15 @@ export default function PricingCalculator() {
     }));
   }
 
+  useNewEntry(() => scrollToSection(fieldsRef), Boolean(user));
+
   function startNewProduct() {
     setSelectedProductId("");
     setSelectedVariantId("");
     setForm(blankProduct());
     markProductsDirty();
     setStatusMessage("Started a new product.");
-    scrollToSection(detailsRef);
+    scrollToSection(fieldsRef);
   }
 
   function loadSampleProduct() {
@@ -1544,7 +1548,7 @@ export default function PricingCalculator() {
               message={
                 loadingProducts
                   ? "Product records are loading."
-                  : "Add a product or load the sample to get started."
+                  : "Choose Add Product to enter your costs and selling price, or load the sample."
               }
             />
           )}
@@ -1636,7 +1640,7 @@ export default function PricingCalculator() {
           </div>
         </div>
 
-        <div className="formGrid compactFormGrid pricingProductDetailsGrid">
+        <div ref={fieldsRef} className="formGrid compactFormGrid pricingProductDetailsGrid">
           <label>
             Product Name
             <input

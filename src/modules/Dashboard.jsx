@@ -1,3 +1,4 @@
+import MarketDay from "../components/MarketDay";
 import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
@@ -248,7 +249,7 @@ function toDate(value) {
   if (!value) return null;
   if (value.toDate) return value.toDate();
 
-  const parsed = new Date(value);
+  const parsed = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value + "T00:00:00" : value);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
@@ -261,7 +262,7 @@ function daysUntil(date) {
   const target = new Date(date);
   target.setHours(0, 0, 0, 0);
 
-  return Math.ceil((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  return Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 function formatShortDate(date) {
@@ -310,6 +311,8 @@ export default function Dashboard({
     accountLoading,
     daysRemaining,
     isTrial,
+    hasAccess,
+    isAdmin,
     accessStatus
   } = useAuth();
 
@@ -431,7 +434,7 @@ export default function Dashboard({
         });
       } catch (error) {
         console.error("Could not load dashboard data:", error);
-        setDashboardData((current) => ({ ...current, loading: false }));
+        setDashboardData((current) => ({ ...current, failed: true, loading: false }));
       }
     }
 
@@ -445,7 +448,7 @@ export default function Dashboard({
     "there";
 
   const trialDaysDisplay =
-    isTrial ? daysRemaining : accessStatus.status === "active" ? "Active" : "15";
+    isTrial ? daysRemaining : isAdmin ? "Admin" : accessStatus.status === "active" ? "Active" : user ? "Expired" : "15";
 
   const savedRecipeCount =
     dashboardData.spiceRecipes.length + dashboardData.bakingRecipes.length;
@@ -582,9 +585,9 @@ export default function Dashboard({
       {
         key: "trialDays",
         icon: CalendarDays,
-        label: "Trial Days",
+        label: isTrial || !user ? "Trial Days" : "Access",
         value: trialDaysDisplay,
-        sub: isTrial ? "days remaining" : "available to new users",
+        sub: isTrial ? "days remaining" : user ? "account status" : "available to new users",
         accent: "sourdough",
         source: "Account"
       },
@@ -795,6 +798,7 @@ export default function Dashboard({
       dashboardData.lists.length,
       dashboardData.permitItems.length,
       trialDaysDisplay,
+      user,
       isTrial,
       savedRecipeCount,
       upcomingPermitsCount,
@@ -1034,7 +1038,7 @@ export default function Dashboard({
         <div className="workspacePanel compactPanel dashboardAccountSummaryPanel">
           <div>
             <p className="eyebrow">Account</p>
-            <h3>{isTrial ? `${daysRemaining} trial days left` : user ? "Your account" : "15-day free trial"}</h3>
+            <h3>{isAdmin ? "Administrator" : isTrial ? `${daysRemaining} trial days left` : user ? "Your account" : "15-day free trial"}</h3>
             <p>
               {user
                 ? "Manage account, subscription, and saved tools."
@@ -1049,6 +1053,10 @@ export default function Dashboard({
         </div>
       </section>
 
+      {hasAccess && user && (
+        <MarketDay key={user.uid} uid={user.uid} Link={GuardedLink}
+          deadlines={dashboardDeadlines} loading={dashboardData.loading} failed={dashboardData.failed} />
+      )}
       {user && <div className="toolkitShortcutHeader">
         <strong>My tools</strong>
         <GuardedLink to="/calendar">Today’s calendar →</GuardedLink>
@@ -1216,7 +1224,7 @@ export default function Dashboard({
         </div>
       </section>
 
-      <section className="dashboardFooterBanner dashboardSubscriptionBanner">
+      {!isAdmin && <section className="dashboardFooterBanner dashboardSubscriptionBanner">
         <div className="dashboardFooterCopy">
           <p className="eyebrow">Subscription</p>
           <h3>{isTrial ? "Need more time?" : "Keep your Market Vendor Toolkit active."}</h3>
@@ -1235,7 +1243,7 @@ export default function Dashboard({
             Upgrade Now
           </GuardedLink>
         </div>
-      </section>
+      </section>}
     </>
   );
 

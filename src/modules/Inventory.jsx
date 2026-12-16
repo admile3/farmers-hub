@@ -1453,7 +1453,7 @@ showStatus("Inventory quantity updated.", "success");
             </div>
           </div>
         ) : (
-          <EmptyState icon={Search} title="No inventory found" message="No inventory items match the current filters." />
+          <EmptyState icon={Search} title="No inventory found" message={inventoryItems.length ? "No inventory items match the current filters." : "Choose Add Item to record your starting quantity and storage location."} />
         )}
       </WorkspacePanel>
 
