@@ -109,9 +109,9 @@ export default function InventoryGuideContent() {
       <section className="moduleGuideSection">
         <div className="moduleGuideStepText">
           <span className="moduleGuideStepNumber">Step 4</span>
-          <h3>Review attention lists.</h3>
+          <h3>Filter the directory.</h3>
           <p>
-            Quickly see what needs restocking, rotating, selling, or removing.
+            Choose an alert to filter your inventory. Choose it again to remove it, or use Clear filters to reset the directory.
           </p>
         </div>
 
@@ -175,7 +175,7 @@ export default function InventoryGuideContent() {
           <span className="moduleGuideStepNumber">Step 6</span>
           <h3>Adjust quantities quickly.</h3>
           <p>
-            Use +1 and -1 for simple stock changes, or open the item to edit full details.
+            Use the plus and minus buttons beside the count to adjust one unit. Open the item to enter a fractional amount. Reducing stock to zero clears its best-by date.
           </p>
         </div>
 
