@@ -15389,3 +15389,70 @@ tr:last-child td {
     .farmhubModuleHeroText h2 {font-size:1.6rem; line-height:1.13}
 }
 .pricingProductDetailsGrid {scroll-margin-top:90px}
+
+/* Desktop Compact: reduce type and spacing without scaling the browser or dialogs. */
+@media screen and (min-width: 1051px) {
+  .app.compactDensity {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    font-size: .875rem;
+  }
+  .compactDensity .modernMain {padding: 16px 22px}
+  .compactDensity .appSidebarHeader {padding: 12px !important}
+  .compactDensity .appSidebarBrand .appSidebarBrandText h1 {font-size: 1rem !important}
+  .compactDensity .appSidebarBrandIcon {width: 38px !important; height: 38px !important}
+  .compactDensity .sidebarViewControls button {font-size: .8125rem; margin-top: 10px !important}
+  .compactDensity .appSidebarScroll {padding: 8px 10px 12px !important}
+  .compactDensity .appSidebarScroll .modernNavLink {
+    font-size: .8125rem !important;
+    min-height: 28px !important;
+    gap: 8px !important;
+    padding: 4px 8px !important;
+  }
+  .compactDensity .modernNavLink svg {width: 16px; height: 16px}
+  .compactDensity .moduleGroup {gap: 1px}
+  .compactDensity .moduleGroup button {font-size: .6875rem; padding: 4px 8px; min-height: 26px}
+  .compactDensity .appSidebarAccount {margin: 10px 0 0}
+  .compactDensity .sidebarAccountActions {grid-template-columns: repeat(2, minmax(0,1fr)); gap: 4px}
+  .compactDensity .sidebarAccountButton {font-size: .75rem !important}
+  .compactDensity .farmhubModuleHeroText h2 {
+    font-size: clamp(1.875rem, 2.25vw, 2.625rem) !important;
+    line-height: 1.08;
+  }
+  .compactDensity .farmhubModuleHeroText > p,
+  .compactDensity .farmhubModuleHeroEyebrowRow .eyebrow,
+  .compactDensity .dayActions a, .compactDensity .toolkitQuick a,
+  .compactDensity .toolkitShortcutHeader, .compactDensity .modulePage label {
+    font-size: .8125rem !important;
+  }
+  .compactDensity .dashboardHeroRow {grid-template-columns: minmax(0,1fr) 14rem; gap: 10px; margin-bottom: 10px}
+  .compactDensity .dashboardSharedHero {margin: 0 !important}
+  .compactDensity .dashboardAccountSummaryPanel {padding: 12px !important; gap: 6px}
+  .compactDensity .dashboardAccountSummaryPanel h3 {font-size: .9375rem}
+  .compactDensity .dashboardAccountSummaryPanel p:not(.eyebrow),
+  .compactDensity .dashboardAccountSummaryPanel .primaryButton,
+  .compactDensity .daySummary span {font-size: .75rem}
+  .compactDensity .dashboardAccountSummaryPanel .primaryButton {min-height: 30px}
+  .compactDensity .marketDay {margin: 10px 0}
+  .compactDensity .marketDay h2 {margin: 12px 0 6px; font-size: 1.0625rem}
+  .compactDensity .dayActions a, .compactDensity .toolkitQuick a {min-height: 36px}
+  .compactDensity .daySummary a {gap: 3px}
+  .compactDensity .daySummary strong {font-size: .875rem}
+  .compactDensity .toolkitShortcutHeader {margin-top: 10px}
+  .compactDensity .dashboardCustomStatGrid {grid-template-columns: repeat(auto-fit,minmax(170px,1fr))}
+  .compactDensity .hubStatIcon {height: 34px; width: 34px}
+  .compactDensity .hubStatText strong {font-size: 1.125rem}
+  .compactDensity .dashboardPanelHeader h2, .compactDensity .workspaceHeader h3 {font-size: 1.125rem}
+  .compactDensity .dashboardWorkspacesPanel .dashboardPanelHeader > div {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .compactDensity .dashboardWorkspacesPanel .dashboardPanelHeader .eyebrow {display: none}
+  .compactDensity .dashboardWorkspacesPanel .dashboardPanelHeader :is(h2,p,input) {margin: 0}
+  .compactDensity .dashboardWorkspacesPanel .dashboardPanelHeader p {font-size: .8125rem}
+  .compactDensity .dashboardWorkspacesPanel input[type=search] {width: 13rem; min-height: 34px; padding: 6px 10px}
+  .compactDensity .dashboardWorkspaceGrid {grid-template-columns: repeat(auto-fit,minmax(max(235px,19%),1fr))}
+  .compactDensity .toolkitTool .dashboardWorkspaceCard {
+    grid-template-columns: 32px minmax(0,1fr) auto;
+    gap: 8px; padding-left: 10px; border-radius: 12px;
+  }
+  .compactDensity .toolkitTool .dashboardWorkspaceText h3 {font-size: .875rem; margin: 0}
+}
