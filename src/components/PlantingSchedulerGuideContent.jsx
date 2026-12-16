@@ -13,7 +13,7 @@ export default function PlantingSchedulerGuideContent() {
       <section className="moduleGuideIntro">
         <p>
           Planting Scheduler helps you save crop templates, schedule planting batches,
-          and track growing tasks from seed to harvest.
+          and track growing tasks from seed to harvest. Use Templates to create a crop profile or New Planting to open the Builder.
         </p>
       </section>
 
@@ -147,7 +147,7 @@ export default function PlantingSchedulerGuideContent() {
           <span className="moduleGuideStepNumber">Step 4</span>
           <h3>Review upcoming tasks.</h3>
           <p>
-            Use the task board to see planting, germination, move, transplant, and
+            Select a task to open the batch in Builder. Saving an updated status clears earlier stages from Tasks and retains calendar dates. Review planting, germination, move, transplant, and
             harvest tasks. Filter by task type or date range to focus on what needs
             attention next.
           </p>

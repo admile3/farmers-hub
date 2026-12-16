@@ -1,3 +1,7 @@
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
+import { localDateKey as todayString } from "../lib/routines.js";
+import { daysUntil as daysBetween } from "../lib/inventory.js";
+import { addDays, taskIsPending } from "../lib/plantingSchedule.js";
 import { useEffect, useMemo, useState } from "react";
 import {
   CalendarDays,
@@ -104,31 +108,6 @@ const TASK_DATE_RANGES = [
   "Overdue",
   "All upcoming"
 ];
-
-function todayString() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function addDays(dateString, days) {
-  if (!dateString) return "";
-
-  const date = new Date(`${dateString}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return "";
-
-  date.setDate(date.getDate() + (Number(days) || 0));
-  return date.toISOString().slice(0, 10);
-}
-
-function daysBetween(dateString) {
-  if (!dateString) return null;
-
-  const today = new Date(`${todayString()}T00:00:00`);
-  const target = new Date(`${dateString}T00:00:00`);
-
-  if (Number.isNaN(target.getTime())) return null;
-
-  return Math.ceil((target.getTime() - today.getTime()) / 86400000);
-}
 
 function formatDate(value) {
   if (!value) return "Not set";
@@ -297,6 +276,7 @@ export default function PlantingScheduler() {
   const [batches, setBatches] = useState([]);
   const [templateForm, setTemplateForm] = useState(blankTemplate());
   const [batchForm, setBatchForm] = useState(blankBatch());
+  const [view, setView] = useState("Batches");
   const [activePanel, setActivePanel] = useState("batch");
   const [queryText, setQueryText] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All categories");
@@ -419,7 +399,7 @@ export default function PlantingScheduler() {
     const template = templates.find((item) => item.id === templateId);
 
     if (!template) {
-      setBatchForm(blankBatch());
+      setBatchForm(current => ({ ...current, templateId: "" }));
       return;
     }
 
@@ -452,12 +432,16 @@ export default function PlantingScheduler() {
 
   function startNewTemplate() {
     setTemplateForm(blankTemplate());
+    setView("Builder");
+    window.scrollTo(0, 0);
     setActivePanel("template");
     setStatusMessage("Started a new crop template.");
   }
 
   function startNewBatch() {
     setBatchForm(blankBatch());
+    setView("Builder");
+    window.scrollTo(0, 0);
     setActivePanel("batch");
     setStatusMessage("Started a new planting batch.");
   }
@@ -467,6 +451,8 @@ export default function PlantingScheduler() {
       ...blankTemplate(),
       ...template
     });
+    setView("Builder");
+    window.scrollTo(0, 0);
     setActivePanel("template");
     setStatusMessage("Crop template loaded.");
   }
@@ -476,6 +462,8 @@ export default function PlantingScheduler() {
       ...blankBatch(),
       ...batch
     });
+    setView("Builder");
+    window.scrollTo(0, 0);
     setActivePanel("batch");
     setStatusMessage("Planting batch loaded.");
   }
@@ -517,6 +505,11 @@ export default function PlantingScheduler() {
 
     if (!batchForm.cropName.trim()) {
       setStatusMessage("Crop name is required.");
+      return;
+    }
+
+    if (batchForm.plantingDate && batchForm.targetHarvestDate && batchForm.targetHarvestDate < batchForm.plantingDate) {
+      setStatusMessage("Harvest cannot be before planting.");
       return;
     }
 
@@ -639,9 +632,8 @@ export default function PlantingScheduler() {
 
   const allUpcomingTasks = useMemo(() => {
     return batches
-      .filter((batch) => !["Harvested", "Failed"].includes(batch.status))
       .flatMap((batch) =>
-        batchTaskList(batch).map((task) => ({
+        batchTaskList(batch).filter(task => taskIsPending(batch.status, task.type)).map((task) => ({
           ...task,
           batchId: batch.id,
           cropName: batch.cropName,
@@ -654,7 +646,7 @@ export default function PlantingScheduler() {
       )
       .filter((task) => {
         const days = daysBetween(task.date);
-        return days !== null && days >= -30 && days <= 60;
+        return days !== null;
       })
       .sort((a, b) => String(a.date).localeCompare(String(b.date)));
   }, [batches]);
@@ -675,8 +667,7 @@ export default function PlantingScheduler() {
         if (taskDateRange === "Next 30 days") return days >= 0 && days <= 30;
         if (taskDateRange === "Overdue") return days < 0;
         return days >= 0;
-      })
-      .slice(0, 24);
+      });
   }, [allUpcomingTasks, taskFilter, taskDateRange]);
 
   const stats = useMemo(() => {
@@ -805,43 +796,32 @@ export default function PlantingScheduler() {
       ) : null}
 
       <ModuleHero
-        eyebrow="Planting Scheduler"
-        title="Plan crops, plantings, growing tasks, and harvest windows."
-        description="Build reusable crop templates, schedule batches by planting date or target harvest date, and track upcoming crop tasks across trays, beds, pots, fields, and greenhouse space."
+        eyebrow="Growing plan"
+        title="Planting Scheduler"
+        description="Plan planting dates, track growing tasks and work back from harvest."
         accent="planting"
         icon={Sprout}
         actions={[
-          {
-            label: "New Planting",
-            icon: Plus,
-            variant: "primary",
-            onClick: startNewBatch
-          },
-          {
-            label: "New Template",
-            icon: Leaf,
-            variant: "secondary",
-            onClick: startNewTemplate
-          },
-          {
-            label: "Guide",
-            icon: CircleHelp,
-            variant: "secondary",
-            onClick: () => setShowGuide(true)
-          }
+          { label: "Guide", icon: CircleHelp, variant: "secondary", onClick: () => setShowGuide(true) },
+          { label: "New Planting", icon: Plus, onClick: startNewBatch }
         ]}
       />
 
-      <section className="hubStatGrid plantingStatGrid plantingSchedulerStatGrid">
-        <StatCard icon={Leaf} label="Templates" value={loading ? "..." : stats.templates} sub="saved crop profiles" accent="planting" />
-        <StatCard icon={Sprout} label="Active" value={loading ? "..." : stats.active} sub="open planting batches" accent="market" />
+      <ModuleShortcuts label="Planting views" items={[
+        ["Batches", Sprout], ["Tasks", CalendarDays],
+        ["Templates", Leaf, stats.templates], ["Builder", ClipboardList]
+      ].map(([label, icon, count]) => ({
+        label, icon, count, pressed: view === label, onClick: () => setView(label)
+      }))} />
+
+      <section className="hubStatGrid catalogStats" aria-label="Planting totals">
+        <StatCard icon={Sprout} label="Active" value={loading ? "..." : stats.active} sub="open batches" accent="market" />
         <StatCard icon={CalendarDays} label="Due Today" value={loading ? "..." : stats.dueToday} sub="planting tasks" accent="sourdough" />
-        <StatCard icon={CheckCircle2} label="Ready" value={loading ? "..." : stats.ready} sub="ready to harvest or sell" accent="pricing" />
+        <StatCard icon={CheckCircle2} label="Ready" value={loading ? "..." : stats.ready} sub="to harvest" accent="pricing" />
         <StatCard icon={ClipboardList} label="Overdue" value={loading ? "..." : stats.overdue} sub="past-due tasks" accent="grant" />
       </section>
 
-      <section className="plantingSchedulerMainGrid">
-        <div className="plantingSchedulerLeftStack">
+      {view === "Batches" && (
           <WorkspacePanel
             eyebrow="Schedule"
             title="Planting Batches"
@@ -858,7 +838,7 @@ export default function PlantingScheduler() {
               <FilterBar
                 searchValue={queryText}
                 onSearchChange={setQueryText}
-                searchPlaceholder="Search crop, variety, location, notes, or status"
+                searchPlaceholder="Search batches"
                 filters={[
                   {
                     label: "Category",
@@ -901,7 +881,9 @@ export default function PlantingScheduler() {
               />
             )}
           </WorkspacePanel>
+      )}
 
+      {view === "Templates" && (
           <WorkspacePanel
             eyebrow="Templates"
             title="Crop Template Library"
@@ -939,20 +921,20 @@ export default function PlantingScheduler() {
               />
             )}
           </WorkspacePanel>
-        </div>
+      )}
 
-        <div className="plantingSchedulerRightStack">
+      {view === "Builder" && (
           <WorkspacePanel
             eyebrow="Builder"
             title={activePanel === "template" ? "Crop Template" : "Planting Batch"}
             description={activePanel === "template" ? "Save reusable crop timing, default units, and location notes." : "Create or update a scheduled planting batch, then sync task dates to the calendar."}
             actions={[
-              {
-                label: activePanel === "template" ? "New Template" : "New Batch",
+              ...(activePanel === "template" ? [{
+                label: "New Template",
                 icon: Plus,
                 variant: "secondary",
-                onClick: activePanel === "template" ? startNewTemplate : startNewBatch
-              },
+                onClick: startNewTemplate
+              }] : []),
               {
                 label: activePanel === "template" ? savingTemplate ? "Saving..." : "Save Template" : savingBatch ? "Saving..." : "Save Batch",
                 icon: Save,
@@ -965,6 +947,7 @@ export default function PlantingScheduler() {
               <div className="plantingPanelToggle plantingSchedulerModeToggle">
                 <button
                   type="button"
+                  aria-pressed={activePanel === "batch"}
                   className={activePanel === "batch" ? "selected" : ""}
                   onClick={() => setActivePanel("batch")}
                 >
@@ -972,6 +955,7 @@ export default function PlantingScheduler() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={activePanel === "template"}
                   className={activePanel === "template" ? "selected" : ""}
                   onClick={() => setActivePanel("template")}
                 >
@@ -1166,11 +1150,13 @@ export default function PlantingScheduler() {
               </div>
             )}
           </WorkspacePanel>
+      )}
 
+      {view === "Tasks" && (
           <WorkspacePanel
             eyebrow="Tasks"
-            title="Upcoming Planting Tasks"
-            description="Filtered tasks generated from active planting batches."
+            title="Planting Tasks"
+            description={upcomingTasks.length + " matching tasks. Select a task to update its batch status."}
             actions={[
               {
                 label: "Refresh",
@@ -1200,6 +1186,7 @@ export default function PlantingScheduler() {
             {upcomingTasks.length ? (
               <RecordList
                 records={upcomingTasks}
+                getRecordId={task => task.batchId + "-" + task.type}
                 onRecordClick={(task) => {
                   const match = batches.find((batch) => batch.id === task.batchId);
                   if (match) loadBatch(match);
@@ -1221,8 +1208,7 @@ export default function PlantingScheduler() {
               />
             )}
           </WorkspacePanel>
-        </div>
-      </section>
+      )}
 
       {guideModal}
     </div>
