@@ -15705,3 +15705,69 @@ tr:last-child td {
   .inventoryModalForm .farmhubFormField:has(select), .inventoryModalForm .farmhubFormField:has(input[type=date]) {grid-column:1/-1}
   .inventoryModalForm input {min-width:0; padding-inline:7px}
 }
+
+/* Market Prep Planner */
+.marketPrepPage .scrollAnchor {scroll-margin-top:80px}
+.marketPrepPage .moduleHero {margin-bottom:0}
+.prepLinks, .marketPrepPage .marketPrepAddProductForm, .prepEdit {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
+.prepLinks button {display:flex; align-items:center; justify-content:center; gap:8px; background:#edf3e7; border:1px solid #d4dfca; color:#274326; font-weight:750; padding:10px; border-radius:14px; min-height:44px}
+.prepLinks button:hover {background:#dce9d4}
+.marketPrepPage summary {cursor:pointer; color:#34552d; font-weight:700; padding:10px 0}
+.marketPrepPage :is(.marketPrepSectionGrid,.prepLine,.prepEdit) :is(input:not([type=checkbox]),select,label) {min-width:0; width:100%; max-width:100%}
+.marketPrepPage :is(.marketPrepAddProductForm,.prepEdit,.prepLine) label {display:grid; gap:6px; font-size:.875rem; font-weight:700}
+.prepHint,.prepTarget span,.prepCheck small,.pickupSummary p {color:var(--muted); font-size:.86rem; margin:0 0 10px}
+.prepTotals,.prepReference,.pickupSummary {background:#f2f6ee; padding:12px; border-radius:12px; font-size:.9rem; overflow-wrap:anywhere}
+.prepTotals,.prepReference,.prepProgress {display:flex; gap:8px 18px; align-items:center; flex-wrap:wrap}
+.pickupSummary {margin-bottom:14px}
+.pickupSummary p {margin:5px 0 0}
+.pickupSummary details div {margin:4px 0}
+.pickupSummary details > div {border-top:1px solid var(--border); padding:8px 0}
+.prepProgress {margin:12px 0; font-size:.9rem}
+.prepProgress progress {flex:1; min-width:90px; height:14px; accent-color:#34552d}
+.prepLine {display:grid; grid-template-columns:1.3fr 115px 1.6fr; gap:10px 24px; align-items:center; padding:14px; margin:10px 0; border:1px solid var(--border); border-radius:14px; overflow-wrap:anywhere}
+.prepLine[data-packed=true] {background:#f3f7ef}
+.prepLine details {grid-column:1/-1}
+.prepLine summary {padding:4px 0; font-size:.875rem}
+.prepEdit {margin-top:12px; align-items:end}
+.marketPrepPage .prepLine .prepCheck {display:flex; align-items:center; cursor:pointer; gap:12px; font-size:1rem; min-height:44px}
+.marketPrepPage .prepCheck input[type=checkbox] {width:22px; height:22px; flex:none; accent-color:#34552d}
+.prepCheck small,.prepTarget > span {display:block; margin:4px 0; font-weight:400}
+.prepReference span {margin:0; font-weight:650; color:#34552d}
+.prepTarget .prepReference {padding:0; background:transparent}
+.marketPrepPage .marketPrepSavedPlanList {max-height:290px; overflow:auto}
+@media(max-width:1350px) {
+  .marketPrepPage .marketPrepAddProductForm,.prepEdit {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px) {
+  .prepLinks {grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px}
+  .prepLinks button {padding:6px; font-size:.875rem}
+  .prepLine {grid-template-columns:minmax(0,1fr) 100px; gap:10px}
+  .prepTarget {grid-column:1/-1}
+  .marketPrepPage .marketPrepSectionGrid > * {min-width:0}
+  .marketPrepPage :is(select,input:not([type=checkbox])) {font-size:16px; padding-inline:7px}
+  .marketPrepPage .marketPrepPrintPackList .formActions {display:flex; flex-direction:row; flex-wrap:wrap; gap:6px}
+  .marketPrepPage .marketPrepPrintPackList .formActions button {width:auto; padding-inline:10px}
+}
+@media print {
+  .marketPrepPage > .marketPrepNoPrint {display:none !important}
+}
+@page marketPlan {
+  size: auto;
+  margin: 0.45in;
+}
+@media print {
+  body:has(.marketPrepPrintSheet) {page:marketPlan}
+  .app:has(.marketPrepPrintSheet) > :not(main) {display:none !important}
+  .app:has(.marketPrepPrintSheet), .app:has(.marketPrepPrintSheet) .modernMain {
+    display:block !important; margin:0 !important; padding:0 !important; min-height:0 !important;
+    width:100% !important; max-width:none !important; overflow:visible !important
+  }
+  .marketPrepPrintSheet {overflow-wrap:anywhere; font-size:11px !important}
+  .marketPrepPrintSheet h2 {font-size:15px; margin:0 0 8px}
+  .marketPrepPrintSheetHeader p {margin:4px 0}
+  .marketPrepPrintDetailsGrid,.marketPrepPrintSummaryGrid {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px}
+  .marketPrepPrintSheet :is(.marketPrepPrintDetailsGrid,.marketPrepPrintSummaryGrid) span {display:block; color:#43533c}
+  .marketPrepPrintSection:last-child {break-inside:auto}
+  .marketPrepPrintTable {font-size:10px !important; min-width:0 !important}
+  .marketPrepPrintTable tr {break-inside:avoid}
+}
