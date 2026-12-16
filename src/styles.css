@@ -15769,3 +15769,48 @@ tr:last-child td {
   .catalogStats .hubStatIcon svg {width:17px; height:17px}
   .catalogStats .hubStatText strong {font-size:1rem; margin-right:0}
 }
+
+/* Customer directory and order history */
+.contactDirectory {container-type:inline-size; min-width:0}
+.contactHeading,.orderTimeline > div {display:flex; align-items:center; justify-content:space-between; gap:10px}
+.contactHeading h3 {margin:2px 0}
+.contactFilters {display:grid; grid-template-columns:2fr 1fr 1fr; gap:10px; align-items:end; margin:14px 0}
+.contactFilters .customersSearchBox {margin:0; width:100%; max-width:none}
+.contactFilters :is(label,select,input,div) {min-width:0; max-width:100%}
+.contactRow {display:grid; grid-template-columns:1.35fr 1.55fr 1fr .6fr auto; gap:16px; align-items:center; border-top:1px solid var(--border); padding:12px 4px; font-size:.9rem}
+.contactRow > *, .contactOrders, .customersModalHeader > div {min-width:0; overflow-wrap:anywhere}
+.contactName,.contactHistory {text-align:left; padding:0; background:none; border:none; font-size:inherit; color:#31552b; min-height:44px}
+.contactName strong {font-size:1rem}
+.contactName:hover strong,.contactHistory:hover strong {text-decoration:underline}
+.contactRow small,.contactName span,.contactHeading small,.contactOrders small {display:block; color:var(--muted); margin-top:3px; font-weight:400; font-size:.82rem}
+.contactRow [data-follow="Overdue"] strong {color:#a6351a}
+.contactRow [data-follow="Today"] strong {color:#87540c}
+dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px,calc(100% - 20px)); max-height:calc(100dvh - 24px); overscroll-behavior:contain; scroll-padding-top:100px}
+.customersModal::backdrop {background:rgba(26,35,25,.48); backdrop-filter:blur(5px)}
+.customersModalHeader h3 {margin:3px 0}
+.customersModalHeader button {flex:none}
+.contactOrders {margin:14px 22px 0; padding:12px; border:1px solid #d4dfca; background:#f4f8ef; border-radius:14px; font-size:.9rem}
+.orderTimeline {max-height:175px; overflow:auto; margin-top:8px}
+.orderTimeline > div {border-top:1px solid #d4dfca; padding:9px 4px; align-items:start}
+.orderTimeline > div > strong {white-space:nowrap}
+.customersModalForm :is(input,select,textarea,label) {min-width:0; max-width:100%}
+@container (max-width:850px) {
+  .contactRow {grid-template-columns:1fr 1fr auto; gap:10px}
+  .contactRow .secondaryButton {grid-column:3; grid-row:1}
+  .contactFilters {grid-template-columns:1fr 1fr}
+  .contactFilters .customersSearchBox {grid-column:1/-1}
+}
+@container (max-width:580px) {
+  .contactRow {grid-template-columns:1fr 1fr; align-items:start; gap:9px}
+  .contactRow .secondaryButton {grid-column:2; grid-row:1; justify-self:end; padding:6px 10px; min-height:44px}
+  .contactRow > div:first-of-type {grid-column:1/-1}
+  .contactFilters select {padding-inline:6px; min-height:44px}
+}
+@media(max-width:760px) {
+  .customersModalForm {padding:14px; grid-template-columns:1fr}
+  .customersModalHeader {padding:12px 14px}
+  .contactOrders {margin:12px 14px 0}
+  .customersModalForm :is(input,select,textarea),.contactFilters input {font-size:16px; min-height:44px}
+  .contactOrders .contactHeading {flex-wrap:wrap}
+  .contactOrders button {min-height:44px}
+}

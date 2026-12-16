@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { localDateKey as todayString } from "../lib/routines";
 import { compareOrders, dueLabel, matchesQueue } from "../lib/orderQueue";
@@ -654,7 +655,19 @@ export default function Orders() {
     }));
   }
 
-  useNewEntry(startNewOrder, ordersReady);
+  const location = useLocation();
+  useNewEntry(() => {
+    const customerId = location.state?.customerId;
+    if (customerId && !customers.some(customer => customer.id === customerId)) {
+      showToast({ variant: "error", title: "Customer unavailable", message: "Choose another saved customer." });
+      return;
+    }
+    startNewOrder();
+    if (customerId) {
+      selectSavedCustomer(customerId);
+      setSaveDirty(false);
+    }
+  }, ordersReady && !loadFailed);
 
   function startNewOrder() {
     setSelectedOrderId("");
