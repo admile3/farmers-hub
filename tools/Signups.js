@@ -33,7 +33,9 @@ async function setup(i) {
   }
 }
 let demo = false
-if (config.runsInApp) {
+// A tap opens the current counts directly. Opening Scriptable normally still shows setup.
+const manual = config.runsInApp && args.queryParameters.refresh === "1"
+if (config.runsInApp && !manual) {
   const menu = new Alert()
   menu.title = "Signup overview"
   ;["Refresh", ...apps.map(n=>"Configure "+n), "Preview sample data"].forEach(t=>menu.addAction(t))
@@ -62,7 +64,7 @@ async function load(i) {
 const rows = await Promise.all([load(0),load(1)])
 const w = new ListWidget()
 w.backgroundColor = new Color("102420")
-w.setPadding(13,16,13,16)
+w.setPadding(7,16,11,16)
 const white="F3FAF6", muted="ABC4BD", mint="87E9B8", gold="FFCA80"
 function label(parent,str,size,color,bold=false) {
   const t=parent.addText(String(str))
@@ -77,7 +79,17 @@ function age(ms) {
   return m<1?"just now":m<60?m+"m ago":m<1440?Math.floor(m/60)+"h ago":Math.floor(m/1440)+"d ago"
 }
 const header=w.addStack()
+header.centerAlignContent()
 label(header,demo?"SAMPLE DATA":"SIGNUPS",12,mint,true)
+if (config.runsInWidget) {
+  header.addSpacer(4)
+  const refresh = header.addStack()
+  refresh.setPadding(6,9,6,9)
+  refresh.url = "scriptable:///run?scriptName="+encodeURIComponent(Script.name())+"&refresh=1"
+  const icon = refresh.addImage(SFSymbol.named("arrow.clockwise").image)
+  icon.imageSize = new Size(15,15)
+  icon.tintColor = new Color(mint)
+}
 header.addSpacer()
 label(header,"TODAY · ET",11,muted,true)
 for (let i=0;i<2;i++) {
