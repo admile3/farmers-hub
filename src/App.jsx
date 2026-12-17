@@ -965,7 +965,7 @@ function AccountStatusCard({ compact = false }) {
       : accessStatus.status === "active"
         ? "Active"
         : isExpired
-          ? "Upgrade"
+          ? "Settings"
           : "Account";
 
   if (compact) {
@@ -1234,7 +1234,7 @@ function AppShell({ children, preview = false }) {
   );
 }
 
-function AccessGate({ children, modulePath }) {
+function AccessGate({ children, modulePath, accountOnly = false }) {
   const {
     user,
     authLoading,
@@ -1288,6 +1288,8 @@ function AccessGate({ children, modulePath }) {
       </AppShell>
     );
   }
+
+  if (accountOnly) return <AppShell>{children}</AppShell>;
 
   if (!hasAccess || isExpired) {
     return (
@@ -1509,7 +1511,7 @@ export default function App() {
         <Route
           path="/account-settings"
           element={
-            <AccessGate>
+            <AccessGate accountOnly>
               <AccountSettings />
             </AccessGate>
           }

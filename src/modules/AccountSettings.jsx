@@ -1,3 +1,5 @@
+import ModuleHero from "../components/ModuleHero.jsx";
+import "./accountSettings.css";
 import { usePreferences } from "../WorkspacePreferences.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -7,12 +9,11 @@ import {
   FileJson,
   Import,
   LayoutDashboard,
-  LifeBuoy,
+  Check,
   LogOut,
   Save,
   Settings2,
   Shield,
-  ShieldAlert,
   Sparkles,
   Trash2,
   Upload,
@@ -89,39 +90,13 @@ export default function AccountSettings() {
 
   const hasUnsavedChanges = savedSnapshot && currentSnapshot !== savedSnapshot;
 
-  const accountStatusText = useMemo(() => {
-    const baseStatus = formatStatus(accessStatus?.status);
-
-    if (accessStatus?.isTrial) {
-      return `${baseStatus}, ${daysRemaining} days remaining`;
-    }
-
-    return baseStatus;
-  }, [accessStatus, daysRemaining]);
-
-  const accountMeta = useMemo(() => {
-    return [
-      {
-        label: "Email",
-        value: user?.email || "Not set"
-      },
-      {
-        label: "Access",
-        value: accountStatusText
-      },
-      {
-        label: "Plan",
-        value:
-          accountProfile?.subscriptionPlan ||
-          accountProfile?.plan ||
-          (accessStatus?.isTrial ? "Trial" : "Not selected")
-      },
-      {
-        label: "Member Since",
-        value: formatDate(accountProfile?.createdAt || user?.metadata?.creationTime)
-      }
-    ];
-  }, [user, accountProfile, accessStatus, accountStatusText]);
+  const admin = accessStatus.status === "admin";
+  const paid = accessStatus.status === "active";
+  const trial = accessStatus.isTrial;
+  const plan = admin ? formatStatus(accountProfile?.subscriptionPlan || accountProfile?.plan || "Administrator") : trial ? "Free trial" :
+    paid ? formatStatus(accountProfile?.subscriptionPlan || accountProfile?.plan || "Paid") : "No active plan";
+  const access = admin || trial || (paid && accessStatus.allowedModules === "all")
+    ? "All tools" : paid ? (accessStatus.allowedModules?.length || 0) + " tools" : "Tool previews";
 
   useEffect(() => {
     const nextDisplayName = accountProfile?.displayName || user?.displayName || "";
@@ -140,6 +115,17 @@ export default function AccountSettings() {
       })
     );
   }, [accountProfile, user]);
+
+  // The sidebar density toggle saves immediately, independently of a name edit.
+  useEffect(() => {
+    setSettings(current => ({ ...current, dashboardDensity: values.density }));
+    setSavedSnapshot(previous => {
+      if (!previous) return previous;
+      const snapshot = JSON.parse(previous);
+      snapshot.settings.dashboardDensity = values.density;
+      return JSON.stringify(snapshot);
+    });
+  }, [values.density]);
 
   useEffect(() => {
     if (!statusMessage) return undefined;
@@ -182,6 +168,7 @@ export default function AccountSettings() {
 
       if (!confirmed) {
         event.preventDefault();
+        event.stopPropagation();
       }
     }
 
@@ -237,7 +224,7 @@ export default function AccountSettings() {
 
   async function handleExportHubData() {
     if (!user) {
-      showStatus("Sign in before exporting your Hub data.", "error");
+      showStatus("Sign in before exporting your data.", "error");
       return;
     }
 
@@ -260,6 +247,9 @@ export default function AccountSettings() {
 
     if (!file) return;
 
+    setImportFileName("");
+    setImportData(null);
+    event.target.value = "";
     const reader = new FileReader();
 
     reader.onload = () => {
@@ -285,7 +275,7 @@ export default function AccountSettings() {
 
   async function handleImportHubData() {
     if (!user) {
-      showStatus("Sign in before importing Hub data.", "error");
+      showStatus("Sign in before importing data.", "error");
       return;
     }
 
@@ -350,10 +340,6 @@ export default function AccountSettings() {
     }
   }
 
-  function openPlanSelection() {
-    window.location.href = "/subscribe";
-  }
-
   async function requestAccountDeletion() {
     const confirmed = window.confirm(
       "This will mark your account for deletion. You should export your data first. Continue?"
@@ -376,391 +362,139 @@ export default function AccountSettings() {
   }
 
   return (
-    <div className="modulePage accountSettingsPage accountSettingsV2">
+    <div className="modulePage accountCenter">
       {statusMessage ? (
-        <div className={`floatingStatus ${statusType}`}>
+        <div role="status" className={`floatingStatus ${statusType}`}>
           <span>ⓘ</span>
           <span>{statusMessage}</span>
-          <button type="button" onClick={() => setStatusMessage("")}>
+          <button type="button" aria-label="Dismiss" onClick={() => setStatusMessage("")}>
             <X size={16} />
           </button>
         </div>
       ) : null}
 
-      <section className="accountSettingsHeroPanel accountSettingsHeroCompact">
-        <div>
-          <p className="eyebrow">Account Settings</p>
-          <h2>Manage your account.</h2>
-          <p>
-            Update your profile, plan, dashboard preferences, backups, and account controls.
-          </p>
+      <ModuleHero eyebrow="Account settings" icon={Settings2} title="Manage your account"
+        description="Update your profile, review your plan and manage your data." />
 
-          {hasUnsavedChanges ? (
-            <p className="unsavedNotice">You have unsaved changes.</p>
-          ) : null}
+      <div className="acGrid">
+        <section className="workspacePanel acPanel">
+          <h3><User /> Profile</h3>
+          <div className="acIdentity">
+            {user.photoURL ? <img src={user.photoURL} alt="" /> :
+              <span>{getAccountInitial(user, displayName)}</span>}
+            <div>
+              <strong>{displayName.trim() || "Your account"}</strong>
+              <span>{user.email || "No email available"}</span>
+            </div>
+          </div>
+          <label className="acName">Display name
+            <input value={displayName} disabled={saving} onChange={e => setDisplayName(e.target.value)}
+              placeholder="Your name or business" />
+          </label>
+        </section>
+
+        <section className="workspacePanel acPanel">
+          <h3><CreditCard /> Plan &amp; billing</h3>
+          <dl className="acFacts">
+            <div><dt>Current plan</dt><dd>{plan}</dd></div>
+            <div><dt>Access</dt><dd>{access}</dd></div>
+            <div><dt>Member since</dt><dd>{formatDate(accountProfile?.createdAt || user.metadata?.creationTime)}</dd></div>
+          </dl>
+          <div className="acActions">
+            {admin ? <span className="acBadge"><Shield size={16} /> Administrator access</span> :
+              trial ? <span>{daysRemaining} {daysRemaining === 1 ? "day" : "days"} left in your trial</span> :
+              !paid && <span>Your settings and backups are still available.</span>}
+            {(paid || accountProfile?.stripeSubscriptionId) &&
+              <button className="primaryButton" onClick={openBillingPortal} disabled={billingLoading}>
+                <ExternalLink size={16} />{billingLoading ? "Opening…" : "Manage Billing"}
+              </button>}
+            {!admin && !paid && <a className="primaryButton" href="/subscribe"><Sparkles size={16} />View plans</a>}
+          </div>
+        </section>
+      </div>
+
+      <section className="workspacePanel acPanel acDisplay">
+        <h3><LayoutDashboard /> Workspace spacing</h3>
+        <div className="acChoices" role="group" aria-label="Workspace spacing">
+          {["comfortable", "compact"].map(mode => {
+            const selected = settings.dashboardDensity === mode;
+            const Icon = mode === "compact" ? LayoutDashboard : Settings2;
+            return <button key={mode} type="button" disabled={saving} aria-pressed={selected}
+              onClick={() => updateSetting("dashboardDensity", mode)}>
+              <Icon size={19} />
+              <span><strong>{formatStatus(mode)}</strong>
+                <span>{mode === "compact" ? "Fit more on screen." : "More space between items."}</span>
+              </span>
+              {selected && <Check size={18} />}
+            </button>;
+          })}
         </div>
-
-        <button
-          className={`primaryButton accountSettingsHeroSave ${
-            hasUnsavedChanges ? "dirtySaveButton" : ""
-          }`}
-          type="button"
-          onClick={saveSettings}
-          disabled={saving}
-        >
-          <Save size={18} />
-          {saving ? "Saving..." : hasUnsavedChanges ? "Save Changes" : "Save Settings"}
+        <button className={`primaryButton acSave ${hasUnsavedChanges ? "acPending" : ""}`} onClick={saveSettings} disabled={saving || !hasUnsavedChanges}>
+          <Save size={16} />{saving ? "Saving…" : hasUnsavedChanges ? "Save Changes" : "Save Settings"}
         </button>
       </section>
 
-      <section className="accountSettingsTopGrid">
-        <div className="workspacePanel accountProfileCard">
-          <div className="accountProfileHeader">
-            {user?.photoURL ? (
-              <img src={user.photoURL} alt={displayName || user?.email || "Account"} />
-            ) : (
-              <div className="accountProfileInitial">
-                {getAccountInitial(user, displayName)}
-              </div>
-            )}
-
-            <div>
-              <p className="eyebrow">Profile</p>
-              <h3>{displayName || "Your Account"}</h3>
-              <span>{user?.email || "No email available"}</span>
-            </div>
+      <section className="workspacePanel acPanel">
+        <div className="acRow">
+          <div>
+            <h3><Download /> Data backup</h3>
+            <p>Export records to a JSON file or review a backup before importing it.</p>
           </div>
-
-          <label>
-            Display Name
-            <input
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
-              placeholder="Your name"
-            />
-          </label>
-        </div>
-
-        <div className="workspacePanel accountBillingCompactCard">
-          <div className="workspaceHeader compactPanelHeader">
-            <div>
-              <p className="eyebrow">Billing</p>
-              <h3>{accessStatus?.isTrial ? "Trial Access" : "Subscription"}</h3>
-            </div>
-            <CreditCard size={22} />
-          </div>
-
-          <div className="accountBillingStatusLine">
-            <strong>{accountStatusText}</strong>
-            <span>
-              {accessStatus?.isTrial
-                ? "Choose a plan anytime before your trial ends."
-                : "Manage your current billing and plan."}
-            </span>
-          </div>
-
-          <div className="accountSettingsButtonRow">
-            {accessStatus?.status === "active" || accountProfile?.stripeSubscriptionId ? (
-              <button className="primaryButton compactPrimary" type="button"
-                onClick={openBillingPortal} disabled={billingLoading}>
-                <ExternalLink size={15} />
-                {billingLoading ? "Opening..." : "Manage Billing"}
-              </button>
-            ) : accessStatus?.status !== "admin" && (
-              <button className="primaryButton compactPrimary" type="button" onClick={openPlanSelection}>
-                <Sparkles size={15} />
-                View plans
-              </button>
-            )}
+          <div className="acActions">
+            <button className="primaryButton" onClick={handleExportHubData} disabled={backupWorking}>
+              <Download size={16} /> Export backup
+            </button>
+            <input type="file" ref={fileInputRef} accept="application/json,.json" hidden
+              aria-label="Backup file" onChange={handleImportFile} />
+            <button className="secondaryButton" onClick={() => fileInputRef.current?.click()} disabled={backupWorking}>
+              <Upload size={16} /> Choose backup
+            </button>
           </div>
         </div>
+        <details>
+          <summary>What’s included?</summary>
+          <p>Spice ingredients and recipes, market plans, pricing calculations, permit and grant records,
+            baking plans, lists and herd records. Uploaded files and other tools’ data are excluded.</p>
+        </details>
+        {importData && <div className="acReview">
+          <h3><FileJson />{importFileName}</h3>
+          <p>Exported by {String(importData.exportedFrom || "unknown account")} on {formatDate(importData.exportedAt)}.</p>
+          <dl className="acFacts">
+            {Object.entries({ spiceIngredients: "Spice ingredients", spiceRecipes: "Spice recipes",
+              marketPrepPlans: "Market plans", pricingCalculations: "Pricing calculations",
+              permitGrantItems: "Permits and grants", bakingPlanner: "Baking plans", lists: "Lists" })
+              .map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{getCount(key)}</dd></div>)}
+            {importData.data.herd && <div><dt>Herd records</dt><dd>Included</dd></div>}
+          </dl>
+          <p>Importing adds new records and updates existing records with matching IDs.</p>
+          <div className="acActions">
+            <button className="secondaryButton" disabled={backupWorking} onClick={() => {
+              setImportData(null); setImportFileName("");
+            }}>Cancel</button>
+            <button className="primaryButton" onClick={handleImportHubData} disabled={backupWorking}>
+              <Import size={16} />{backupWorking ? "Working…" : "Import Backup"}
+            </button>
+          </div>
+        </div>}
       </section>
 
-      <section className="accountQuickStats">
-        {accountMeta.map((item) => (
-          <div key={item.label}>
-            <span>{item.label}</span>
-            <strong>{item.value}</strong>
-          </div>
-        ))}
-      </section>
-
-      <section className="accountSettingsGrid accountSettingsMainGrid">
-        <div className="workspacePanel">
-          <div className="workspaceHeader compactPanelHeader">
-            <div>
-              <p className="eyebrow">Display</p>
-              <h3>Workspace Preferences</h3>
-            </div>
-            <LayoutDashboard size={22} />
-          </div>
-
-          <p className="importExportText">
-            Choose how much spacing Market Vendor Toolkit uses across the dashboard and module pages.
-          </p>
-
-          <div className="accountChoiceGrid">
-            <button
-              type="button"
-              className={`accountChoiceCard ${
-                settings.dashboardDensity === "comfortable" ? "selected" : ""
-              }`}
-              aria-pressed={settings.dashboardDensity === "comfortable"}
-              onClick={() => updateSetting("dashboardDensity", "comfortable")}
-            >
-              <Settings2 size={18} />
-              <strong>Comfortable</strong>
-              <span>More breathing room between cards, fields, and sections.</span>
-            </button>
-
-            <button
-              type="button"
-              className={`accountChoiceCard ${
-                settings.dashboardDensity === "compact" ? "selected" : ""
-              }`}
-              aria-pressed={settings.dashboardDensity === "compact"}
-              onClick={() => updateSetting("dashboardDensity", "compact")}
-            >
-              <LayoutDashboard size={18} />
-              <strong>Compact</strong>
-              <span>Less spacing so more business info stays above the fold.</span>
-            </button>
-          </div>
-
-          <button
-            className={`primaryButton settingsSaveButton ${
-              hasUnsavedChanges ? "dirtySaveButton" : ""
-            }`}
-            type="button"
-            onClick={saveSettings}
-            disabled={saving}
-          >
-            <Save size={16} />
-            {saving ? "Saving..." : "Save Settings"}
-          </button>
+      <section className="workspacePanel acPanel acRow">
+        <div>
+          <h3><Shield /> Account controls</h3>
+          <p>{accountProfile?.deletionRequested ? "Your deletion request is pending." :
+            "Export any records you need before requesting deletion."}</p>
         </div>
-
-        <div className="workspacePanel">
-          <div className="workspaceHeader compactPanelHeader">
-            <div>
-              <p className="eyebrow">Help</p>
-              <h3>Support & Shortcuts</h3>
-            </div>
-            <LifeBuoy size={22} />
-          </div>
-
-          <p className="importExportText">
-            Quick links for common account tasks and navigation.
-          </p>
-
-          <div className="accountShortcutGrid">
-            <a className="accountShortcutCard" href="/">
-              <LayoutDashboard size={18} />
-              <span>Back to Dashboard</span>
-            </a>
-
-            <a className="accountShortcutCard" href="/subscribe">
-              <Sparkles size={18} />
-              <span>View Plans</span>
-            </a>
-
-            <button className="accountShortcutCard" type="button" onClick={handleExportHubData}>
-              <Download size={18} />
-              <span>Quick Export</span>
-            </button>
-
-            <button className="accountShortcutCard" type="button" onClick={logout}>
-              <LogOut size={18} />
-              <span>Sign Out</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="workspacePanel accountSettingsWide">
-          <div className="workspaceHeader compactPanelHeader">
-            <div>
-              <p className="eyebrow">Backup</p>
-              <h3>Import / Export</h3>
-            </div>
-            <Download size={22} />
-          </div>
-
-          <p className="importExportText">
-            Export a full Market Vendor Toolkit backup or import a previous backup into this
-            signed-in account.
-          </p>
-
-          <section className="importExportGrid accountBackupGrid">
-            <div className="soft-panel">
-              <div className="workspaceHeader compactPanelHeader">
-                <div>
-                  <p className="eyebrow">Export</p>
-                  <h3>Download Backup</h3>
-                </div>
-
-                <Download size={22} />
-              </div>
-
-              <p className="importExportText">
-                Download a JSON backup including herd records, baking plans and any recovered planner copies.
-              </p>
-
-              <button
-                className="primaryButton compactPrimary"
-                type="button"
-                onClick={handleExportHubData}
-                disabled={backupWorking}
-              >
-                <Download size={15} />
-                {backupWorking ? "Working..." : "Export Hub Data"}
-              </button>
-            </div>
-
-            <div className="soft-panel">
-              <div className="workspaceHeader compactPanelHeader">
-                <div>
-                  <p className="eyebrow">Import</p>
-                  <h3>Upload Backup</h3>
-                </div>
-
-                <Upload size={22} />
-              </div>
-
-              <p className="importExportText">
-                Choose a Market Vendor Toolkit backup file. Importing adds new records and
-                updates records with matching IDs.
-              </p>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/json,.json"
-                onChange={handleImportFile}
-              />
-
-              {importFileName ? (
-                <div className="importFileNotice">
-                  <FileJson size={18} />
-                  <span>{importFileName}</span>
-                </div>
-              ) : null}
-
-              <button
-                className="primaryButton compactPrimary"
-                type="button"
-                onClick={handleImportHubData}
-                disabled={backupWorking || !importData}
-              >
-                <Import size={15} />
-                {backupWorking ? "Working..." : "Import Backup"}
-              </button>
-            </div>
-          </section>
-
-          {importData ? (
-            <section className="workspacePanel compactPanel importReviewPanel">
-              <div className="workspaceHeader compactPanelHeader">
-                <div>
-                  <p className="eyebrow">Review</p>
-                  <h3>Backup Contents</h3>
-                </div>
-
-                <ShieldAlert size={22} />
-              </div>
-
-              <div className="backupSummaryGrid">
-                <div><span>Herd records</span><strong>{["animals", "groups", "costs"].reduce((n,k) => n + (importData.data.herd?.[k]?.length || 0), 0)}</strong></div>
-                <div><span>Baking plans and copies</span><strong>{getCount("bakingPlanner")}</strong></div>
-                <div>
-                  <span>Spice Ingredients</span>
-                  <strong>{getCount("spiceIngredients")}</strong>
-                </div>
-
-                <div>
-                  <span>Spice Recipes</span>
-                  <strong>{getCount("spiceRecipes")}</strong>
-                </div>
-
-                <div>
-                  <span>Market Prep Plans</span>
-                  <strong>{getCount("marketPrepPlans")}</strong>
-                </div>
-
-                <div>
-                  <span>Products</span>
-                  <strong>{getCount("products")}</strong>
-                </div>
-
-                <div>
-                  <span>Pricing Sheets</span>
-                  <strong>{getCount("pricingCalculations")}</strong>
-                </div>
-
-                <div>
-                  <span>Permit / Grant Records</span>
-                  <strong>{getCount("permitGrantItems")}</strong>
-                </div>
-
-                <div>
-                  <span>Lists</span>
-                  <strong>{getCount("lists")}</strong>
-                </div>
-
-                <div>
-                  <span>Customers</span>
-                  <strong>{getCount("customers")}</strong>
-                </div>
-              </div>
-
-              <p className="importExportText">
-                Exported from: <strong>{importData.exportedFrom || "Unknown"}</strong>
-                <br />
-                Exported at: <strong>{importData.exportedAt || "Unknown"}</strong>
-              </p>
-            </section>
-          ) : null}
-        </div>
-
-        <div className="workspacePanel dangerSettingsPanel">
-          <div className="workspaceHeader compactPanelHeader">
-            <div>
-              <p className="eyebrow">Security</p>
-              <h3>Account Controls</h3>
-            </div>
-            <Shield size={22} />
-          </div>
-
-          <p className="importExportText">
-            Sign out or request account deletion. Export your data first if you may need it later.
-          </p>
-
-          <div className="settingsInfoList accountSecurityList">
-            <div>
-              <span>Signed In As</span>
-              <strong>{user?.email || "Not set"}</strong>
-            </div>
-
-            <div>
-              <span>Deletion Status</span>
-              <strong>
-                {accountProfile?.deletionRequested
-                  ? "Deletion requested"
-                  : "No deletion request"}
-              </strong>
-            </div>
-          </div>
-
-          <button className="secondaryButton" type="button" onClick={logout}>
-            <LogOut size={16} />
-            Sign Out
-          </button>
-
-          <button className="dangerButton" type="button" onClick={requestAccountDeletion}>
-            <Trash2 size={16} />
-            Request Account Deletion
-          </button>
+        <div className="acActions">
+          <button className="secondaryButton" onClick={() => {
+            if (!hasUnsavedChanges || window.confirm("Sign out without saving changes?")) logout();
+          }}><LogOut size={16} /> Sign out</button>
+          {!accountProfile?.deletionRequested &&
+            <button className="secondaryButton acDelete" onClick={requestAccountDeletion}>
+              <Trash2 size={16} /> Request account deletion
+            </button>}
         </div>
       </section>
+      <a className="secondaryButton acBack" href="/"><LayoutDashboard size={16} /> Back to dashboard</a>
     </div>
   );
 }

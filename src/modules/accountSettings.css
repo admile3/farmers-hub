@@ -1,0 +1,59 @@
+.modulePage.accountCenter { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; container-type: inline-size; }
+.accountCenter .acGrid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.accountCenter .acPanel { display: flex; flex-direction: column; gap: 14px; padding: 20px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.compactDensity .accountCenter .acPanel { gap: 10px; padding: 15px; }
+.accountCenter .acPanel h3 { margin: 0; display: flex; align-items: center; gap: 9px; font-size: 1.12rem; }
+.accountCenter .acPanel h3 svg { width: 20px; height: 20px; flex: none; color: #486638; }
+.accountCenter .acPanel p { line-height: 1.45; margin: 7px 0 0; color: #54604f; font-size: .92rem; }
+.acIdentity, .accountCenter .acActions, .acBadge { display: flex; align-items: center; gap: 10px; }
+.acIdentity > :is(img,span) { width: 50px; height: 50px; flex: none; display: grid; place-items: center; background: #e8efdf; color: #36562b; font-size: 1.35rem; font-weight: 800; border-radius: 50%; object-fit: cover; }
+.acIdentity div, .accountCenter .acName, .acChoices button > span { display: grid; gap: 5px; min-width: 0; }
+.acIdentity div span, .acChoices span span, .acFacts dt { color: #56634e; font-size: .9rem; font-weight: 450; }
+.accountCenter .acName { margin-top: auto; gap: 8px; }
+.accountCenter .acName input { margin: 0; width: 100%; min-height: 42px; }
+.accountCenter .acFacts { margin: 0; display: grid; flex: 1; }
+.accountCenter .acFacts div { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid #e7e8e1; }
+.accountCenter .acFacts dd { margin: 0; font-weight: 750; text-align: right; }
+.acBadge { background: #edf4e6; border-radius: 30px; padding: 7px 12px; color: #395c2a; font-size: .88rem; font-weight: 750; }
+.accountCenter .acActions { flex-wrap: wrap; font-size: .92rem; gap: 9px; }
+.acGrid .acActions { justify-content: space-between; }
+.accountCenter .acPanel.acDisplay { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 18px; }
+.acChoices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.accountCenter .acChoices button { display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 16px; border: 1px solid #baceb0; border-radius: 14px; background: #f6f9f2; color: #263e20; cursor: pointer; font: inherit; }
+.accountCenter .acChoices button:hover { background: #e6efdd; }
+.accountCenter .acChoices button[aria-pressed=true] { background: #dcebcf; border-color: #72945d; box-shadow: inset 0 0 0 1px #72945d; }
+.acChoices svg { flex: none; }
+.acChoices span + svg { margin-left: auto; }
+.accountCenter .acPanel.acRow, .accountCenter .acRow { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.accountCenter .acPanel :is(.primaryButton,.secondaryButton), .accountCenter .acBack { min-height: 39px; width: fit-content; display: inline-flex; gap: 8px; align-items: center; justify-content: center; text-decoration: none; }
+.accountCenter .acPanel .secondaryButton, .accountCenter .acBack { border: 1px solid #afc1a5; background: #f6f9f3; color: #334f2c; }
+.accountCenter .acPanel .secondaryButton:hover, .accountCenter .acBack:hover { background: #e4efd9; }
+.accountCenter .acPanel .acDelete { border-color: #e7bdb7; color: #942e20; background: #fff8f6; }
+.accountCenter .acPanel .acDelete:hover { background: #ffe7e2; }
+.accountCenter .acPanel .acSave:enabled { background: #a84b08; color: white; }
+.accountCenter .acSave:disabled { background: #e7ebe3; color: #53604d; opacity: 1; box-shadow: none; cursor: default; }
+.accountCenter summary { color: #375d2b; font-weight: 750; cursor: pointer; width: fit-content; text-decoration: underline; text-underline-offset: 3px; }
+.accountCenter .acReview { display: grid; gap: 10px; padding: 16px; background: #f7f8f3; border-radius: 14px; }
+.accountCenter input[hidden] { display: none; }
+@container (max-width: 1020px) {
+  .accountCenter .acPanel.acDisplay { grid-template-columns: 1fr auto; }
+  .accountCenter .acChoices { grid-row: 2; grid-column: 1 / -1; }
+}
+@container (max-width: 710px) {
+  .accountCenter .acGrid, .accountCenter .acPanel.acDisplay { grid-template-columns: minmax(0,1fr); }
+  .accountCenter .acPanel.acDisplay { gap: 12px; }
+  .accountCenter .acPanel { padding: 16px; }
+  .accountCenter .acActions { width: 100%; }
+  .accountCenter .acActions > :is(button,a), .accountCenter .acPanel .acSave { flex: 1 0 auto; min-height: 44px; max-width: 100%; width: 100%; }
+}
+@container (max-width: 520px) {
+  .accountCenter .acChoices { grid-template-columns: minmax(0,1fr); }
+  .accountCenter .acChoices button { padding: 10px; }
+}
+@media (max-width: 760px) {
+  .accountCenter:has(.acPending) { padding-bottom: 72px; }
+  .accountCenter .acPanel .acSave.acPending {
+    position: fixed; bottom: calc(14px + env(safe-area-inset-bottom)); right: 16px;
+    z-index: 25; width: auto; min-height: 44px; box-shadow: 0 0 0 4px white, 0 6px 18px #263e2033;
+  }
+}
