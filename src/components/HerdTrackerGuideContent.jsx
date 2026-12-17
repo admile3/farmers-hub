@@ -18,8 +18,7 @@ export default function HerdTrackerGuideContent() {
         <div>
           <h2>Herd Tracker Guide</h2>
           <p>
-            Use Herd Tracker to follow animals from birth or purchase through care,
-            costs, sale, loss, or processing transfer.
+            Herd records are stored in this browser. Use the same browser to open your Ready Queue in Butcher Board.
           </p>
         </div>
       </section>
@@ -29,8 +28,7 @@ export default function HerdTrackerGuideContent() {
           <ClipboardList size={20} />
           <h3>1. Add Animal Records</h3>
           <p>
-            Create records for purchased animals, animals born on the farm, or
-            animals transferred into your operation.
+            Open Animals or Groups &amp; Lots and choose Add Animal or Add Group. Select a saved record to update it or review its timeline.
           </p>
         </article>
 
@@ -38,8 +36,7 @@ export default function HerdTrackerGuideContent() {
           <History size={20} />
           <h3>2. Track Timeline Events</h3>
           <p>
-            Log weight checks, vet treatments, feed costs, pasture moves, vet
-            treatments, breeding notes, sales, losses, and general notes.
+            Log weight checks, vet treatments, feed costs, pasture moves, breeding notes, sales, losses, and general notes.
           </p>
         </article>
 
@@ -47,8 +44,7 @@ export default function HerdTrackerGuideContent() {
           <DollarSign size={20} />
           <h3>3. Watch Cost Basis</h3>
           <p>
-            Purchase cost plus timeline costs creates the animal’s cost basis,
-            helping you understand profitability later.
+            Use Input Costs to save shared purchases such as feed or bedding. Allocate each purchase to animals or groups to include it in their cost basis.
           </p>
         </article>
 
@@ -57,7 +53,7 @@ export default function HerdTrackerGuideContent() {
           <h3>4. Send to Butcher Board</h3>
           <p>
             When an animal is ready for processing, mark it for Butcher Board.
-            The processing module can later use this record as its starting point.
+            Open Ready Queue and choose Open Butcher Board to start a processing batch.
           </p>
         </article>
 

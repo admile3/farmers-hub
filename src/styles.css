@@ -16218,3 +16218,34 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
   .butcherBoardModule .farmhubFilterControl { min-width:0; width:100%; }
   .butcherBoardModule .hubStatGrid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
 }
+
+/* Herd Tracker directories and record editors */
+.herdTrackerModule :is(.herdWorkspaceGrid > *, .farmhubRecordMain, .farmhubFilterSearch, .farmhubFormField, .farmhubWorkspaceTitleBlock) {
+  min-width:0; overflow-wrap:anywhere;
+}
+.herdTrackerModule .farmhubRecordMeta b { margin-right:5px; }
+.herdTrackerModule .farmhubFilterSearch input[type="search"] {
+  min-width:0; height:100%; min-height:0; background:transparent; border:0; box-shadow:none; padding:0;
+}
+.herdTrackerModule .farmhubFilterSearch:focus-within { outline:2px solid #618355; }
+.herdTrackerModule :is(.herdEditorActions,.herdEventActions):has(.farmhubSaveButton-dirty,.dirtySaveButton) {
+  position:sticky; bottom:12px; z-index:4; padding:4px; background:white;
+  width:fit-content; max-width:100%; border-radius:22px; box-shadow:0 4px 16px #26372124;
+}
+.herdTrackerModule .primaryButton:is(.farmhubSaveButton-dirty,.dirtySaveButton) { background:#a84b08 !important; color:white; }
+@media(max-width:1350px) {
+  .herdTrackerModule .herdWorkspaceGrid { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:760px) {
+  .herdTrackerModule :is(.farmhubWorkspaceHeader,.farmhubRecordTitleRow,.farmhubWorkspaceActions) { flex-wrap:wrap; }
+  .herdTrackerModule .farmhubFilterBar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .herdTrackerModule .farmhubFilterSearch { grid-column:1/-1; }
+  .herdTrackerModule .farmhubFilterControl { width:100%; min-width:0; }
+  .herdTrackerModule .herdStatGrid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  .herdTrackerModule .herdStatGrid > :last-child { grid-column:1/-1; }
+  .herdTrackerModule .compactFormGrid { grid-template-columns:minmax(0,1fr) !important; }
+}
+.herdTrackerModule .herdEventForm { scroll-margin-top:96px; }
+@media(min-width:1351px) {
+  .herdTrackerModule .farmhubWorkspaceActions:has(.herdJump) { display:none; }
+}

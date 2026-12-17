@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { useUnsavedChanges } from "../UnsavedChangesContext.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -392,7 +393,8 @@ export default function ButcherBoard() {
   const [savingBatch, setSavingBatch] = useState(false);
   const [savingInventory, setSavingInventory] = useState(false);
   const [savingProducts, setSavingProducts] = useState(false);
-  const [view, setView] = useState("Batches");
+  const location = useLocation();
+  const [view, setView] = useState(location.state?.readyQueue ? "Ready Queue" : "Batches");
   const [baseline, setBaseline] = useState(blankBatch);
   const dirty = JSON.stringify(batchForm) !== JSON.stringify(baseline);
   const busy = savingBatch || savingInventory || savingProducts;

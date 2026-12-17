@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useUnsavedChanges } from "../UnsavedChangesContext.jsx";
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import {
   Beef,
   CalendarDays,
@@ -7,12 +10,10 @@ import {
   Edit3,
   History,
   Layers,
-  MapPin,
   PawPrint,
   Plus,
   RefreshCw,
   Trash2,
-  X
 } from "lucide-react";
 
 import ActionMenu from "../components/ActionMenu.jsx";
@@ -331,7 +332,27 @@ function timelineSubtitle(event) {
   return pieces.join(" • ");
 }
 
+function useRecordDraft(initial) {
+  const [value, update] = useState(initial);
+  const [baseline, setBaseline] = useState(initial);
+  function reset(record) {
+    update(record);
+    setBaseline(record);
+  }
+  return [value, update, reset, JSON.stringify(value) !== JSON.stringify(baseline)];
+}
+
 export default function HerdTracker() {
+  const navigate = useNavigate();
+  const extraForm = useRef(null);
+
+  function jumpToHistory() {
+    const form = extraForm.current;
+    form?.scrollIntoView({ block: "start" });
+    form?.querySelector("select")?.focus({ preventScroll: true });
+  }
+
+  const [editing, setEditing] = useState(false);
   const [animals, setAnimals] = useState([]);
   const [groups, setGroups] = useState([]);
   const [inputCosts, setInputCosts] = useState([]);
@@ -339,35 +360,91 @@ export default function HerdTracker() {
   const [selectedAnimalId, setSelectedAnimalId] = useState("");
   const [selectedGroupId, setSelectedGroupId] = useState("");
   const [selectedInputCostId, setSelectedInputCostId] = useState("");
-  const [animalForm, setAnimalForm] = useState(blankAnimal);
-  const [groupForm, setGroupForm] = useState(blankGroup);
-  const [inputCostForm, setInputCostForm] = useState(blankInputCost);
-  const [allocationForm, setAllocationForm] = useState(blankAllocation);
-  const [eventForm, setEventForm] = useState(blankEvent);
+  const [animalForm, setAnimalForm, loadAnimalDraft, animalDirty] = useRecordDraft(blankAnimal);
+  const [groupForm, setGroupForm, loadGroupDraft, groupDirty] = useRecordDraft(blankGroup);
+  const [inputCostForm, setInputCostForm, loadInputCostDraft, inputCostDirty] = useRecordDraft(blankInputCost);
+  const [allocationForm, setAllocationForm, loadAllocationDraft, allocationDirty] = useRecordDraft(blankAllocation);
+  const [eventForm, setEventForm, loadEventDraft, eventDirty] = useRecordDraft(blankEvent);
   const [animalSearch, setAnimalSearch] = useState("");
   const [groupSearch, setGroupSearch] = useState("");
   const [inputCostSearch, setInputCostSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [speciesFilter, setSpeciesFilter] = useState("All");
   const [showGuide, setShowGuide] = useState(false);
-  const [showInputCostModal, setShowInputCostModal] = useState(false);
+
   const [toast, setToast] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  const [animalDirty, setAnimalDirty] = useState(false);
   const [animalSaving, setAnimalSaving] = useState(false);
   const [animalSaved, setAnimalSaved] = useState(false);
   const [animalSaveError, setAnimalSaveError] = useState(false);
 
-  const [groupDirty, setGroupDirty] = useState(false);
   const [groupSaving, setGroupSaving] = useState(false);
   const [groupSaved, setGroupSaved] = useState(false);
   const [groupSaveError, setGroupSaveError] = useState(false);
 
-  const [inputCostDirty, setInputCostDirty] = useState(false);
   const [inputCostSaving, setInputCostSaving] = useState(false);
   const [inputCostSaved, setInputCostSaved] = useState(false);
   const [inputCostSaveError, setInputCostSaveError] = useState(false);
+
+  const recordDirty = activeView === "animals" ? animalDirty : activeView === "groups" ? groupDirty : inputCostDirty;
+  const extraDirty = activeView === "costs" ? allocationDirty : eventDirty;
+  const dirty = editing && (recordDirty || extraDirty);
+  const { isDirty, markUnsaved, markSaved } = useUnsavedChanges();
+  const pendingSave = useRef();
+  pendingSave.current = () => {
+    if (recordDirty && !saveRecord()) return false;
+    if (!extraDirty) return true;
+    return saveExtra();
+  };
+
+  useEffect(() => {
+    if (dirty) markUnsaved({ source: "Herd Tracker", onSave: () => pendingSave.current() });
+    else if (isDirty) markSaved();
+  }, [dirty, isDirty, markUnsaved, markSaved]);
+
+  function saveRecord() {
+    if (activeView === "animals") return saveAnimal();
+    if (activeView === "groups") return saveGroup();
+    return saveInputCost();
+  }
+
+  function saveExtra(event) {
+    event?.preventDefault();
+    if (event && recordDirty && !saveRecord()) return false;
+    try {
+      if (activeView === "costs") return saveInputAllocation();
+      return activeView === "animals" ? saveAnimalEvent() : saveGroupEvent();
+    } catch {
+      showToast({ variant: "error", title: "Could not save", message: "Check browser storage and try again." });
+      return false;
+    }
+  }
+
+  function canLeave() {
+    return !dirty || window.confirm("Discard unsaved Herd Tracker changes?");
+  }
+
+  function showDirectory(view) {
+    if (!canLeave()) return;
+    setEditing(false);
+    setActiveView(view);
+    setSelectedAnimalId("");
+    setSelectedGroupId("");
+    setSelectedInputCostId("");
+    if (view !== activeView) {
+      setSpeciesFilter("All");
+      setStatusFilter("All");
+    }
+    window.scrollTo(0, 0);
+  }
+
+  function openEditor() {
+    if (!canLeave()) return false;
+    setEditing(true);
+    window.scrollTo(0, 0);
+    return true;
+  }
 
   function showToast(nextToast) {
     setToast(nextToast);
@@ -386,7 +463,6 @@ export default function HerdTracker() {
   useEffect(() => {
     loadData();
   }, []);
-
 
   const selectedAnimal = useMemo(() => {
     return animals.find((animal) => animal.id === selectedAnimalId) || null;
@@ -535,77 +611,75 @@ export default function HerdTracker() {
   }, [activeView, selectedAnimalId, selectedGroupId, inputCosts]);
 
   function resetEventForm() {
-    setEventForm({
+    loadEventDraft({
       ...blankEvent,
       date: new Date().toISOString().slice(0, 10)
     });
   }
 
   function resetAnimalSaveState() {
-    setAnimalDirty(false);
     setAnimalSaving(false);
     setAnimalSaved(false);
     setAnimalSaveError(false);
   }
 
   function resetGroupSaveState() {
-    setGroupDirty(false);
     setGroupSaving(false);
     setGroupSaved(false);
     setGroupSaveError(false);
   }
 
   function resetInputCostSaveState() {
-    setInputCostDirty(false);
     setInputCostSaving(false);
     setInputCostSaved(false);
     setInputCostSaveError(false);
   }
 
   function resetAllocationForm() {
-    setAllocationForm({
+    loadAllocationDraft({
       ...blankAllocation,
       allocationDate: new Date().toISOString().slice(0, 10)
     });
   }
 
   function startNewAnimal() {
+    if (!openEditor()) return;
     setActiveView("animals");
     setSelectedAnimalId("");
-    setAnimalForm(blankAnimal);
+    loadAnimalDraft(blankAnimal);
     resetEventForm();
-    setAnimalDirty(true);
     setAnimalSaved(false);
     setAnimalSaveError(false);
   }
 
   function startNewGroup() {
+    if (!openEditor()) return;
     setActiveView("groups");
     setSelectedGroupId("");
-    setGroupForm(blankGroup);
+    loadGroupDraft(blankGroup);
     resetEventForm();
-    setGroupDirty(true);
     setGroupSaved(false);
     setGroupSaveError(false);
   }
 
   function startNewInputCost() {
-    setShowInputCostModal(true);
+    if (!openEditor()) return;
+    setActiveView("costs");
     setSelectedInputCostId("");
-    setInputCostForm({
+    loadInputCostDraft({
       ...blankInputCost,
       purchaseDate: new Date().toISOString().slice(0, 10)
     });
     resetAllocationForm();
-    setInputCostDirty(true);
     setInputCostSaved(false);
     setInputCostSaveError(false);
   }
 
   function editAnimal(animal) {
+    if (!openEditor()) return;
     setActiveView("animals");
     setSelectedAnimalId(animal.id);
-    setAnimalForm({
+    loadAnimalDraft({
       ...blankAnimal,
       ...animal,
       purchaseCost: animal.purchaseCost || "",
@@ -618,9 +692,10 @@ export default function HerdTracker() {
   }
 
   function editGroup(group) {
+    if (!openEditor()) return;
     setActiveView("groups");
     setSelectedGroupId(group.id);
-    setGroupForm({
+    loadGroupDraft({
       ...blankGroup,
       ...group,
       purchaseCost: group.purchaseCost || "",
@@ -633,9 +708,10 @@ export default function HerdTracker() {
   }
 
   function editInputCost(inputCost) {
-    setShowInputCostModal(true);
+    if (!openEditor()) return;
+    setActiveView("costs");
     setSelectedInputCostId(inputCost.id);
-    setInputCostForm({
+    loadInputCostDraft({
       ...blankInputCost,
       ...inputCost,
       totalCost: inputCost.totalCost || "",
@@ -646,14 +722,9 @@ export default function HerdTracker() {
     resetInputCostSaveState();
   }
 
-  function closeInputCostModal() {
-    setShowInputCostModal(false);
-  }
-
   function updateAnimalParentField(parentIdField, parentNameField, parentId) {
     const selectedParent = animals.find((animal) => animal.id === parentId);
 
-    setAnimalDirty(true);
     setAnimalSaved(false);
     setAnimalSaveError(false);
 
@@ -665,7 +736,6 @@ export default function HerdTracker() {
   }
 
   function updateAnimalField(field, value) {
-    setAnimalDirty(true);
     setAnimalSaved(false);
     setAnimalSaveError(false);
 
@@ -676,7 +746,6 @@ export default function HerdTracker() {
   }
 
   function updateGroupField(field, value) {
-    setGroupDirty(true);
     setGroupSaved(false);
     setGroupSaveError(false);
 
@@ -687,7 +756,6 @@ export default function HerdTracker() {
   }
 
   function updateInputCostField(field, value) {
-    setInputCostDirty(true);
     setInputCostSaved(false);
     setInputCostSaveError(false);
 
@@ -732,7 +800,7 @@ export default function HerdTracker() {
         title: "Animal needs a name",
         message: "Add a Tag ID or animal name before saving."
       });
-      return;
+      return false;
     }
 
     if (
@@ -745,7 +813,7 @@ export default function HerdTracker() {
         title: "Pedigree conflict",
         message: "An animal cannot be assigned as its own parent or descendant."
       });
-      return;
+      return false;
     }
 
     setAnimalSaving(true);
@@ -782,13 +850,12 @@ export default function HerdTracker() {
 
       loadData();
       setSelectedAnimalId(savedAnimal.id);
-      setAnimalForm({
+      loadAnimalDraft({
         ...savedAnimal,
         purchaseCost: savedAnimal.purchaseCost || "",
         estimatedValue: savedAnimal.estimatedValue || ""
       });
 
-      setAnimalDirty(false);
       setAnimalSaved(true);
 
       showToast({
@@ -800,6 +867,7 @@ export default function HerdTracker() {
       window.setTimeout(() => {
         setAnimalSaved(false);
       }, 1200);
+      return true;
     } catch (error) {
       console.error("Could not save animal:", error);
       setAnimalSaveError(true);
@@ -808,6 +876,7 @@ export default function HerdTracker() {
         title: "Animal could not be saved",
         message: "Please check the record and try again."
       });
+      return false;
     } finally {
       setAnimalSaving(false);
     }
@@ -823,7 +892,7 @@ export default function HerdTracker() {
         title: "Group needs a name",
         message: "Add a group or lot name before saving."
       });
-      return;
+      return false;
     }
 
     setGroupSaving(true);
@@ -843,13 +912,12 @@ export default function HerdTracker() {
 
       loadData();
       setSelectedGroupId(savedGroup.id);
-      setGroupForm({
+      loadGroupDraft({
         ...savedGroup,
         purchaseCost: savedGroup.purchaseCost || "",
         estimatedValue: savedGroup.estimatedValue || ""
       });
 
-      setGroupDirty(false);
       setGroupSaved(true);
 
       showToast({
@@ -861,6 +929,7 @@ export default function HerdTracker() {
       window.setTimeout(() => {
         setGroupSaved(false);
       }, 1200);
+      return true;
     } catch (error) {
       console.error("Could not save group:", error);
       setGroupSaveError(true);
@@ -869,6 +938,7 @@ export default function HerdTracker() {
         title: "Group could not be saved",
         message: "Please check the record and try again."
       });
+      return false;
     } finally {
       setGroupSaving(false);
     }
@@ -884,7 +954,7 @@ export default function HerdTracker() {
         title: "Input cost needs a name",
         message: "Add a name like June feed purchase before saving."
       });
-      return;
+      return false;
     }
 
     if (!Number(inputCostForm.totalCost)) {
@@ -894,7 +964,7 @@ export default function HerdTracker() {
         title: "Input cost needs a total",
         message: "Add the total cost before saving."
       });
-      return;
+      return false;
     }
 
     setInputCostSaving(true);
@@ -913,13 +983,12 @@ export default function HerdTracker() {
 
       loadData();
       setSelectedInputCostId(savedInputCost.id);
-      setInputCostForm({
+      loadInputCostDraft({
         ...savedInputCost,
         totalCost: savedInputCost.totalCost || "",
         quantity: savedInputCost.quantity === 0 ? "" : savedInputCost.quantity
       });
 
-      setInputCostDirty(false);
       setInputCostSaved(true);
 
       showToast({
@@ -931,6 +1000,7 @@ export default function HerdTracker() {
       window.setTimeout(() => {
         setInputCostSaved(false);
       }, 1200);
+      return true;
     } catch (error) {
       console.error("Could not save input cost:", error);
       setInputCostSaveError(true);
@@ -939,6 +1009,7 @@ export default function HerdTracker() {
         title: "Input cost could not be saved",
         message: "Please check the record and try again."
       });
+      return false;
     } finally {
       setInputCostSaving(false);
     }
@@ -991,13 +1062,18 @@ export default function HerdTracker() {
 
   function confirmDelete() {
     if (!deleteTarget) return;
+    if (editing && recordDirty) {
+      setDeleteTarget(null);
+      showToast({ variant: "warning", title: "Save changes first", message: "Save the record before removing this entry." });
+      return;
+    }
 
     if (deleteTarget.type === "animal") {
       deleteHerdAnimal(deleteTarget.id);
       loadData();
 
       if (selectedAnimalId === deleteTarget.id) {
-        startNewAnimal();
+        setEditing(false);
       }
 
       showToast({
@@ -1012,7 +1088,7 @@ export default function HerdTracker() {
       loadData();
 
       if (selectedGroupId === deleteTarget.id) {
-        startNewGroup();
+        setEditing(false);
       }
 
       showToast({
@@ -1027,7 +1103,7 @@ export default function HerdTracker() {
       loadData();
 
       if (selectedInputCostId === deleteTarget.id) {
-        startNewInputCost();
+        setEditing(false);
       }
 
       showToast({
@@ -1042,7 +1118,7 @@ export default function HerdTracker() {
       loadData();
 
       if (updatedInputCost) {
-        setInputCostForm({
+        loadInputCostDraft({
           ...updatedInputCost,
           totalCost: updatedInputCost.totalCost || "",
           quantity: updatedInputCost.quantity === 0 ? "" : updatedInputCost.quantity
@@ -1061,7 +1137,7 @@ export default function HerdTracker() {
       loadData();
 
       if (updatedAnimal) {
-        setAnimalForm({
+        loadAnimalDraft({
           ...updatedAnimal,
           purchaseCost: updatedAnimal.purchaseCost || "",
           estimatedValue: updatedAnimal.estimatedValue || ""
@@ -1080,7 +1156,7 @@ export default function HerdTracker() {
       loadData();
 
       if (updatedGroup) {
-        setGroupForm({
+        loadGroupDraft({
           ...updatedGroup,
           purchaseCost: updatedGroup.purchaseCost || "",
           estimatedValue: updatedGroup.estimatedValue || ""
@@ -1106,7 +1182,7 @@ export default function HerdTracker() {
         title: "Select an animal first",
         message: "Save or select an animal before adding timeline events."
       });
-      return;
+      return false;
     }
 
     if (
@@ -1120,7 +1196,7 @@ export default function HerdTracker() {
         title: "Event needs details",
         message: "Add a note, cost, sale price, or weight before saving this event."
       });
-      return;
+      return false;
     }
 
     const updatedAnimal = addHerdEvent(selectedAnimalId, {
@@ -1133,13 +1209,12 @@ export default function HerdTracker() {
 
     loadData();
 
-    if (updatedAnimal) {
-      setAnimalForm({
-        ...updatedAnimal,
-        purchaseCost: updatedAnimal.purchaseCost || "",
-        estimatedValue: updatedAnimal.estimatedValue || ""
-      });
-    }
+    if (!updatedAnimal) throw new Error("Record unavailable");
+    loadAnimalDraft({
+      ...updatedAnimal,
+      purchaseCost: updatedAnimal.purchaseCost || "",
+      estimatedValue: updatedAnimal.estimatedValue || ""
+    });
 
     resetEventForm();
 
@@ -1148,6 +1223,7 @@ export default function HerdTracker() {
       title: "Event added",
       message: "Animal timeline event added."
     });
+    return true;
   }
 
   function saveGroupEvent(event) {
@@ -1159,7 +1235,7 @@ export default function HerdTracker() {
         title: "Select a group first",
         message: "Save or select a group before adding timeline events."
       });
-      return;
+      return false;
     }
 
     if (!eventForm.description.trim() && !eventForm.cost && !eventForm.salePrice) {
@@ -1168,7 +1244,7 @@ export default function HerdTracker() {
         title: "Event needs details",
         message: "Add a note, cost, or sale price before saving this event."
       });
-      return;
+      return false;
     }
 
     const updatedGroup = addHerdGroupEvent(selectedGroupId, {
@@ -1181,13 +1257,12 @@ export default function HerdTracker() {
 
     loadData();
 
-    if (updatedGroup) {
-      setGroupForm({
-        ...updatedGroup,
-        purchaseCost: updatedGroup.purchaseCost || "",
-        estimatedValue: updatedGroup.estimatedValue || ""
-      });
-    }
+    if (!updatedGroup) throw new Error("Record unavailable");
+    loadGroupDraft({
+      ...updatedGroup,
+      purchaseCost: updatedGroup.purchaseCost || "",
+      estimatedValue: updatedGroup.estimatedValue || ""
+    });
 
     resetEventForm();
 
@@ -1196,6 +1271,7 @@ export default function HerdTracker() {
       title: "Event added",
       message: "Group timeline event added."
     });
+    return true;
   }
 
   function saveInputAllocation(event) {
@@ -1207,7 +1283,7 @@ export default function HerdTracker() {
         title: "Select an input cost first",
         message: "Save or select an input cost pool before adding allocations."
       });
-      return;
+      return false;
     }
 
     if (!allocationForm.targetId) {
@@ -1216,7 +1292,7 @@ export default function HerdTracker() {
         title: "Choose an allocation target",
         message: "Select a group, lot, or animal for this allocation."
       });
-      return;
+      return false;
     }
 
     if (!Number(allocationForm.amount)) {
@@ -1225,7 +1301,7 @@ export default function HerdTracker() {
         title: "Allocation needs an amount",
         message: "Add a dollar amount or quantity used before saving."
       });
-      return;
+      return false;
     }
 
     const updatedInputCost = addHerdInputAllocation(selectedInputCostId, {
@@ -1237,13 +1313,12 @@ export default function HerdTracker() {
 
     loadData();
 
-    if (updatedInputCost) {
-      setInputCostForm({
-        ...updatedInputCost,
-        totalCost: updatedInputCost.totalCost || "",
-        quantity: updatedInputCost.quantity === 0 ? "" : updatedInputCost.quantity
-      });
-    }
+    if (!updatedInputCost) throw new Error("Record unavailable");
+    loadInputCostDraft({
+      ...updatedInputCost,
+      totalCost: updatedInputCost.totalCost || "",
+      quantity: updatedInputCost.quantity === 0 ? "" : updatedInputCost.quantity
+    });
 
     resetAllocationForm();
 
@@ -1252,6 +1327,7 @@ export default function HerdTracker() {
       title: "Allocation added",
       message: "Input cost allocated to the selected record."
     });
+    return true;
   }
 
   function getAllocationTargetLabel(allocation) {
@@ -1267,6 +1343,10 @@ export default function HerdTracker() {
   }
 
   function markAnimalReady(animal) {
+    if (dirty) {
+      showToast({ variant: "warning", title: "Save changes first", message: "Save the record and any timeline changes before marking it ready." });
+      return;
+    }
     const updatedAnimal = saveHerdAnimal({
       ...animal,
       status: "Ready for Processing"
@@ -1274,7 +1354,7 @@ export default function HerdTracker() {
 
     loadData();
     setSelectedAnimalId(updatedAnimal.id);
-    setAnimalForm({
+    loadAnimalDraft({
       ...updatedAnimal,
       purchaseCost: updatedAnimal.purchaseCost || "",
       estimatedValue: updatedAnimal.estimatedValue || ""
@@ -1288,6 +1368,10 @@ export default function HerdTracker() {
   }
 
   function markGroupReady(group) {
+    if (dirty) {
+      showToast({ variant: "warning", title: "Save changes first", message: "Save the record and any timeline changes before marking it ready." });
+      return;
+    }
     const updatedGroup = saveHerdGroup({
       ...group,
       status: "Ready for Processing"
@@ -1295,7 +1379,7 @@ export default function HerdTracker() {
 
     loadData();
     setSelectedGroupId(updatedGroup.id);
-    setGroupForm({
+    loadGroupDraft({
       ...updatedGroup,
       purchaseCost: updatedGroup.purchaseCost || "",
       estimatedValue: updatedGroup.estimatedValue || ""
@@ -1485,11 +1569,11 @@ export default function HerdTracker() {
   return (
     <div className="modulePage herdTrackerModule">
       <ModuleHero
-        eyebrow="Herd Management"
+        eyebrow="Production"
         accent="herd"
         icon={PawPrint}
-        title="Track animals, groups, costs, locations, health events, and processing readiness."
-        description="Use individual animal records for cattle and breeding stock, or group lots for poultry, feeder pigs, lambs, rabbits, and other batch-style livestock."
+        title="Herd Tracker"
+        description="Track animals, shared costs and care before processing."
         actions={[
           {
             label: "Guide",
@@ -1497,23 +1581,16 @@ export default function HerdTracker() {
             variant: "secondary",
             onClick: () => setShowGuide(true)
           },
-          {
-            label: "Add Animal",
-            icon: Plus,
-            onClick: startNewAnimal
-          },
-          {
-            label: "Add Group",
-            icon: Layers,
-            onClick: startNewGroup
-          },
-          {
-            label: "Add Cost Pool",
-            icon: DollarSign,
-            onClick: startNewInputCost
-          }
+          ...(editing ? [{
+            label: "Back to List", icon: Layers, onClick: () => showDirectory(activeView)
+          }] : [])
         ]}
       />
+
+      <ModuleShortcuts label="Herd Tracker sections" items={[
+        ["animals", "Animals", PawPrint], ["groups", "Groups & Lots", Layers],
+        ["costs", "Input Costs", DollarSign], ["ready", "Ready Queue", Beef]
+      ].map(([view, label, icon]) => ({ label, icon, pressed: activeView === view, onClick: () => showDirectory(view) }))} />
 
       <section className="hubStatGrid herdStatGrid">
         <StatCard
@@ -1544,7 +1621,7 @@ export default function HerdTracker() {
           icon={DollarSign}
           label="Cost Basis"
           value={money(herdStats.totalCostBasis)}
-          sub="purchase + events + allocations"
+          sub="all herd costs"
           accent="pricing"
         />
 
@@ -1552,12 +1629,14 @@ export default function HerdTracker() {
           icon={DollarSign}
           label="Unallocated Inputs"
           value={money(herdStats.unallocatedInputCost)}
-          sub={`${herdStats.totalInputCosts || 0} cost pools`}
+          sub={herdStats.totalInputCosts === 1 ? "1 cost pool" : `${herdStats.totalInputCosts || 0} cost pools`}
           accent="inventory"
         />
       </section>
 
+      {activeView === "ready" ? (
       <WorkspacePanel
+        actions={[{ label: "Open Butcher Board", icon: Beef, onClick: () => navigate("/butcherboard", { state: { readyQueue: true } }) }]}
         eyebrow="Butcher Board Queue"
         title="Ready for Processing"
         description="Animals and groups marked ready will appear here for processing planning."
@@ -1621,6 +1700,7 @@ export default function HerdTracker() {
         )}
       </WorkspacePanel>
 
+      ) : !editing ? (
       <WorkspacePanel
         eyebrow="Directory"
         title={
@@ -1671,22 +1751,13 @@ export default function HerdTracker() {
             }
             searchPlaceholder={
               activeView === "animals"
-                ? "Search tag, name, breed..."
+                ? "Search tags or names"
                 : activeView === "groups"
-                  ? "Search group, lot, location..."
-                  : "Search feed, bedding, vendor, category..."
+                  ? "Search groups or lots"
+                  : "Search costs or vendors"
             }
             filters={[
-              {
-                label: "View",
-                value: activeView,
-                onChange: setActiveView,
-                options: [
-                  { label: "Animals", value: "animals" },
-                  { label: "Groups / Lots", value: "groups" },
-                  { label: "Input Costs", value: "costs" }
-                ]
-              },
+
               ...(activeView === "costs"
                 ? []
                 : [
@@ -1832,19 +1903,19 @@ export default function HerdTracker() {
         )}
       </WorkspacePanel>
 
-      {activeView === "costs" ? (
+      ) : activeView === "costs" ? (
         <section className="herdWorkspaceGrid compactWorkspace">
           <WorkspacePanel
             eyebrow="Input Cost Pool"
             title={selectedInputCostId ? "Edit Input Cost" : "Add Input Cost"}
             className="herdAnimalPanel"
-            actions={[
-              {
-                label: "Clear",
-                variant: "secondary",
-                onClick: startNewInputCost
-              }
-            ]}
+            actions={selectedInputCost ? [{
+              label: "Allocations",
+              icon: History,
+              className: "herdJump",
+              variant: "secondary",
+              onClick: jumpToHistory
+            }] : []}
           >
             <form className="formGrid compactFormGrid" onSubmit={saveInputCost}>
               <FormField label="Cost Name">
@@ -1953,21 +2024,13 @@ export default function HerdTracker() {
               </FormField>
 
               <div className="fullSpan herdEditorActions">
-                <button
-                  className="secondaryButton compactButton"
-                  type="button"
-                  onClick={startNewInputCost}
-                >
-                  Clear
-                </button>
-
                 <SaveButton
                   dirty={inputCostDirty}
                   saving={inputCostSaving}
                   saved={inputCostSaved}
                   error={inputCostSaveError}
                   label="Save Cost Pool"
-                  dirtyLabel="Save Cost Pool"
+                  dirtyLabel="Save Changes"
                   onClick={saveInputCost}
                 />
               </div>
@@ -1985,7 +2048,7 @@ export default function HerdTracker() {
           >
             {selectedInputCost ? (
               <>
-                <form className="formGrid compactFormGrid herdEventForm" onSubmit={saveInputAllocation}>
+                <form ref={extraForm} className="formGrid compactFormGrid herdEventForm" onSubmit={saveExtra}>
                   <FormField label="Target Type">
                     <select
                       value={allocationForm.targetType}
@@ -2060,7 +2123,7 @@ export default function HerdTracker() {
                   </FormField>
 
                   <div className="fullSpan herdEventActions">
-                    <button className="primaryButton compactPrimary" type="submit">
+                    <button className={`primaryButton compactPrimary ${extraDirty ? "dirtySaveButton" : ""}`} type="submit">
                       <Plus size={15} />
                       Add Allocation
                     </button>
@@ -2131,13 +2194,13 @@ export default function HerdTracker() {
             eyebrow="Animal Record"
             title={selectedAnimalId ? "Edit Animal" : "Add Animal"}
             className="herdAnimalPanel"
-            actions={[
-              {
-                label: "Clear",
-                variant: "secondary",
-                onClick: startNewAnimal
-              }
-            ]}
+            actions={selectedAnimal ? [{
+              label: "Timeline",
+              icon: History,
+              className: "herdJump",
+              variant: "secondary",
+              onClick: jumpToHistory
+            }] : []}
           >
             <form className="formGrid compactFormGrid" onSubmit={saveAnimal}>
               <FormField label="Tag ID">
@@ -2541,25 +2604,17 @@ export default function HerdTracker() {
               </FormField>
 
               <div className="fullSpan herdEditorActions">
-                <button
-                  className="secondaryButton compactButton"
-                  type="button"
-                  onClick={startNewAnimal}
-                >
-                  Clear
-                </button>
-
                 <SaveButton
                   dirty={animalDirty}
                   saving={animalSaving}
                   saved={animalSaved}
                   error={animalSaveError}
                   label="Save Animal"
-                  dirtyLabel="Save Animal"
+                  dirtyLabel="Save Changes"
                   onClick={saveAnimal}
                 />
 
-                {selectedAnimal ? (
+                {selectedAnimal && !dirty && selectedAnimal.status !== "Ready for Processing" ? (
                   <button
                     className="secondaryButton compactButton"
                     type="button"
@@ -2577,13 +2632,13 @@ export default function HerdTracker() {
             eyebrow="Group / Lot Record"
             title={selectedGroupId ? "Edit Group" : "Add Group"}
             className="herdAnimalPanel"
-            actions={[
-              {
-                label: "Clear",
-                variant: "secondary",
-                onClick: startNewGroup
-              }
-            ]}
+            actions={selectedGroup ? [{
+              label: "Timeline",
+              icon: History,
+              className: "herdJump",
+              variant: "secondary",
+              onClick: jumpToHistory
+            }] : []}
           >
             <form className="formGrid compactFormGrid" onSubmit={saveGroup}>
               <FormField label="Group / Lot Name">
@@ -2737,25 +2792,17 @@ export default function HerdTracker() {
               </FormField>
 
               <div className="fullSpan herdEditorActions">
-                <button
-                  className="secondaryButton compactButton"
-                  type="button"
-                  onClick={startNewGroup}
-                >
-                  Clear
-                </button>
-
                 <SaveButton
                   dirty={groupDirty}
                   saving={groupSaving}
                   saved={groupSaved}
                   error={groupSaveError}
                   label="Save Group"
-                  dirtyLabel="Save Group"
+                  dirtyLabel="Save Changes"
                   onClick={saveGroup}
                 />
 
-                {selectedGroup ? (
+                {selectedGroup && !dirty && selectedGroup.status !== "Ready for Processing" ? (
                   <button
                     className="secondaryButton compactButton"
                     type="button"
@@ -2782,34 +2829,15 @@ export default function HerdTracker() {
                 : "Select a Group"
           }
           className="herdTimelinePanel"
-          actions={
-            activeView === "animals" && selectedAnimal?.location
-              ? [
-                  {
-                    label: selectedAnimal.location,
-                    icon: MapPin,
-                    variant: "secondary",
-                    onClick: () => {}
-                  }
-                ]
-              : activeView === "groups" && selectedGroup?.location
-                ? [
-                    {
-                      label: selectedGroup.location,
-                      icon: MapPin,
-                      variant: "secondary",
-                      onClick: () => {}
-                    }
-                  ]
-                : []
-          }
+          description={activeView === "animals" ? selectedAnimal?.location : selectedGroup?.location}
+
         >
           {(activeView === "animals" && selectedAnimal) ||
           (activeView === "groups" && selectedGroup) ? (
             <>
               <form
-                className="formGrid compactFormGrid herdEventForm"
-                onSubmit={activeView === "animals" ? saveAnimalEvent : saveGroupEvent}
+                ref={extraForm} className="formGrid compactFormGrid herdEventForm"
+                onSubmit={saveExtra}
               >
                 <FormField label="Event Type">
                   <select
@@ -2877,7 +2905,7 @@ export default function HerdTracker() {
                 </FormField>
 
                 <div className="fullSpan herdEventActions">
-                  <button className="primaryButton compactPrimary" type="submit">
+                  <button className={`primaryButton compactPrimary ${extraDirty ? "dirtySaveButton" : ""}`} type="submit">
                     <Plus size={15} />
                     Add Event
                   </button>
@@ -3018,362 +3046,6 @@ export default function HerdTracker() {
       </section>
 
       )}
-
-      {showInputCostModal ? (
-        <div
-          className="moduleModalOverlay"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeInputCostModal();
-          }}
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 1000,
-            background: "rgba(15, 23, 15, 0.42)",
-            display: "flex",
-            alignItems: "flex-start",
-            justifyContent: "center",
-            padding: "clamp(16px, 4vw, 36px)",
-            overflow: "auto"
-          }}
-        >
-          <div
-            className="moduleModalCard"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Input cost pool editor"
-            style={{
-              width: "min(1180px, 100%)",
-              background: "var(--surface, #fff)",
-              borderRadius: "24px",
-              boxShadow: "0 24px 80px rgba(0, 0, 0, 0.24)",
-              padding: "clamp(14px, 2vw, 22px)",
-              border: "1px solid var(--border, rgba(0, 0, 0, 0.08))"
-            }}
-          >
-            <div
-              className="moduleModalHeader"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: "16px",
-                marginBottom: "14px"
-              }}
-            >
-              <div>
-                <p className="panelEyebrow">Input Cost Pool</p>
-                <h2 style={{ margin: 0 }}>
-                  {selectedInputCostId ? "Edit Shared Input Cost" : "Add Shared Input Cost"}
-                </h2>
-              </div>
-              <button
-                type="button"
-                className="secondaryButton compactButton"
-                onClick={closeInputCostModal}
-                aria-label="Close input cost pool editor"
-              >
-                <X size={16} />
-                Close
-              </button>
-            </div>
-
-        <section className="herdWorkspaceGrid compactWorkspace">
-          <WorkspacePanel
-            eyebrow="Input Cost Pool"
-            title={selectedInputCostId ? "Edit Input Cost" : "Add Input Cost"}
-            className="herdAnimalPanel"
-            actions={[
-              {
-                label: "Clear",
-                variant: "secondary",
-                onClick: startNewInputCost
-              }
-            ]}
-          >
-            <form className="formGrid compactFormGrid" onSubmit={saveInputCost}>
-              <FormField label="Cost Name">
-                <input
-                  value={inputCostForm.name}
-                  onChange={(event) => updateInputCostField("name", event.target.value)}
-                  placeholder="e.g., June broiler feed order"
-                />
-              </FormField>
-
-              <FormField label="Category">
-                <select
-                  value={inputCostForm.category}
-                  onChange={(event) => updateInputCostField("category", event.target.value)}
-                >
-                  {HERD_INPUT_COST_CATEGORIES.map((category) => (
-                    <option key={category} value={category}>
-                      {category}
-                    </option>
-                  ))}
-                </select>
-              </FormField>
-
-              <FormField label="Vendor">
-                <input
-                  value={inputCostForm.vendor}
-                  onChange={(event) => updateInputCostField("vendor", event.target.value)}
-                  placeholder="Supplier or vendor"
-                />
-              </FormField>
-
-              <FormField label="Purchase Date">
-                <input
-                  type="date"
-                  value={inputCostForm.purchaseDate}
-                  onChange={(event) => updateInputCostField("purchaseDate", event.target.value)}
-                />
-              </FormField>
-
-              <FormField label="Total Cost">
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={inputCostForm.totalCost}
-                  onChange={(event) => updateInputCostField("totalCost", event.target.value)}
-                  onBlur={(event) =>
-                    updateInputCostField("totalCost", cleanCurrency(event.target.value))
-                  }
-                  placeholder="0.00"
-                />
-              </FormField>
-
-              <FormField label="Quantity Purchased">
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={inputCostForm.quantity}
-                  onChange={(event) => updateInputCostField("quantity", event.target.value)}
-                  onBlur={(event) =>
-                    updateInputCostField("quantity", cleanNumber(event.target.value, 2))
-                  }
-                  placeholder="e.g., 2000"
-                />
-              </FormField>
-
-              <FormField label="Unit">
-                <select
-                  value={inputCostForm.unit}
-                  onChange={(event) => updateInputCostField("unit", event.target.value)}
-                >
-                  {HERD_INPUT_COST_UNITS.map((unit) => (
-                    <option key={unit} value={unit}>
-                      {unit}
-                    </option>
-                  ))}
-                </select>
-              </FormField>
-
-              <div className="livestockCalculatedField">
-                <span>Unit Cost</span>
-                <strong>
-                  {calculateInputCostUnitCost(inputCostForm)
-                    ? `${money(calculateInputCostUnitCost(inputCostForm))} / ${inputCostForm.unit}`
-                    : money(0)}
-                </strong>
-              </div>
-
-              <div className="livestockCalculatedField">
-                <span>Allocated</span>
-                <strong>{money(calculateInputCostAllocatedAmount(inputCostForm))}</strong>
-              </div>
-
-              <div className="livestockCalculatedField">
-                <span>Remaining</span>
-                <strong>{money(calculateInputCostRemainingAmount(inputCostForm))}</strong>
-              </div>
-
-              <FormField label="Notes" fullWidth>
-                <textarea
-                  value={inputCostForm.notes}
-                  onChange={(event) => updateInputCostField("notes", event.target.value)}
-                  placeholder="Feed formula, invoice notes, delivery details, or allocation plan..."
-                />
-              </FormField>
-
-              <div className="fullSpan herdEditorActions">
-                <button
-                  className="secondaryButton compactButton"
-                  type="button"
-                  onClick={startNewInputCost}
-                >
-                  Clear
-                </button>
-
-                <SaveButton
-                  dirty={inputCostDirty}
-                  saving={inputCostSaving}
-                  saved={inputCostSaved}
-                  error={inputCostSaveError}
-                  label="Save Cost Pool"
-                  dirtyLabel="Save Cost Pool"
-                  onClick={saveInputCost}
-                />
-              </div>
-            </form>
-          </WorkspacePanel>
-
-          <WorkspacePanel
-            eyebrow="Allocations"
-            title={
-              selectedInputCost
-                ? selectedInputCost.name || "Selected Input Cost"
-                : "Select an Input Cost"
-            }
-            className="herdTimelinePanel"
-          >
-            {selectedInputCost ? (
-              <>
-                <form className="formGrid compactFormGrid herdEventForm" onSubmit={saveInputAllocation}>
-                  <FormField label="Target Type">
-                    <select
-                      value={allocationForm.targetType}
-                      onChange={(event) => {
-                        updateAllocationField("targetType", event.target.value);
-                        updateAllocationField("targetId", "");
-                      }}
-                    >
-                      <option value={HERD_ALLOCATION_TARGET_TYPES.GROUP}>Group / Lot</option>
-                      <option value={HERD_ALLOCATION_TARGET_TYPES.ANIMAL}>Animal</option>
-                    </select>
-                  </FormField>
-
-                  <FormField label="Allocate To">
-                    <select
-                      value={allocationForm.targetId}
-                      onChange={(event) => updateAllocationField("targetId", event.target.value)}
-                    >
-                      <option value="">Select target</option>
-                      {allocationTargetOptions
-                        .filter((target) => target.type === allocationForm.targetType)
-                        .map((target) => (
-                          <option key={`${target.type}-${target.id}`} value={target.id}>
-                            {target.label}
-                          </option>
-                        ))}
-                    </select>
-                  </FormField>
-
-                  <FormField label={`Quantity Used${inputCostForm.unit ? ` (${inputCostForm.unit})` : ""}`}>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={allocationForm.quantityUsed}
-                      onChange={(event) => updateAllocationField("quantityUsed", event.target.value)}
-                      onBlur={(event) =>
-                        updateAllocationField("quantityUsed", cleanNumber(event.target.value, 2))
-                      }
-                      placeholder="Optional"
-                    />
-                  </FormField>
-
-                  <FormField label="Dollar Amount">
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={allocationForm.amount}
-                      onChange={(event) => updateAllocationField("amount", event.target.value)}
-                      onBlur={(event) =>
-                        updateAllocationField("amount", cleanCurrency(event.target.value))
-                      }
-                      placeholder="0.00"
-                    />
-                  </FormField>
-
-                  <FormField label="Allocation Date">
-                    <input
-                      type="date"
-                      value={allocationForm.allocationDate}
-                      onChange={(event) => updateAllocationField("allocationDate", event.target.value)}
-                    />
-                  </FormField>
-
-                  <FormField label="Notes" fullWidth>
-                    <textarea
-                      value={allocationForm.notes}
-                      onChange={(event) => updateAllocationField("notes", event.target.value)}
-                      placeholder="Which batch received it, ration notes, or usage details..."
-                    />
-                  </FormField>
-
-                  <div className="fullSpan herdEventActions">
-                    <button className="primaryButton compactPrimary" type="submit">
-                      <Plus size={15} />
-                      Add Allocation
-                    </button>
-                  </div>
-                </form>
-
-                <div className="herdTimelineList">
-                  {selectedInputCost.allocations?.length ? (
-                    <RecordList
-                      records={selectedInputCost.allocations}
-                      getRecordId={(allocation) => allocation.id}
-                      getTitle={(allocation) => getAllocationTargetLabel(allocation)}
-                      getSubtitle={(allocation) =>
-                        [
-                          allocation.allocationDate ? formatDate(allocation.allocationDate) : "No date",
-                          allocation.quantityUsed ? `${allocation.quantityUsed} ${selectedInputCost.unit}` : ""
-                        ]
-                          .filter(Boolean)
-                          .join(" • ")
-                      }
-                      getMeta={(allocation) => [
-                        { label: "Amount", value: money(allocation.amount) },
-                        { label: "Type", value: allocation.targetType === HERD_ALLOCATION_TARGET_TYPES.ANIMAL ? "Animal" : "Group / Lot" },
-                        { label: "Note", value: allocation.notes || "" }
-                      ]}
-                      renderStatus={(allocation) => (
-                        <StatusPill label={money(allocation.amount)} variant="info" />
-                      )}
-                      renderActions={(allocation) => (
-                        <div className="itemActions">
-                          <button
-                            type="button"
-                            aria-label="Delete allocation"
-                            onClick={() =>
-                              requestDeleteAllocation(
-                                allocation.id,
-                                getAllocationTargetLabel(allocation)
-                              )
-                            }
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      )}
-                    />
-                  ) : (
-                    <EmptyState
-                      icon={DollarSign}
-                      title="No allocations yet"
-                      message="Allocate this shared input cost to one or more groups, lots, or individual animals."
-                    />
-                  )}
-                </div>
-              </>
-            ) : (
-              <EmptyState
-                icon={DollarSign}
-                title="Select an input cost"
-                message="Select or save a cost pool before adding allocations."
-              />
-            )}
-          </WorkspacePanel>
-        </section>
-
-          </div>
-        </div>
-      ) : null}
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
