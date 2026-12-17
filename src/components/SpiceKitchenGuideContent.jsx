@@ -24,11 +24,8 @@ export default function SpiceKitchenGuideContent() {
       <section className="moduleGuideSection">
         <div className="moduleGuideStepText">
           <span className="moduleGuideStepNumber">Overview</span>
-          <h3>Start with the dashboard cards.</h3>
-          <p>
-            These give you a quick snapshot of your saved ingredients, recipes, product-ready
-            blends, and active batch calculations.
-          </p>
+          <h3>Find a blend or start a new one.</h3>
+          <p>Search Recipes by name, category or ingredient. Select a name to edit in Builder or choose Scale to calculate a batch. You can switch sections without losing a draft. Save Changes turns amber when you have edits to save.</p>
         </div>
 
         <div className="moduleGuidePreview moduleGuideStatPreview">

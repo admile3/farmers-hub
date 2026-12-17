@@ -1,3 +1,4 @@
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -191,11 +192,10 @@ export default function SpiceKitchen() {
   const { user, loginWithGoogle } = useAuth();
   const { isDirty: hasUnsavedChanges, markUnsaved, markSaved } = useUnsavedChanges();
 
-  const pantryRef = useRef(null);
-  const builderRef = useRef(null);
-  const calculatorRef = useRef(null);
-  const libraryRef = useRef(null);
-
+  const [view, setView] = useState("Recipes");
+  const [recipeSearch, setRecipeSearch] = useState("");
+  const [saving, setSaving] = useState(false);
+  const pendingSave = useRef(null);
   const [ingredients, setIngredients] = useState([]);
   const [recipes, setRecipes] = useState([]);
   const [ingredientForm, setIngredientForm] = useState(emptyIngredient);
@@ -221,72 +221,54 @@ export default function SpiceKitchen() {
   const [loading, setLoading] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
-  const [ingredientDirty, setIngredientDirty] = useState(false);
-  const [quickIngredientDirty, setQuickIngredientDirty] = useState(false);
-  const [recipeDirty, setRecipeDirty] = useState(false);
+  const [originalIngredient, setOriginalIngredient] = useState(emptyIngredient);
+  const [originalRecipe, setOriginalRecipe] = useState(emptyRecipe);
+  const ingredientDirty = JSON.stringify(ingredientForm) !== JSON.stringify(originalIngredient);
+  const recipeDirty = JSON.stringify(recipeForm) !== JSON.stringify(originalRecipe);
+  const quickIngredientDirty = JSON.stringify(quickIngredient) !== JSON.stringify(emptyIngredient);
+  const dirty = ingredientDirty || recipeDirty || quickIngredientDirty;
 
-  function markSpiceDirty() {
-    markUnsaved({
-      source: "Spice Kitchen",
-      onSave: savePendingSpiceChanges
-    });
+  useEffect(() => {
+    pendingSave.current = async () => {
+      if (saving || quickIngredientDirty) {
+        throw new Error("Finish adding the pantry ingredient before leaving.");
+      }
+      if (ingredientDirty && !await saveIngredient()) throw new Error("Ingredient not saved.");
+      if (recipeDirty && !await saveRecipe()) throw new Error("Recipe not saved.");
+    };
+  });
+
+  useEffect(() => {
+    if (dirty) markUnsaved({ source: "Spice Kitchen", onSave: () => pendingSave.current() });
+    else if (hasUnsavedChanges) markSaved();
+  }, [dirty, hasUnsavedChanges, markUnsaved, markSaved]);
+
+  function openView(next) {
+    setView(next);
+    window.scrollTo(0, 0);
   }
 
-  function formHasValues(form) {
-    if (!form) return false;
-
-    return Object.values(form).some((value) => {
-      if (Array.isArray(value)) return value.length > 0;
-      if (typeof value === "boolean") return value;
-      return String(value || "").trim() !== "";
-    });
-  }
-
-  async function savePendingSpiceChanges() {
-    if (!user) return;
-
-    if (quickIngredientDirty && quickAddOpen) {
-      await quickAddIngredient();
-      return;
-    }
-
-    if (ingredientDirty || editingIngredientId) {
-      await saveIngredient();
-      return;
-    }
-
-    if (recipeDirty || editingRecipeId) {
-      await saveRecipe();
-      return;
-    }
-
-    markSaved();
+  function toggleQuickAdd() {
+    if (quickAddOpen && quickIngredientDirty && !window.confirm("Discard this unsaved ingredient?")) return;
+    setQuickIngredient(emptyIngredient);
+    setQuickAddOpen(!quickAddOpen);
   }
 
   function clearIngredientDraft() {
+    setOriginalIngredient(emptyIngredient);
     setIngredientForm(emptyIngredient);
     setEditingIngredientId(null);
-    setIngredientDirty(false);
-    markSaved();
   }
 
   function clearRecipeDraft() {
+    setOriginalRecipe(emptyRecipe);
     setRecipeForm(emptyRecipe);
     setEditingRecipeId(null);
-    setRecipeDirty(false);
-    markSaved();
   }
 
   function showStatus(message, type = "info") {
     setStatusMessage(message);
     setStatusType(type);
-  }
-
-  function scrollToSection(ref) {
-    ref.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "start"
-    });
   }
 
   function scrollToTop() {
@@ -426,7 +408,7 @@ export default function SpiceKitchen() {
       0
     );
 
-    if (!targetGrams || !totalParts) return [];
+    if (targetGrams <= 0 || totalParts <= 0 || toNumber(overagePercent) < 0) return [];
 
     return selectedRecipe.ingredients
   .map((item) => {
@@ -504,26 +486,20 @@ export default function SpiceKitchen() {
   }, [ingredients, recipes, batchRows]);
 
   function updateIngredientField(field, value) {
-    setIngredientDirty(true);
-    markSpiceDirty();
     setIngredientForm((current) => ({ ...current, [field]: value }));
   }
 
   function updateQuickIngredientField(field, value) {
-    setQuickIngredientDirty(true);
-    markSpiceDirty();
     setQuickIngredient((current) => ({ ...current, [field]: value }));
   }
 
   function updateRecipeField(field, value) {
-    setRecipeDirty(true);
-    markSpiceDirty();
     setRecipeForm((current) => ({ ...current, [field]: value }));
   }
 
   async function saveIngredient(event) {
     event?.preventDefault?.();
-    if (!user) return;
+    if (!user || saving) return false;
 
     const cleanIngredient = {
       name: ingredientForm.name.trim(),
@@ -539,6 +515,7 @@ export default function SpiceKitchen() {
       return;
     }
 
+    setSaving(true);
     try {
       if (editingIngredientId) {
         await updateSpiceIngredient(user.uid, editingIngredientId, cleanIngredient);
@@ -548,29 +525,34 @@ export default function SpiceKitchen() {
         showStatus("Ingredient saved.", "success");
       }
 
+      setOriginalIngredient(emptyIngredient);
       setIngredientForm(emptyIngredient);
       setEditingIngredientId(null);
-      setIngredientDirty(false);
-      markSaved();
       await loadData();
+      return true;
     } catch (error) {
       console.error(error);
       showStatus("Could not save ingredient.", "error");
+      return false;
+    } finally {
+      setSaving(false);
     }
   }
 
   function editIngredient(ingredient) {
+    if (ingredientDirty && !window.confirm("Replace the unsaved ingredient draft?")) return;
     setEditingIngredientId(ingredient.id);
-    setIngredientForm({
+    const draft = {
       name: ingredient.name || "",
       category: ingredient.category || "Other",
       supplier: ingredient.supplier || "",
       cost: cleanCurrencyInput(ingredient.cost),
       costUnit: ingredient.costUnit || "oz",
       notes: ingredient.notes || ""
-    });
-    setIngredientDirty(false);
-    scrollToSection(pantryRef);
+    };
+    setOriginalIngredient(draft);
+    setIngredientForm(draft);
+    openView("Pantry");
   }
 
   function editIngredientById(ingredientId) {
@@ -585,6 +567,7 @@ export default function SpiceKitchen() {
     if (!user) return;
 
     try {
+      if (!window.confirm("Delete this ingredient permanently?")) return;
       await deleteSpiceIngredient(user.uid, ingredientId);
       showStatus("Ingredient deleted.", "success");
       if (expandedIngredientId === ingredientId) setExpandedIngredientId(null);
@@ -596,8 +579,6 @@ export default function SpiceKitchen() {
   }
 
   function addRecipeLine() {
-    setRecipeDirty(true);
-    markSpiceDirty();
     setRecipeForm((current) => ({
       ...current,
       ingredients: [...current.ingredients, createBlankRecipeLine()]
@@ -605,8 +586,6 @@ export default function SpiceKitchen() {
   }
 
   function updateRecipeLine(index, field, value) {
-    setRecipeDirty(true);
-    markSpiceDirty();
     setRecipeForm((current) => {
       const nextIngredients = [...current.ingredients];
       const nextLine = { ...nextIngredients[index], [field]: value };
@@ -626,8 +605,6 @@ export default function SpiceKitchen() {
   }
 
   function removeRecipeLine(index) {
-    setRecipeDirty(true);
-    markSpiceDirty();
     setRecipeForm((current) => ({
       ...current,
       ingredients: current.ingredients.filter((_, lineIndex) => lineIndex !== index)
@@ -635,8 +612,6 @@ export default function SpiceKitchen() {
   }
 
   function addProductPackage() {
-    setRecipeDirty(true);
-    markSpiceDirty();
     setRecipeForm((current) => ({
       ...current,
       productPackages: [...(current.productPackages || []), createBlankProductPackage()]
@@ -644,8 +619,6 @@ export default function SpiceKitchen() {
   }
 
   function updateProductPackage(index, field, value) {
-    setRecipeDirty(true);
-    markSpiceDirty();
     setRecipeForm((current) => {
       const nextPackages = [...(current.productPackages || [])];
       nextPackages[index] = {
@@ -661,8 +634,6 @@ export default function SpiceKitchen() {
   }
 
   function removeProductPackage(index) {
-    setRecipeDirty(true);
-    markSpiceDirty();
     setRecipeForm((current) => ({
       ...current,
       productPackages: (current.productPackages || []).filter(
@@ -673,7 +644,7 @@ export default function SpiceKitchen() {
 
   async function quickAddIngredient(event) {
     event?.preventDefault?.();
-    if (!user) return;
+    if (!user || saving) return;
 
     const cleanIngredient = {
       name: quickIngredient.name.trim(),
@@ -690,6 +661,7 @@ export default function SpiceKitchen() {
     }
 
     try {
+      setSaving(true);
       const newId = await createSpiceIngredient(user.uid, cleanIngredient);
       const updatedIngredients = await getSpiceIngredients(user.uid);
       setIngredients(updatedIngredients);
@@ -708,18 +680,18 @@ export default function SpiceKitchen() {
 
       setQuickIngredient(emptyIngredient);
       setQuickAddOpen(false);
-      setQuickIngredientDirty(false);
-      markSaved();
       showStatus("Ingredient added to pantry and recipe.", "success");
     } catch (error) {
       console.error(error);
       showStatus("Could not quick add ingredient.", "error");
+    } finally {
+      setSaving(false);
     }
   }
 
   async function saveRecipe(event) {
     event?.preventDefault?.();
-    if (!user) return;
+    if (!user || saving) return false;
 
     const cleanRecipe = {
       name: recipeForm.name.trim(),
@@ -750,6 +722,15 @@ export default function SpiceKitchen() {
         }))
     };
 
+    if (quickIngredientDirty) {
+      showStatus("Finish adding the quick ingredient first.", "error");
+      return false;
+    }
+    if (recipeForm.ingredients.some(line => (line.ingredientId || line.parts) &&
+        (!line.ingredientId || toNumber(line.parts) <= 0))) {
+      showStatus("Choose an ingredient and enter positive parts for each line.", "error");
+      return false;
+    }
     if (!cleanRecipe.name) {
       showStatus("Recipe name is required.", "error");
       return;
@@ -765,6 +746,7 @@ export default function SpiceKitchen() {
       return;
     }
 
+    setSaving(true);
     try {
       if (editingRecipeId) {
         await updateSpiceRecipe(user.uid, editingRecipeId, cleanRecipe);
@@ -774,29 +756,38 @@ export default function SpiceKitchen() {
         showStatus("Recipe saved.", "success");
       }
 
+      setOriginalRecipe(emptyRecipe);
       setRecipeForm(emptyRecipe);
       setEditingRecipeId(null);
-      setRecipeDirty(false);
-      markSaved();
       await loadData();
-      scrollToSection(libraryRef);
+      setRecipeSearch("");
+      openView("Recipes");
+      return true;
     } catch (error) {
       console.error(error);
       showStatus("Could not save recipe.", "error");
+      return false;
+    } finally {
+      setSaving(false);
     }
   }
 
   function editRecipe(recipe) {
+    if ((recipeDirty || quickIngredientDirty) && !window.confirm("Replace the unsaved recipe draft?")) return;
+    setQuickIngredient(emptyIngredient);
+    setQuickAddOpen(false);
     setEditingRecipeId(recipe.id);
-    setRecipeForm({
+    const draft = {
       name: recipe.name || "",
       category: recipe.category || "House Blend",
       notes: recipe.notes || "",
       listInProductDirectory: Boolean(recipe.listInProductDirectory),
       productPackages: recipe.productPackages || [],
       ingredients: recipe.ingredients || []
-    });
-    scrollToSection(builderRef);
+    };
+    setOriginalRecipe(draft);
+    setRecipeForm(draft);
+    openView("Builder");
   }
 
   function editRecipeById(recipeId) {
@@ -811,6 +802,7 @@ export default function SpiceKitchen() {
     if (!user) return;
 
     try {
+      if (!window.confirm("Delete this recipe permanently?")) return;
       await deleteSpiceRecipe(user.uid, recipeId);
       showStatus("Recipe deleted.", "success");
       if (selectedRecipeId === recipeId) setSelectedRecipeId("");
@@ -988,38 +980,16 @@ export default function SpiceKitchen() {
     }, 0);
   }
 
-  const sectionCards = [
-    {
-      title: "Ingredient Pantry",
-      description: "Save ingredients, costs, suppliers, notes, and categories.",
-      icon: Library,
-      ref: pantryRef
-    },
-    {
-      title: "Recipe Builder",
-      description: "Create blends by parts using your saved pantry ingredients.",
-      icon: Beaker,
-      ref: builderRef
-    },
-    {
-      title: "Batch Calculator",
-      description: "Scale saved recipes to exact ounces, grams, and overage targets.",
-      icon: Calculator,
-      ref: calculatorRef
-    },
-    {
-      title: "Recipe Library",
-      description: "Review, edit, and manage your saved seasoning recipes.",
-      icon: BookOpen,
-      ref: libraryRef
-    }
-  ];
+  const search = recipeSearch.trim().toLowerCase();
+  const visibleRecipes = recipes.filter(recipe => [
+    recipe.name, recipe.category, ...(recipe.ingredients || []).map(line => line.ingredientName)
+  ].some(value => value?.toLowerCase().includes(search)));
 
   if (!user) {
     return (
       <div className="modulePage spicePage compactSpicePage">
         <ModuleHero
-          eyebrow="Spice Kitchen"
+          eyebrow="Production"
           accent="spice"
           icon={Beaker}
           title="Sign in to build and save spice blends."
@@ -1038,24 +1008,34 @@ export default function SpiceKitchen() {
   return (
     <div className="modulePage spicePage compactSpicePage">
       <ModuleHero
-        eyebrow="Spice Kitchen"
+        eyebrow="Production"
         accent="spice"
         icon={Beaker}
-        title="Build, scale, and organize seasoning recipes."
-        description="Manage your ingredient pantry, create recipes by parts, quick-add ingredients while building a recipe, and calculate exact batch weights."
+        title="Spice Kitchen"
+        description="Build blends by parts, scale batches and track ingredient costs."
         actions={[
           {
             label: "Guide",
             icon: CircleHelp,
             variant: "secondary",
             onClick: () => setShowGuide(true)
-          }
+          },
+          { label: "New Recipe", icon: Plus, disabled: saving, onClick: () => {
+            if ((recipeDirty || quickIngredientDirty) && !window.confirm("Discard unsaved recipe changes?")) return;
+            clearRecipeDraft();
+            setQuickIngredient(emptyIngredient);
+            setQuickAddOpen(false);
+            openView("Builder");
+          }}
         ]}
       />
+      <ModuleShortcuts label="Spice Kitchen sections" items={[
+        ["Recipes", BookOpen], ["Pantry", Library], ["Builder", Beaker], ["Calculator", Calculator]
+      ].map(([label, icon]) => ({ label, icon, pressed: view === label, onClick: () => openView(label) }))} />
 
       {statusMessage ? (
-        <Toast
-          type={statusType}
+        <Toast open
+          variant={statusType}
           title={statusType === "error" ? "Spice Kitchen needs attention" : "Spice Kitchen"}
           message={statusMessage}
           onClose={() => setStatusMessage("")}
@@ -1063,19 +1043,19 @@ export default function SpiceKitchen() {
       ) : null}
 
       {loading ? (
-        <Toast
-          type="info"
+        <Toast open
+          variant="info"
           title="Loading Spice Kitchen"
           message="Loading ingredients and recipes..."
         />
       ) : null}
 
-      <section className="hubStatGrid spiceStatGrid">
+      <section className="hubStatGrid catalogStats">
         <StatCard
           icon={Library}
           label="Ingredients"
           value={spiceSummary.ingredients}
-          sub="Saved pantry items"
+          sub="pantry items"
           accent="spice"
         />
 
@@ -1083,7 +1063,7 @@ export default function SpiceKitchen() {
           icon={BookOpen}
           label="Recipes"
           value={spiceSummary.recipes}
-          sub="Saved seasoning blends"
+          sub="saved blends"
           accent="sourdough"
         />
 
@@ -1091,7 +1071,7 @@ export default function SpiceKitchen() {
           icon={DollarSign}
           label="Product Ready"
           value={spiceSummary.productReadyCount}
-          sub="Listed for Product Directory"
+          sub="listed blends"
           accent="pricing"
         />
 
@@ -1099,32 +1079,13 @@ export default function SpiceKitchen() {
           icon={Calculator}
           label="Active Batch"
           value={spiceSummary.selectedBatchRows}
-          sub="Ingredients in current calculation"
+          sub="ingredients"
           accent="market"
         />
       </section>
 
-      <section className="toolGrid compactToolGrid">
-        {sectionCards.map((card) => {
-          const Icon = card.icon;
-
-          return (
-            <button
-              className="toolCard compactToolCard clickableToolCard"
-              key={card.title}
-              type="button"
-              onClick={() => scrollToSection(card.ref)}
-            >
-              <Icon size={22} />
-              <h3>{card.title}</h3>
-              <p>{card.description}</p>
-            </button>
-          );
-        })}
-      </section>
-
-      <section className="spiceKitchenFlowGrid compactWorkspace">
-        <div className="scrollAnchor" ref={pantryRef}>
+      <section className="spiceKitchenFlowGrid compactWorkspace" inert={saving}>
+        <div className="scrollAnchor" hidden={view !== "Pantry"}>
           <WorkspacePanel
             eyebrow="Pantry"
             title="Ingredient Pantry"
@@ -1212,26 +1173,15 @@ export default function SpiceKitchen() {
             </label>
 
             <div className="formActions fullSpan compactActions">
-              <button
-                className={`primaryButton compactPrimary ${
-                  ingredientDirty ? "dirtySaveButton" : ""
-                }`}
-                type="submit"
-              >
-                <Save size={15} />
-                {editingIngredientId
-                  ? ingredientDirty
-                    ? "Update Ingredient Changes"
-                    : "Update Ingredient"
-                  : ingredientDirty
-                    ? "Save Ingredient Changes"
-                    : "Save Ingredient"}
+              <button type="submit" disabled={saving}
+                className={`primaryButton compactPrimary ${ingredientDirty ? "dirtySaveButton" : ""}`}>
+                <Save size={15} /> {saving ? "Saving…" : ingredientDirty ? "Save Changes" : "Save Ingredient"}
               </button>
 
               <button
                 className="secondaryButton compactButton"
                 type="button"
-                onClick={clearIngredientDraft}
+                onClick={() => { if (!ingredientDirty || window.confirm("Discard unsaved changes?")) clearIngredientDraft(); }}
               >
                 Clear
               </button>
@@ -1342,7 +1292,7 @@ export default function SpiceKitchen() {
           </WorkspacePanel>
         </div>
 
-        <div className="scrollAnchor" ref={builderRef}>
+        <div className="scrollAnchor" hidden={view !== "Builder"}>
           <WorkspacePanel
             eyebrow="Builder"
             title="Recipe Builder"
@@ -1354,7 +1304,7 @@ export default function SpiceKitchen() {
                 icon: Plus,
                 variant: "secondary",
                 onClick: () => {
-                  setQuickAddOpen((current) => !current);
+                  toggleQuickAdd();
                 }
               }
             ]}
@@ -1364,7 +1314,7 @@ export default function SpiceKitchen() {
             <form className="quickAddPanel compactQuickAdd" onSubmit={quickAddIngredient}>
               <div className="quickAddHeader">
                 <h4>Quick Add to Pantry</h4>
-                <button type="button" onClick={() => setQuickAddOpen(false)}>
+                <button type="button" aria-label="Close quick add" onClick={toggleQuickAdd}>
                   <X size={16} />
                 </button>
               </div>
@@ -1640,26 +1590,15 @@ export default function SpiceKitchen() {
             </div>
 
             <div className="formActions compactActions">
-              <button
-                className={`primaryButton compactPrimary ${
-                  recipeDirty ? "dirtySaveButton" : ""
-                }`}
-                type="submit"
-              >
-                <Save size={15} />
-                {editingRecipeId
-                  ? recipeDirty
-                    ? "Update Recipe Changes"
-                    : "Update Recipe"
-                  : recipeDirty
-                    ? "Save Recipe Changes"
-                    : "Save Recipe"}
+              <button type="submit" disabled={saving}
+                className={`primaryButton compactPrimary ${recipeDirty ? "dirtySaveButton" : ""}`}>
+                <Save size={15} /> {saving ? "Saving…" : recipeDirty ? "Save Changes" : "Save Recipe"}
               </button>
 
               <button
                 className="secondaryButton compactButton"
                 type="button"
-                onClick={clearRecipeDraft}
+                onClick={() => { if (!recipeDirty || window.confirm("Discard unsaved changes?")) clearRecipeDraft(); }}
               >
                 Clear
               </button>
@@ -1668,7 +1607,7 @@ export default function SpiceKitchen() {
           </WorkspacePanel>
         </div>
 
-        <div className="scrollAnchor" ref={calculatorRef}>
+        <div className="scrollAnchor" hidden={view !== "Calculator"}>
           <WorkspacePanel
             eyebrow="Batch Calculator"
             title="Scale a Saved Recipe"
@@ -1705,7 +1644,7 @@ export default function SpiceKitchen() {
               <input
                 type="number"
                 step="0.01"
-                value={targetAmount}
+                min="0" value={targetAmount}
                 onChange={(event) => setTargetAmount(event.target.value)}
                 placeholder="e.g., 10"
               />
@@ -1728,7 +1667,7 @@ export default function SpiceKitchen() {
               <input
                 type="number"
                 step="0.1"
-                value={overagePercent}
+                min="0" value={overagePercent}
                 onChange={(event) => setOveragePercent(event.target.value)}
                 placeholder="e.g., 5"
               />
@@ -1800,13 +1739,13 @@ export default function SpiceKitchen() {
             </>
           ) : (
             <div className="placeholderBox compactPlaceholder">
-              Select a saved recipe and enter a target amount to generate batch weights.
+              Select a recipe, enter a positive amount and use zero or more for overage.
             </div>
           )}
           </WorkspacePanel>
         </div>
 
-        <div className="scrollAnchor" ref={libraryRef}>
+        <div className="scrollAnchor" hidden={view !== "Recipes"}>
           <WorkspacePanel
             eyebrow="Saved Recipes"
             title="Recipe Library"
@@ -1814,6 +1753,8 @@ export default function SpiceKitchen() {
             className="spiceKitchenPanel spiceLibraryPanel"
             toolbar={
               <div className="recipeLibraryHeaderTools">
+                <input type="search" aria-label="Search recipes" placeholder="Recipe, category or ingredient"
+                  value={recipeSearch} onChange={e => setRecipeSearch(e.target.value)} />
                 <div className="libraryCostControl">
                   <label>
                     Cost For
@@ -1844,8 +1785,8 @@ export default function SpiceKitchen() {
           >
 
           <div className="recipeLibrary compactSavedList spiceRecipeLibraryTall">
-            {recipes.length ? (
-              recipes.map((recipe) => {
+            {visibleRecipes.length ? (
+              visibleRecipes.map((recipe) => {
                 const isExpanded = expandedRecipeId === recipe.id;
                 const sortedRecipeIngredients = [...(recipe.ingredients || [])].sort(
                   (a, b) => toNumber(b.parts) - toNumber(a.parts)
@@ -1912,11 +1853,15 @@ export default function SpiceKitchen() {
                           )}
                         </button>
 
-                        <button type="button" onClick={() => editRecipe(recipe)}>
+                        <button className="secondaryButton compactButton" type="button" onClick={() => {
+                          setSelectedRecipeId(recipe.id);
+                          openView("Calculator");
+                        }}><Scale size={15}/> Scale</button>
+                        <button type="button" aria-label={"Edit " + recipe.name} onClick={() => editRecipe(recipe)}>
                           <Edit3 size={14} />
                         </button>
 
-                        <button type="button" onClick={() => removeRecipe(recipe.id)}>
+                        <button type="button" aria-label={"Delete " + recipe.name} onClick={() => removeRecipe(recipe.id)}>
                           <Trash2 size={14} />
                         </button>
                       </div>
@@ -2010,7 +1955,7 @@ export default function SpiceKitchen() {
               })
             ) : (
               <div className="placeholderBox compactPlaceholder">
-                No recipes saved yet.
+                {recipes.length ? "No matching recipes." : "Choose New Recipe to create your first blend."}
               </div>
             )}
           </div>

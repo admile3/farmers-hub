@@ -16023,3 +16023,23 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
   .bakingPlannerShared .bakeTools > span { grid-column:1/-1; }
   .bakingPlannerShared .bakeTools button { width:100%; padding-inline:6px; justify-content:center; }
 }
+
+/* Spice Kitchen */
+.spicePage .spiceKitchenFlowGrid { display:block; }
+.spicePage .scrollAnchor[hidden] { display:none !important; }
+.spicePage .spiceLibraryPanel .farmhubWorkspaceHeader { padding-right:0; }
+.spicePage .spiceLibraryPanel .farmhubWorkspaceToolbar { position:static; width:100%; }
+.spicePage .recipeLibraryHeaderTools { display:flex; align-items:end; flex-wrap:wrap; gap:12px; justify-content:space-between; width:100%; }
+.spicePage :is(label,input,select,textarea,form,.savedItem > div) { min-width:0; max-width:100%; }
+.spicePage :is(.spiceRecipeLibraryTall,.spiceExpandableList) { max-height:55vh; scrollbar-color:#819775 transparent; scrollbar-width:thin; }
+.spicePage .savedItem { flex-wrap:wrap; overflow-wrap:anywhere; }
+.spicePage .formActions:has(> .dirtySaveButton) {
+  position:sticky; bottom:12px; z-index:4; width:fit-content; max-width:100%;
+  background:white; border-radius:24px; padding:4px; box-shadow:0 4px 16px #26372124;
+}
+.spicePage .primaryButton.dirtySaveButton { background:#a84b08 !important; color:white; }
+.spicePage .primaryButton.dirtySaveButton:hover { background:#873b06 !important; }
+.spicePage .recipeLibraryHeaderTools input[type=search] { flex:1 1 240px; width:auto; }
+.spicePage .savedItem .itemActions button.secondaryButton {
+  display:inline-flex; width:auto; align-items:center; gap:5px; padding:0 10px; white-space:nowrap;
+}
