@@ -330,19 +330,14 @@ export default function AccountSettings() {
     try {
       const response = await fetch("/api/create-billing-portal-session", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          email: user.email
-        })
+        headers: { Authorization: "Bearer " + await user.getIdToken() }
       });
 
       const data = await response.json();
 
       if (!response.ok || !data.url) {
         console.error(data);
-        showStatus("Could not open billing portal.", "error");
+        showStatus(data.error || "Could not open billing portal.", "error");
         return;
       }
 
@@ -465,24 +460,18 @@ export default function AccountSettings() {
           </div>
 
           <div className="accountSettingsButtonRow">
-            <button
-              className="primaryButton compactPrimary"
-              type="button"
-              onClick={openPlanSelection}
-            >
-              <Sparkles size={15} />
-              View / Change Plan
-            </button>
-
-            <button
-              className="secondaryButton compactButton"
-              type="button"
-              onClick={openBillingPortal}
-              disabled={billingLoading}
-            >
-              <ExternalLink size={15} />
-              {billingLoading ? "Opening..." : "Manage Billing"}
-            </button>
+            {accessStatus?.status === "active" || accountProfile?.stripeSubscriptionId ? (
+              <button className="primaryButton compactPrimary" type="button"
+                onClick={openBillingPortal} disabled={billingLoading}>
+                <ExternalLink size={15} />
+                {billingLoading ? "Opening..." : "Manage Billing"}
+              </button>
+            ) : accessStatus?.status !== "admin" && (
+              <button className="primaryButton compactPrimary" type="button" onClick={openPlanSelection}>
+                <Sparkles size={15} />
+                View plans
+              </button>
+            )}
           </div>
         </div>
       </section>

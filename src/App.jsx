@@ -1,3 +1,4 @@
+import ToolPreview from "./components/ToolPreview.jsx";
 import { usePreferences } from "./WorkspacePreferences.jsx";
 import LegacyImport from "./components/LegacyImport.jsx";
 import { useEffect, useMemo, useState } from "react";
@@ -122,7 +123,7 @@ const modules = [
     key: "flower-studio",
     title: "Flower Studio",
     description:
-      "Build flower pantries, import zone-friendly stems, create arrangements, calculate production, and add finished bouquets to inventory.",
+      "Plan your Flower Garden, import zone-friendly stems, create arrangements, calculate production, and add finished bouquets to inventory.",
     path: "/flower-studio",
     icon: Flower2,
     accent: "flowers"
@@ -354,12 +355,11 @@ async function startStripeCheckout({
     const response = await fetch("/api/create-checkout-session", {
       method: "POST",
       headers: {
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + await user.getIdToken()
       },
       body: JSON.stringify({
         plan,
-        uid: user?.uid || null,
-        email: user?.email || null,
         selectedModules: selectedModules || []
       })
     });
@@ -1050,6 +1050,7 @@ const navigationGroups = [
 ];
 
 function ModuleGroups({ pathname, uid }) {
+  const { canAccessModule } = useAuth();
   const { values, setPreference } = usePreferences();
   const collapsed = values.collapsed || [];
   function toggle(label) {
@@ -1071,6 +1072,7 @@ function ModuleGroups({ pathname, uid }) {
             <GuardedLink key={path} to={path} aria-current={pathname === path ? "page" : undefined}
               className={`navLink modernNavLink moduleNav ${item.accent} ${pathname === path ? "active" : ""}`}>
               <Icon size={18} /><span>{item.title}</span>
+              {!canAccessModule(item.key) && <Eye className="previewEye" aria-label="Preview" size={14} />}
             </GuardedLink>
           );
         })}
@@ -1079,7 +1081,7 @@ function ModuleGroups({ pathname, uid }) {
   });
 }
 
-function AppShell({ children }) {
+function AppShell({ children, preview = false }) {
   const { user, accountProfile, authLoading, accountLoading } = useAuth();
 
   const location = useLocation();
@@ -1224,7 +1226,7 @@ function AppShell({ children }) {
       ) : null}
 
       <main className="main modernMain">
-        {user && accountProfile && ["/", "/account-settings", "/herd-tracker", "/butcherboard", "/baking-planner"].includes(location.pathname) &&
+        {!preview && user && accountProfile && ["/", "/account-settings", "/herd-tracker", "/butcherboard", "/baking-planner"].includes(location.pathname) &&
           <LegacyImport GuardedLink={GuardedLink} user={user} path={location.pathname} />}
         {children}
       </main>
@@ -1232,7 +1234,7 @@ function AppShell({ children }) {
   );
 }
 
-function AccessGate({ children }) {
+function AccessGate({ children, modulePath }) {
   const {
     user,
     authLoading,
@@ -1240,6 +1242,7 @@ function AccessGate({ children }) {
     accountProfile,
     loginWithGoogle,
     hasAccess,
+    canAccessModule,
     isExpired
   } = useAuth();
 
@@ -1252,6 +1255,16 @@ function AccessGate({ children }) {
           <h2>Checking account access...</h2>
           <p>Please wait while Market Vendor Toolkit verifies your trial or subscription.</p>
         </div>
+      </AppShell>
+    );
+  }
+
+  const tool = modules.find(entry => entry.path === modulePath);
+  if (tool && !canAccessModule(tool.key)) {
+    return (
+      <AppShell preview>
+        <ToolPreview key={tool.key} tool={tool} paid={accountProfile?.subscriptionStatus === "active"}
+          signedIn={!!user} Link={GuardedLink} />
       </AppShell>
     );
   }
@@ -1358,8 +1371,15 @@ function OnboardingRoute() {
 }
 
 function Subscribe() {
-  const { user } = useAuth();
+  const { user, accessStatus } = useAuth();
   const [checkoutLoading, setCheckoutLoading] = useState("");
+
+  if (user && ["active", "admin"].includes(accessStatus.status)) {
+    return <div className="emptyState">
+      <h2>Your account already has access</h2>
+      <GuardedLink className="primaryButton" to="/account-settings">Manage account</GuardedLink>
+    </div>;
+  }
 
   if (!user) {
     return (
@@ -1495,26 +1515,26 @@ export default function App() {
           }
         />
 
-        <Route path="/spice-kitchen" element={<AccessGate><SpiceKitchen /></AccessGate>} />
-        <Route path="/preserved-foods" element={<AccessGate><PreservedFoods /></AccessGate>} />
-        <Route path="/farm-apothecary" element={<AccessGate><FarmApothecary /></AccessGate>} />
-        <Route path="/flower-studio" element={<AccessGate><FlowerStudio /></AccessGate>} />
-        <Route path="/baking-planner" element={<AccessGate><BakingPlanner /></AccessGate>} />
-        <Route path="/market-prep" element={<AccessGate><MarketPrepPlanner /></AccessGate>} />
-        <Route path="/planting-scheduler" element={<AccessGate><PlantingScheduler /></AccessGate>} />
-        <Route path="/pricing" element={<AccessGate><PricingCalculator /></AccessGate>} />
-        <Route path="/permit-grants" element={<AccessGate><PermitGrantTracker /></AccessGate>} />
-        <Route path="/lists" element={<AccessGate><Lists /></AccessGate>} />
-        <Route path="/calendar" element={<AccessGate><Calendar /></AccessGate>} />
-        <Route path="/customers" element={<AccessGate><Customers /></AccessGate>} />
-        <Route path="/daily-operations" element={<AccessGate><DailyOperations /></AccessGate>} />
-        <Route path="/orders" element={<AccessGate><Orders /></AccessGate>} />
-        <Route path="/sales" element={<AccessGate><Sales /></AccessGate>} />
-        <Route path="/inventory" element={<AccessGate><Inventory /></AccessGate>} />
-        <Route path="/herd-tracker" element={<AccessGate><HerdTracker /></AccessGate>} />
+        <Route path="/spice-kitchen" element={<AccessGate modulePath="/spice-kitchen"><SpiceKitchen /></AccessGate>} />
+        <Route path="/preserved-foods" element={<AccessGate modulePath="/preserved-foods"><PreservedFoods /></AccessGate>} />
+        <Route path="/farm-apothecary" element={<AccessGate modulePath="/farm-apothecary"><FarmApothecary /></AccessGate>} />
+        <Route path="/flower-studio" element={<AccessGate modulePath="/flower-studio"><FlowerStudio /></AccessGate>} />
+        <Route path="/baking-planner" element={<AccessGate modulePath="/baking-planner"><BakingPlanner /></AccessGate>} />
+        <Route path="/market-prep" element={<AccessGate modulePath="/market-prep"><MarketPrepPlanner /></AccessGate>} />
+        <Route path="/planting-scheduler" element={<AccessGate modulePath="/planting-scheduler"><PlantingScheduler /></AccessGate>} />
+        <Route path="/pricing" element={<AccessGate modulePath="/pricing"><PricingCalculator /></AccessGate>} />
+        <Route path="/permit-grants" element={<AccessGate modulePath="/permit-grants"><PermitGrantTracker /></AccessGate>} />
+        <Route path="/lists" element={<AccessGate modulePath="/lists"><Lists /></AccessGate>} />
+        <Route path="/calendar" element={<AccessGate modulePath="/calendar"><Calendar /></AccessGate>} />
+        <Route path="/customers" element={<AccessGate modulePath="/customers"><Customers /></AccessGate>} />
+        <Route path="/daily-operations" element={<AccessGate modulePath="/daily-operations"><DailyOperations /></AccessGate>} />
+        <Route path="/orders" element={<AccessGate modulePath="/orders"><Orders /></AccessGate>} />
+        <Route path="/sales" element={<AccessGate modulePath="/sales"><Sales /></AccessGate>} />
+        <Route path="/inventory" element={<AccessGate modulePath="/inventory"><Inventory /></AccessGate>} />
+        <Route path="/herd-tracker" element={<AccessGate modulePath="/herd-tracker"><HerdTracker /></AccessGate>} />
         <Route path="/livestock" element={<Navigate to="/butcherboard" replace />} />
-        <Route path="/butcherboard" element={<AccessGate><ButcherBoard /></AccessGate>} />
-        <Route path="/thermal-printer" element={<AccessGate><ThermalPrinter /></AccessGate>} />
+        <Route path="/butcherboard" element={<AccessGate modulePath="/butcherboard"><ButcherBoard /></AccessGate>} />
+        <Route path="/thermal-printer" element={<AccessGate modulePath="/thermal-printer"><ThermalPrinter /></AccessGate>} />
         <Route path="/design-system-preview" element={<AccessGate><DesignSystemPreview /></AccessGate>} />
         <Route path="*" element={<NotFound />} />
       </Routes>

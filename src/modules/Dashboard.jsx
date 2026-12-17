@@ -5,6 +5,7 @@ import {
   Activity,
   Archive,
   ArrowRight,
+  Eye,
   Beef,
   BookOpen,
   Calculator,
@@ -103,7 +104,7 @@ const modules = [
     key: "flower-studio",
     title: "Flower Studio",
     description:
-      "Build flower pantries, import zone-friendly stems, create arrangements, calculate production, and add finished bouquets to inventory.",
+      "Plan your Flower Garden, import zone-friendly stems, create arrangements, calculate production, and add finished bouquets to inventory.",
     path: "/flower-studio",
     icon: Flower2,
     accent: "flowers"
@@ -309,6 +310,7 @@ export default function Dashboard({
     daysRemaining,
     isTrial,
     hasAccess,
+    canAccessModule,
     isAdmin,
     accessStatus
   } = useAuth();
@@ -1076,7 +1078,7 @@ export default function Dashboard({
                 </div>
 
                 <span className="dashboardWorkspaceArrow">
-                  <ArrowRight size={18} />
+                  {canAccessModule(module.key) ? <ArrowRight size={18} /> : <Eye size={18} aria-label="Preview" />}
                 </span>
               </GuardedLink>
                 {user && <button type="button" aria-label={"Pin " + module.title}

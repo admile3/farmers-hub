@@ -1,3 +1,4 @@
+import { billingIdentity, billingProfile, portalCustomer } from "../server/billingIdentity.js";
 import Stripe from "stripe";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
@@ -8,30 +9,15 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { email } = req.body;
-
-    if (!email) {
-      return res.status(400).json({ error: "Missing customer email." });
-    }
-
-    const baseUrl =
-      process.env.SITE_URL || "https://farmers-hub-inky.vercel.app";
-
-    const customers = await stripe.customers.list({
-      email,
-      limit: 1
-    });
-
-    let customer = customers.data[0];
-
-    if (!customer) {
-      customer = await stripe.customers.create({
-        email
-      });
-    }
+    const identity = await billingIdentity(req, res);
+    if (!identity) return;
+    const profile = (await billingProfile(identity.uid).get()).data();
+    const customer = await portalCustomer(identity.uid, profile, stripe);
+    if (!customer) return res.status(403).json({ error: "No verified billing account is linked to this sign-in." });
+    const baseUrl = process.env.SITE_URL || "https://farmers-hub-inky.vercel.app";
 
     const session = await stripe.billingPortal.sessions.create({
-      customer: customer.id,
+      customer,
       return_url: `${baseUrl}/account-settings`
     });
 
@@ -42,8 +28,7 @@ export default async function handler(req, res) {
     console.error("Stripe billing portal error:", error);
 
     return res.status(500).json({
-      error: "Could not create billing portal session.",
-      message: error.message
+      error: "Could not create billing portal session."
     });
   }
 }
