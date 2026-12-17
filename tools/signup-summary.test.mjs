@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { authorized, summary } from "./signup-summary.mjs";
+import { authorized, summary } from "../api/owner-signups.js";
 
 test("requires configured bearer token", () => {
   delete process.env.OWNER_WIDGET_KEY;
@@ -22,4 +22,11 @@ test("pages, uses Eastern midnight, ignores repeat logins and omits identifiers"
   assert.deepEqual(await summary({listUsers},now), {
     total:2,today:1,latest:Date.parse("2026-06-01T04:00:00Z"),asOf:now.getTime(),day:"2026-06-01"
   });
+});
+
+test("entrypoint rejects requests before Firebase initialization", async () => {
+  const { default: handler } = await import("../api/owner-signups.js");
+  const res = {setHeader(){}, status(code){this.code=code;return this}, end(){}};
+  await handler({method:"GET",headers:{}},res);
+  assert.equal(res.code,401);
 });
