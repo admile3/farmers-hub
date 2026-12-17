@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Calculator,
   ClipboardCheck,
@@ -129,6 +130,11 @@ const emptyProduction = {
   notes: ""
 };
 
+function changed(form, baseline) {
+  const key = value => JSON.stringify(value, (_, field) => typeof field === "number" ? String(field) : field);
+  return key(form) !== key(baseline);
+}
+
 function makeId(prefix) {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
@@ -213,15 +219,52 @@ export default function FlowerStudio() {
     setStatusType(type);
   }
 
-  function markFlowerDirty() {
-    markUnsaved({
-      source: "Flower Studio",
-      onSave: async () => {
-        markSaved();
-        return true;
-      }
-    });
+  const [view, setView] = useState("Arrangements");
+  const [pantry, setPantry] = useState("Flowers");
+  const [saving, setSaving] = useState(false);
+  const [savedFlower, setSavedFlower] = useState(emptyFlower);
+  const [savedContainer, setSavedContainer] = useState(emptyContainer);
+  const [savedArrangement, setSavedArrangement] = useState(emptyArrangement);
+  const [savedProduction, setSavedProduction] = useState(emptyProduction);
+  const pendingSave = useRef(null);
+  const busy = saving || uploadingFlowerImage || uploadingArrangementImage || savingInventory;
+  const flowerDirty = changed(flowerForm, savedFlower);
+  const containerDirty = changed(containerForm, savedContainer);
+  const arrangementDirty = changed(arrangementForm, savedArrangement);
+  // The arrangement and quantity alone are also used for estimates.
+  const productionDirty = Boolean(editingProductionLogId || productionForm.productionDate ||
+    productionForm.eventName || productionForm.customerName || productionForm.notes) &&
+    changed(productionForm, savedProduction);
+  const dirty = flowerDirty || containerDirty || arrangementDirty || productionDirty;
+
+  function openView(next, supply) {
+    if (supply) setPantry(supply);
+    setView(next);
+    window.scrollTo(0, 0);
   }
+
+  function newArrangement() {
+    if (busy || (arrangementDirty && !window.confirm("Discard this arrangement draft?"))) return;
+    setEditingArrangementId(null);
+    setArrangementForm(emptyArrangement);
+    setSavedArrangement(emptyArrangement);
+    openView("Build & Price");
+  }
+
+  useEffect(() => {
+    pendingSave.current = async () => {
+      if (busy) return false;
+      if (flowerDirty && !await saveFlower()) return false;
+      if (containerDirty && !await saveContainer()) return false;
+      if (arrangementDirty && !await saveArrangement()) return false;
+      if (productionDirty && !await saveProductionLog()) return false;
+      return true;
+    };
+  });
+  useEffect(() => {
+    if (dirty) markUnsaved({ source: "Flower Studio", onSave: () => pendingSave.current() });
+    else if (hasUnsavedChanges) markSaved();
+  }, [dirty, hasUnsavedChanges, markSaved, markUnsaved]);
 
   async function loadData() {
     if (!user) return;
@@ -398,7 +441,8 @@ export default function FlowerStudio() {
         item.name?.toLowerCase().includes(query) ||
         item.category?.toLowerCase().includes(query) ||
         item.description?.toLowerCase().includes(query) ||
-        item.containerName?.toLowerCase().includes(query)
+        item.containerName?.toLowerCase().includes(query) ||
+        item.stems?.some(line => line.flowerName?.toLowerCase().includes(query))
       );
     });
   }, [arrangements, searchTerm]);
@@ -570,12 +614,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
 
       await loadData();
 
-      window.setTimeout(() => {
-        document.getElementById("flower-pantry")?.scrollIntoView({
-          behavior: "smooth",
-          block: "start"
-        });
-      }, 150);
+      openView("Pantry", "Flowers");
     } catch (error) {
       console.error(error);
       showStatus("Could not import flowers.", "error");
@@ -583,7 +622,6 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
   }
 
   function updateFlowerField(field, value) {
-    markFlowerDirty();
     setFlowerForm((current) => ({ ...current, [field]: value }));
   }
 
@@ -608,7 +646,6 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
         imageSource: "uploaded"
       }));
 
-      markFlowerDirty();
       showStatus("Flower image uploaded.");
     } catch (error) {
       console.error(error);
@@ -619,7 +656,6 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
   }
 
   function clearFlowerImage() {
-    markFlowerDirty();
     setFlowerForm((current) => ({
       ...current,
       imageUrl: "",
@@ -629,6 +665,8 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
 
   async function saveFlower(event) {
     event?.preventDefault?.();
+    if (busy) return false;
+    if (!event) openView("Pantry", "Flowers");
 
     if (!user) return;
 
@@ -641,9 +679,10 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
 
     if (!cleanFlower.name) {
       showStatus("Flower name is required.", "error");
-      return;
+      return false;
     }
 
+    setSaving(true);
     try {
       if (editingFlowerId) {
         await updateFlowerItem(user.uid, editingFlowerId, cleanFlower);
@@ -653,19 +692,24 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
         showStatus("Flower saved.");
       }
 
+      setSavedFlower(emptyFlower);
       setFlowerForm(emptyFlower);
       setEditingFlowerId(null);
-      markSaved();
       await loadData();
+      return true;
     } catch (error) {
       console.error(error);
       showStatus("Could not save flower.", "error");
+      return false;
+    } finally {
+      setSaving(false);
     }
   }
 
   function editFlower(flower) {
+    if (flowerDirty && !window.confirm("Replace your unsaved flower draft?")) return;
     setEditingFlowerId(flower.id);
-    setFlowerForm({
+    const draft = {
       name: flower.name || "",
       category: flower.category || "Focal",
       color: flower.color || "",
@@ -679,17 +723,20 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
       zone: flower.zone || "",
       imageUrl: flower.imageUrl || "",
       imageSource: flower.imageSource || ""
-    });
-
-    document.getElementById("flower-pantry")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start"
-    });
+    };
+    setSavedFlower(draft);
+    setFlowerForm(draft);
+    openView("Pantry", "Flowers");
   }
 
   async function removeFlower(flowerId) {
     if (!user) return;
 
+    if (editingFlowerId === flowerId) {
+      showStatus("Close the current edit before deleting this flower.", "error");
+      return;
+    }
+    if (!window.confirm("Delete this flower?")) return;
     try {
       await deleteFlowerItem(user.uid, flowerId);
       showStatus("Flower deleted.");
@@ -701,12 +748,13 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
   }
 
   function updateContainerField(field, value) {
-    markFlowerDirty();
     setContainerForm((current) => ({ ...current, [field]: value }));
   }
 
   async function saveContainer(event) {
     event?.preventDefault?.();
+    if (busy) return false;
+    if (!event) openView("Pantry", "Containers");
 
     if (!user) return;
 
@@ -721,9 +769,10 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
 
     if (!cleanContainer.name) {
       showStatus("Container name is required.", "error");
-      return;
+      return false;
     }
 
+    setSaving(true);
     try {
       if (editingContainerId) {
         await updateFlowerContainer(user.uid, editingContainerId, cleanContainer);
@@ -733,35 +782,43 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
         showStatus("Container saved.");
       }
 
+      setSavedContainer(emptyContainer);
       setContainerForm(emptyContainer);
       setEditingContainerId(null);
-      markSaved();
       await loadData();
+      return true;
     } catch (error) {
       console.error(error);
       showStatus("Could not save container.", "error");
+      return false;
+    } finally {
+      setSaving(false);
     }
   }
 
   function editContainer(container) {
+    if (containerDirty && !window.confirm("Replace your unsaved container draft?")) return;
     setEditingContainerId(container.id);
-    setContainerForm({
+    const draft = {
       name: container.name || "",
       type: container.type || "Other",
       unitCost: cleanMoney(container.unitCost),
       inventoryCount: container.inventoryCount || "",
       notes: container.notes || ""
-    });
-
-    document.getElementById("container-pantry")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start"
-    });
+    };
+    setSavedContainer(draft);
+    setContainerForm(draft);
+    openView("Pantry", "Containers");
   }
 
   async function removeContainer(containerId) {
     if (!user) return;
 
+    if (editingContainerId === containerId) {
+      showStatus("Close the current edit before deleting this container.", "error");
+      return;
+    }
+    if (!window.confirm("Delete this container?")) return;
     try {
       await deleteFlowerContainer(user.uid, containerId);
       showStatus("Container deleted.");
@@ -773,12 +830,10 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
   }
 
   function updateArrangementField(field, value) {
-    markFlowerDirty();
     setArrangementForm((current) => ({ ...current, [field]: value }));
   }
 
   function updateArrangementContainer(containerId) {
-    markFlowerDirty();
 
     const container = containers.find((item) => item.id === containerId);
 
@@ -811,7 +866,6 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
         imageSource: "uploaded"
       }));
 
-      markFlowerDirty();
       showStatus("Arrangement image uploaded.");
     } catch (error) {
       console.error(error);
@@ -822,7 +876,6 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
   }
 
   function clearArrangementImage() {
-    markFlowerDirty();
     setArrangementForm((current) => ({
       ...current,
       imageUrl: "",
@@ -831,7 +884,6 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
   }
 
   function addStemLine() {
-    markFlowerDirty();
     setArrangementForm((current) => ({
       ...current,
       stems: [...(current.stems || []), blankStemLine()]
@@ -839,7 +891,6 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
   }
 
   function updateStemLine(index, field, value) {
-    markFlowerDirty();
 
     setArrangementForm((current) => {
       const stems = [...(current.stems || [])];
@@ -857,7 +908,6 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
   }
 
   function removeStemLine(index) {
-    markFlowerDirty();
 
     setArrangementForm((current) => ({
       ...current,
@@ -867,6 +917,8 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
 
   async function saveArrangement(event) {
     event?.preventDefault?.();
+    if (busy) return false;
+    if (!event) openView("Build & Price");
 
     if (!user) return;
 
@@ -878,8 +930,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
       name: arrangementForm.name.trim(),
       category: arrangementForm.category.trim() || "Arrangement",
       description: arrangementForm.description.trim(),
-      listInProductDirectory:
-  arrangementForm.listInProductDirectory !== false,
+      listInProductDirectory: arrangementForm.listInProductDirectory !== false,
       retailPrice:
         arrangementForm.retailPrice === ""
           ? ""
@@ -914,14 +965,20 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
 
     if (!cleanArrangement.name) {
       showStatus("Arrangement name is required.", "error");
-      return;
+      return false;
     }
 
+    if (cleanArrangement.stems.length !== arrangementForm.stems.length ||
+        cleanArrangement.stems.some(line => !Number.isInteger(line.stemsPerArrangement))) {
+      showStatus("Choose a flower and a positive whole stem count for every row.", "error");
+      return false;
+    }
     if (!cleanArrangement.stems.length) {
       showStatus("Add at least one stem line.", "error");
-      return;
+      return false;
     }
 
+    setSaving(true);
     try {
       if (editingArrangementId) {
         await updateFlowerArrangement(
@@ -935,24 +992,30 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
         showStatus("Arrangement saved.");
       }
 
+      setSavedArrangement(emptyArrangement);
       setArrangementForm(emptyArrangement);
       setEditingArrangementId(null);
-      markSaved();
+      setSearchTerm("");
       await loadData();
+      if (event) openView("Arrangements");
+      return true;
     } catch (error) {
       console.error(error);
       showStatus("Could not save arrangement.", "error");
+      return false;
+    } finally {
+      setSaving(false);
     }
   }
 
   function editArrangement(arrangement) {
+    if (arrangementDirty && !window.confirm("Replace your unsaved arrangement draft?")) return;
     setEditingArrangementId(arrangement.id);
-    setArrangementForm({
+    const draft = {
       name: arrangement.name || "",
       category: arrangement.category || "Arrangement",
       description: arrangement.description || "",
-      listInProductDirectory:
-  arrangement.listInProductDirectory !== false,
+      listInProductDirectory: arrangement.listInProductDirectory !== false,
       retailPrice: arrangement.retailPrice || "",
       wholesalePrice: arrangement.wholesalePrice || "",
       packagingCost: arrangement.packagingCost || "",
@@ -965,17 +1028,20 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
         id: makeId("stem"),
         ...line
       }))
-    });
-
-    document.getElementById("flower-builder")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start"
-    });
+    };
+    setSavedArrangement(draft);
+    setArrangementForm(draft);
+    openView("Build & Price");
   }
 
   async function removeArrangement(arrangementId) {
     if (!user) return;
 
+    if (editingArrangementId === arrangementId) {
+      showStatus("Close the current edit before deleting this arrangement.", "error");
+      return;
+    }
+    if (!window.confirm("Delete this arrangement?")) return;
     try {
       await deleteFlowerArrangement(user.uid, arrangementId);
       showStatus("Arrangement deleted.");
@@ -984,6 +1050,16 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
       console.error(error);
       showStatus("Could not delete arrangement.", "error");
     }
+  }
+
+  function planArrangement(id) {
+    if (editingProductionLogId || productionForm.arrangementId !== id) {
+      if (productionDirty && !window.confirm("Discard your production draft and start a new calculation?")) return;
+      setEditingProductionLogId(null);
+      setSavedProduction(emptyProduction);
+      setProductionForm({ ...emptyProduction, arrangementId: id });
+    }
+    openView("Production");
   }
 
   function updateProductionField(field, value) {
@@ -995,29 +1071,31 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
 
   async function saveProductionLog(event) {
     event?.preventDefault?.();
+    if (busy) return false;
+    if (!event) openView("Production");
 
     if (!user || !selectedArrangement) {
       showStatus("Select an arrangement first.", "error");
-      return;
+      return false;
     }
 
     const missingDate = !productionForm.productionDate;
     const missingQuantity =
-      !productionForm.quantity || toNumber(productionForm.quantity) <= 0;
+      !Number.isInteger(toNumber(productionForm.quantity)) || toNumber(productionForm.quantity) <= 0;
 
     if (missingDate && missingQuantity) {
       showStatus("Add a production date and quantity.", "error");
-      return;
+      return false;
     }
 
     if (missingDate) {
       showStatus("Add a production date.", "error");
-      return;
+      return false;
     }
 
     if (missingQuantity) {
-      showStatus("Add a quantity.", "error");
-      return;
+      showStatus("Enter a positive whole quantity.", "error");
+      return false;
     }
 
     const cleanLog = {
@@ -1031,6 +1109,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
       summary: productionSummary
     };
 
+    setSaving(true);
     try {
       if (editingProductionLogId) {
         await updateFlowerProductionLog(user.uid, editingProductionLogId, cleanLog);
@@ -1040,33 +1119,39 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
         showStatus("Production logged.");
       }
 
+      setSavedProduction(emptyProduction);
       setProductionForm(emptyProduction);
       setEditingProductionLogId(null);
       await loadData();
+      return true;
     } catch (error) {
       console.error(error);
       showStatus("Could not save production log.", "error");
+      return false;
+    } finally {
+      setSaving(false);
     }
   }
 
   function editProductionLog(log) {
+    if (productionDirty && !window.confirm("Replace your unsaved log draft?")) return;
     setEditingProductionLogId(log.id);
-    setProductionForm({
+    const draft = {
       arrangementId: log.arrangementId || "",
       productionDate: log.productionDate || "",
       quantity: log.quantity || "",
       eventName: log.eventName || "",
       customerName: log.customerName || "",
       notes: log.notes || ""
-    });
-
-    document.getElementById("flower-production")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start"
-    });
+    };
+    setSavedProduction(draft);
+    setProductionForm(draft);
+    openView("Production");
   }
 
   function cancelProductionEdit() {
+    if (productionDirty && !window.confirm("Discard changes to this production log?")) return;
+    setSavedProduction(emptyProduction);
     setEditingProductionLogId(null);
     setProductionForm(emptyProduction);
   }
@@ -1079,8 +1164,8 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
 
     const quantity = toNumber(productionForm.quantity);
 
-    if (quantity <= 0) {
-      showStatus("Enter a finished quantity first.", "error");
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      showStatus("Enter a positive whole quantity first.", "error");
       return;
     }
 
@@ -1127,13 +1212,15 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
   async function removeLog(logId) {
     if (!user) return;
 
+    if (editingProductionLogId === logId) {
+      showStatus("Close the current edit before deleting this log.", "error");
+      return;
+    }
+    if (!window.confirm("Delete this log?")) return;
     try {
       await deleteFlowerProductionLog(user.uid, logId);
       showStatus("Production log deleted.");
 
-      if (editingProductionLogId === logId) {
-        cancelProductionEdit();
-      }
 
       await loadData();
     } catch (error) {
@@ -1177,23 +1264,27 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
       ) : null}
 
       <ModuleHero
-        eyebrow="Flower Studio"
+        eyebrow="Production"
         accent="flowers"
         icon={Flower2}
-        title="Plan stems, containers, arrangements, production, and inventory."
-        description="Import flowers by USDA zone, upload custom flower photos, build bouquet recipes, save arrangement images, assign container costs, log production, and send finished arrangements to Inventory."
-        className="flowerStudioHero"
+        title="Flower Studio"
+        description="Plan arrangements, price bouquets and calculate stems for production."
         actions={[
           {
             label: "Guide",
             icon: HelpCircle,
             variant: "secondary",
             onClick: () => setShowGuide(true)
-          }
+          },
+          { label: "New Arrangement", icon: Plus, onClick: newArrangement, disabled: busy }
         ]}
       />
 
-      <section className="hubStatGrid flowerStudioStatGrid">
+      <ModuleShortcuts label="Flower Studio sections" items={[
+        ["Arrangements", Library], ["Pantry", Flower2], ["Build & Price", Plus], ["Production", Calculator]
+      ].map(([label, icon]) => ({ label, icon, pressed: view === label, onClick: () => openView(label) }))} />
+
+      <section className="hubStatGrid catalogStats">
         <StatCard
           icon={Flower2}
           label="Flowers"
@@ -1224,37 +1315,15 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
         />
       </section>
 
-      <section className="toolGrid compactToolGrid">
-        <a className="toolCard compactToolCard clickableToolCard" href="#flower-zone">
-          <MapPin size={20} />
-          <h3>Zone Library</h3>
-          <p>Find flowers by ZIP code or USDA zone.</p>
-        </a>
-        <a className="toolCard compactToolCard clickableToolCard" href="#flower-pantry">
-          <Flower2 size={20} />
-          <h3>Flower Pantry</h3>
-          <p>Save stems, greenery, fillers, and custom photos.</p>
-        </a>
-        <a className="toolCard compactToolCard clickableToolCard" href="#container-pantry">
-          <PackageCheck size={20} />
-          <h3>Container Pantry</h3>
-          <p>Save vases, jars, sleeves, wrappers, and unit costs.</p>
-        </a>
-        <a className="toolCard compactToolCard clickableToolCard" href="#flower-builder">
-          <Library size={20} />
-          <h3>Arrangement Builder</h3>
-          <p>Create reusable bouquet recipes with saved images.</p>
-        </a>
-        <a className="toolCard compactToolCard clickableToolCard" href="#flower-production">
-          <Calculator size={20} />
-          <h3>Stem Calculator</h3>
-          <p>Calculate stems, cost, revenue, and profit.</p>
-        </a>
-      </section>
-
-      <section className="flowerStudioLayout">
-        <div className="flowerStudioLeftStack">
-          <section className="workspacePanel compactPanel scrollAnchor" id="flower-zone">
+      <section className="flowerStudioLayout" inert={busy}>
+        <div className="flowerStudioLeftStack" hidden={view !== "Pantry"}>
+          <div className="flowerSupplyTabs" role="group" aria-label="Pantry sections">
+            {["Flowers", "Containers", "Zone Library"].map(name => (
+              <button type="button" key={name} className="secondaryButton compactButton"
+                aria-pressed={pantry === name} onClick={() => setPantry(name)}>{name}</button>
+            ))}
+          </div>
+          <section className="workspacePanel compactPanel scrollAnchor" hidden={pantry !== "Zone Library"} id="flower-zone">
             <div className="workspaceHeader compactPanelHeader">
               <div>
                 <p className="eyebrow">Zone Library</p>
@@ -1301,6 +1370,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                 <button
                   className="primaryButton compactPrimary"
                   type="button"
+                  disabled={!selectedZone || !selectedLibraryFlowers.length}
                   onClick={importSelectedFlowers}
                 >
                   <Plus size={15} />
@@ -1392,7 +1462,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
             ) : null}
           </section>
 
-          <section className="workspacePanel compactPanel scrollAnchor" id="flower-pantry">
+          <section className="workspacePanel compactPanel scrollAnchor" hidden={pantry !== "Flowers"} id="flower-pantry">
             <div className="workspaceHeader compactPanelHeader">
               <div>
                 <p className="eyebrow">Pantry</p>
@@ -1533,9 +1603,9 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
               </label>
 
               <div className="formActions fullSpan">
-                <button className="primaryButton compactPrimary" type="submit">
+                <button className={`primaryButton compactPrimary ${flowerDirty ? "dirtySaveButton" : ""}`} type="submit">
                   <Save size={15} />
-                  {editingFlowerId ? "Update Flower" : "Save Flower"}
+                  {flowerDirty ? "Save Changes" : editingFlowerId ? "Update Flower" : "Save Flower"}
                 </button>
 
                 {editingFlowerId ? (
@@ -1543,6 +1613,8 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                     className="secondaryButton compactButton"
                     type="button"
                     onClick={() => {
+                      if (flowerDirty && !window.confirm("Discard unsaved changes?")) return;
+                      setSavedFlower(emptyFlower);
                       setEditingFlowerId(null);
                       setFlowerForm(emptyFlower);
                     }}
@@ -1594,10 +1666,10 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                       </div>
 
                       <div className="itemActions">
-                        <button type="button" onClick={() => editFlower(flower)}>
+                        <button type="button" aria-label={"Edit " + flower.name} onClick={() => editFlower(flower)}>
                           <Edit3 size={14} />
                         </button>
-                        <button type="button" onClick={() => removeFlower(flower.id)}>
+                        <button type="button" aria-label={"Delete " + flower.name} onClick={() => removeFlower(flower.id)}>
                           <Trash2 size={15} />
                         </button>
                       </div>
@@ -1612,7 +1684,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
 
           <section
             className="workspacePanel compactPanel scrollAnchor"
-            id="container-pantry"
+            hidden={pantry !== "Containers"} id="container-pantry"
           >
             <div className="workspaceHeader compactPanelHeader">
               <div>
@@ -1687,9 +1759,9 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
               </label>
 
               <div className="formActions fullSpan">
-                <button className="primaryButton compactPrimary" type="submit">
+                <button className={`primaryButton compactPrimary ${containerDirty ? "dirtySaveButton" : ""}`} type="submit">
                   <Save size={15} />
-                  {editingContainerId ? "Update Container" : "Save Container"}
+                  {containerDirty ? "Save Changes" : editingContainerId ? "Update Container" : "Save Container"}
                 </button>
 
                 {editingContainerId ? (
@@ -1697,6 +1769,8 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                     className="secondaryButton compactButton"
                     type="button"
                     onClick={() => {
+                      if (containerDirty && !window.confirm("Discard unsaved changes?")) return;
+                      setSavedContainer(emptyContainer);
                       setEditingContainerId(null);
                       setContainerForm(emptyContainer);
                     }}
@@ -1727,12 +1801,12 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                     </div>
 
                     <div className="itemActions">
-                      <button type="button" onClick={() => editContainer(container)}>
+                      <button type="button" aria-label={"Edit " + container.name} onClick={() => editContainer(container)}>
                         <Edit3 size={14} />
                       </button>
                       <button
                         type="button"
-                        onClick={() => removeContainer(container.id)}
+                        aria-label={"Delete " + container.name} onClick={() => removeContainer(container.id)}
                       >
                         <Trash2 size={15} />
                       </button>
@@ -1749,8 +1823,8 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
           </section>
         </div>
 
-        <div className="flowerStudioRightStack">
-          <section className="workspacePanel compactPanel scrollAnchor" id="flower-builder">
+        <div className="flowerStudioRightStack" hidden={view === "Pantry"}>
+          <section className="workspacePanel compactPanel scrollAnchor" hidden={view !== "Build & Price"} id="flower-builder">
             <div className="workspaceHeader compactPanelHeader">
               <div>
                 <p className="eyebrow">Builder</p>
@@ -1965,6 +2039,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                   return (
                     <div className="flowerStemLine" key={line.id || index}>
                       <select
+                        aria-label="Flower"
                         value={line.flowerId}
                         onChange={(event) =>
                           updateStemLine(index, "flowerId", event.target.value)
@@ -1981,6 +2056,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                       <input
                         type="number"
                         step="1"
+                        min="1" aria-label="Stems per arrangement"
                         value={line.stemsPerArrangement}
                         onChange={(event) =>
                           updateStemLine(
@@ -2001,7 +2077,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                       <button
                         className="iconButton"
                         type="button"
-                        onClick={() => removeStemLine(index)}
+                        aria-label="Remove stem" onClick={() => removeStemLine(index)}
                       >
                         <Trash2 size={15} />
                       </button>
@@ -2054,12 +2130,12 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
               <div className="formActions fullSpan">
                 <button
                   className={`primaryButton compactPrimary ${
-                    hasUnsavedChanges ? "dirtySaveButton" : ""
+                    arrangementDirty ? "dirtySaveButton" : ""
                   }`}
                   type="submit"
                 >
                   <Save size={15} />
-                  {editingArrangementId ? "Update Arrangement" : "Save Arrangement"}
+                  {arrangementDirty ? "Save Changes" : editingArrangementId ? "Update Arrangement" : "Save Arrangement"}
                 </button>
 
                 {editingArrangementId ? (
@@ -2067,6 +2143,8 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                     className="secondaryButton compactButton"
                     type="button"
                     onClick={() => {
+                      if (arrangementDirty && !window.confirm("Discard unsaved changes?")) return;
+                      setSavedArrangement(emptyArrangement);
                       setEditingArrangementId(null);
                       setArrangementForm(emptyArrangement);
                     }}
@@ -2078,11 +2156,11 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
             </form>
           </section>
 
-          <section className="workspacePanel compactPanel">
+          <section hidden={view !== "Arrangements"} className="workspacePanel compactPanel">
             <div className="workspaceHeader compactPanelHeader">
               <div>
                 <p className="eyebrow">Library</p>
-                <h3>Arrangement Library</h3>
+                <h3>Saved arrangements</h3>
               </div>
 
               <div className="searchBox compactSearch">
@@ -2090,7 +2168,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                 <input
                   value={searchTerm}
                   onChange={(event) => setSearchTerm(event.target.value)}
-                  placeholder="Search arrangements..."
+                  aria-label="Search arrangements" placeholder="Search arrangements"
                 />
               </div>
             </div>
@@ -2126,10 +2204,10 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                     )}
 
                     <div>
-                      <h4>{arrangement.name}</h4>
+                      <h4><button type="button" className="savedItemLink" onClick={() => editArrangement(arrangement)}>{arrangement.name}</button></h4>
                       <p>
                         {arrangement.category} • {arrangement.stems?.length || 0} stem
-                        lines •{" "}
+                        {arrangement.stems?.length === 1 ? "line" : "lines"} •{" "}
                         {arrangement.containerName
                           ? `${arrangement.containerName} • `
                           : ""}
@@ -2144,12 +2222,16 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                     </div>
 
                     <div className="itemActions">
-                      <button type="button" onClick={() => editArrangement(arrangement)}>
+                      <button type="button" className="secondaryButton compactButton flowerCalculate"
+                        aria-label={"Calculate stems for " + arrangement.name} onClick={() => planArrangement(arrangement.id)}>
+                        <Calculator size={15} /> Calculate
+                      </button>
+                      <button type="button" aria-label={"Edit " + arrangement.name} onClick={() => editArrangement(arrangement)}>
                         <Edit3 size={14} />
                       </button>
                       <button
                         type="button"
-                        onClick={() => removeArrangement(arrangement.id)}
+                        aria-label={"Delete " + arrangement.name} onClick={() => removeArrangement(arrangement.id)}
                       >
                         <Trash2 size={15} />
                       </button>
@@ -2157,12 +2239,12 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                   </div>
                 ))
               ) : (
-                <div className="permitEmptyState">No arrangements saved yet.</div>
+                <div className="permitEmptyState">{searchTerm.trim() ? "No arrangements match your search." : "Choose New Arrangement to build your first recipe."}</div>
               )}
             </div>
           </section>
 
-          <section className="workspacePanel compactPanel scrollAnchor" id="flower-production">
+          <section className="workspacePanel compactPanel scrollAnchor" hidden={view !== "Production"} id="flower-production">
             <div className="workspaceHeader compactPanelHeader">
               <div>
                 <p className="eyebrow">Production</p>
@@ -2213,6 +2295,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                 <input
                   type="number"
                   step="1"
+                  min="1"
                   value={productionForm.quantity}
                   onChange={(event) =>
                     updateProductionField("quantity", event.target.value)
@@ -2303,9 +2386,9 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
               </div>
 
               <div className="formActions fullSpan">
-                <button className="primaryButton compactPrimary" type="submit">
+                <button className={`primaryButton compactPrimary ${productionDirty ? "dirtySaveButton" : ""}`} type="submit">
                   <Save size={15} />
-                  {editingProductionLogId
+                  {productionDirty ? "Save Changes" : editingProductionLogId
                     ? "Update Production Log"
                     : "Save Production Log"}
                 </button>
@@ -2325,7 +2408,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
         </div>
       </section>
 
-      <section className="workspacePanel compactPanel">
+      <section hidden={view !== "Production"} inert={busy} className="workspacePanel compactPanel flowerRecords">
         <div className="workspaceHeader compactPanelHeader">
           <div>
             <p className="eyebrow">Records</p>
@@ -2349,10 +2432,10 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                 </div>
 
                 <div className="itemActions">
-                  <button type="button" onClick={() => editProductionLog(log)}>
+                  <button type="button" aria-label={"Edit " + log.arrangementName} onClick={() => editProductionLog(log)}>
                     <Edit3 size={14} />
                   </button>
-                  <button type="button" onClick={() => removeLog(log.id)}>
+                  <button type="button" aria-label={"Delete " + log.arrangementName} onClick={() => removeLog(log.id)}>
                     <Trash2 size={15} />
                   </button>
                 </div>

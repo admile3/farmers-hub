@@ -16041,12 +16041,12 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
 .spicePage :is(label,input,select,textarea,form,.savedItem > div) { min-width:0; max-width:100%; }
 .spicePage :is(.spiceRecipeLibraryTall,.spiceExpandableList) { max-height:55vh; scrollbar-color:#819775 transparent; scrollbar-width:thin; }
 .spicePage .savedItem { flex-wrap:wrap; overflow-wrap:anywhere; }
-:is(.spicePage, .preservedFoodsPage, .apothecaryModule) .formActions:has(> .dirtySaveButton) {
+:is(.spicePage, .preservedFoodsPage, .apothecaryModule, .flowerStudioModule) .formActions:has(> .dirtySaveButton) {
   position:sticky; bottom:12px; z-index:4; width:fit-content; max-width:100%;
   background:white; border-radius:24px; padding:4px; box-shadow:0 4px 16px #26372124;
 }
-:is(.spicePage, .preservedFoodsPage, .apothecaryModule) .primaryButton.dirtySaveButton { background:#a84b08 !important; color:white; }
-:is(.spicePage, .preservedFoodsPage, .apothecaryModule) .primaryButton.dirtySaveButton:hover { background:#873b06 !important; }
+:is(.spicePage, .preservedFoodsPage, .apothecaryModule, .flowerStudioModule) .primaryButton.dirtySaveButton { background:#a84b08 !important; color:white; }
+:is(.spicePage, .preservedFoodsPage, .apothecaryModule, .flowerStudioModule) .primaryButton.dirtySaveButton:hover { background:#873b06 !important; }
 .spicePage .recipeLibraryHeaderTools input[type=search] { flex:1 1 240px; width:auto; }
 .spicePage .savedItem .itemActions button.secondaryButton {
   display:inline-flex; width:auto; align-items:center; gap:5px; padding:0 10px; white-space:nowrap;
@@ -16151,4 +16151,42 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
   .apothecaryModule .apothecaryEditorPanel { padding:10px; }
   .apothecaryModule .apothecarySubPanel { padding:10px; }
   .apothecaryModule .apothecarySubPanel .workspaceHeader { flex-direction:column; align-items:stretch; }
+}
+
+/* Flower Studio */
+.flowerStudioModule .flowerStudioLayout { display:block; }
+.flowerStudioModule [hidden] { display:none !important; }
+.flowerSupplyTabs { display:flex; flex-wrap:wrap; gap:8px; }
+.flowerSupplyTabs button[aria-pressed=true] { background:var(--green); color:white; }
+.flowerStudioModule :is(.workspaceHeader,.recipeLineHeader) { flex-wrap:wrap; }
+.flowerStudioModule :is(.workspacePanel,.flowerSubPanel,label,input,select,textarea,.savedList,.savedItem) {
+  min-width:0; max-width:100%; overflow-wrap:anywhere;
+}
+.flowerStudioModule .compactSearch { margin:0; width:min(100%,360px); min-width:0; }
+.flowerStudioModule .compactSearch input {
+  background:transparent; min-height:0; height:100%; border:none; padding:0; box-shadow:none;
+}
+.flowerStudioModule .compactSearch:focus-within {
+  border-color:var(--green); box-shadow:0 0 0 3px rgba(56,86,43,.14);
+}
+.flowerStudioModule .savedItemLink { text-align:left; white-space:normal; overflow-wrap:anywhere; }
+.flowerStudioModule .compactSavedList {
+  max-height:55vh; scrollbar-width:thin; scrollbar-color:#819775 transparent;
+}
+.flowerStudioModule .arrangementLibraryList.compactSavedList { margin-top:0 !important; padding-top:0 !important; }
+.flowerStudioModule .flowerRecords .savedItem.compactSavedItem { grid-template-columns:minmax(0,1fr) auto !important; }
+.flowerStudioModule .compactFormGrid > .formActions:has(.dirtySaveButton) {
+  position:sticky !important; border:0 !important; padding:4px !important;
+  flex-direction:row !important; flex-wrap:wrap; justify-content:center !important; border-radius:18px;
+}
+@media (max-width:760px) {
+  .flowerStudioModule .compactPanel { padding:12px; }
+  .flowerStudioModule .savedList .savedItem.compactSavedItem { grid-template-columns:auto minmax(0,1fr) !important; gap:10px !important; }
+  .flowerStudioModule .savedItem .itemActions { grid-column:1/-1; }
+  .flowerStudioModule .flowerRecords .savedItem.compactSavedItem { grid-template-columns:minmax(0,1fr) !important; }
+  .flowerStudioModule .batchTotals.flowerTotals { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .flowerStudioModule .formActions.fullSpan button { width:auto !important; }
+}
+.flowerStudioModule .savedItem .itemActions button.flowerCalculate {
+  display:inline-flex; width:auto; align-items:center; gap:5px; padding:0 10px; white-space:nowrap;
 }

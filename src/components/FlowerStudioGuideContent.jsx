@@ -22,11 +22,8 @@ export default function FlowerStudioGuideContent() {
       <section className="moduleGuideSection">
         <div className="moduleGuideStepText">
           <span className="moduleGuideStepNumber">Overview</span>
-          <h3>Start with your flower dashboard.</h3>
-          <p>
-            The dashboard summarizes your saved stems, arrangements, production
-            logs, and finished arrangement yield.
-          </p>
+          <h3>Start with an arrangement or your supplies.</h3>
+          <p>Search Arrangements by name, flower or container. Choose Calculate to send a saved arrangement to the stem calculator. Open Pantry to manage flowers, containers and the Zone Library. Use Build &amp; Price for recipes and Production to calculate stems or log finished bouquets.</p>
         </div>
 
         <div className="moduleGuidePreview moduleGuideStatPreview">
