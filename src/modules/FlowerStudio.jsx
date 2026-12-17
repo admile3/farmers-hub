@@ -185,6 +185,7 @@ export default function FlowerStudio() {
   const [arrangements, setArrangements] = useState([]);
   const [logs, setLogs] = useState([]);
 
+  const [flowerOpen, setFlowerOpen] = useState(false);
   const [flowerForm, setFlowerForm] = useState(emptyFlower);
   const [editingFlowerId, setEditingFlowerId] = useState(null);
   const [uploadingFlowerImage, setUploadingFlowerImage] = useState(false);
@@ -614,7 +615,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
 
       await loadData();
 
-      openView("Pantry", "Flowers");
+      openView("Flower Garden", "Flowers");
     } catch (error) {
       console.error(error);
       showStatus("Could not import flowers.", "error");
@@ -666,7 +667,10 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
   async function saveFlower(event) {
     event?.preventDefault?.();
     if (busy) return false;
-    if (!event) openView("Pantry", "Flowers");
+    if (!event) {
+      setFlowerOpen(true);
+      openView("Flower Garden", "Flowers");
+    }
 
     if (!user) return;
 
@@ -694,6 +698,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
 
       setSavedFlower(emptyFlower);
       setFlowerForm(emptyFlower);
+      setFlowerOpen(false);
       setEditingFlowerId(null);
       await loadData();
       return true;
@@ -725,8 +730,9 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
       imageSource: flower.imageSource || ""
     };
     setSavedFlower(draft);
+    setFlowerOpen(true);
     setFlowerForm(draft);
-    openView("Pantry", "Flowers");
+    openView("Flower Garden", "Flowers");
   }
 
   async function removeFlower(flowerId) {
@@ -754,7 +760,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
   async function saveContainer(event) {
     event?.preventDefault?.();
     if (busy) return false;
-    if (!event) openView("Pantry", "Containers");
+    if (!event) openView("Flower Garden", "Containers");
 
     if (!user) return;
 
@@ -808,7 +814,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
     };
     setSavedContainer(draft);
     setContainerForm(draft);
-    openView("Pantry", "Containers");
+    openView("Flower Garden", "Containers");
   }
 
   async function removeContainer(containerId) {
@@ -1281,7 +1287,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
       />
 
       <ModuleShortcuts label="Flower Studio sections" items={[
-        ["Arrangements", Library], ["Pantry", Flower2], ["Build & Price", Plus], ["Production", Calculator]
+        ["Arrangements", Library], ["Flower Garden", Flower2], ["Build & Price", Plus], ["Production", Calculator]
       ].map(([label, icon]) => ({ label, icon, pressed: view === label, onClick: () => openView(label) }))} />
 
       <section className="hubStatGrid catalogStats">
@@ -1316,8 +1322,8 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
       </section>
 
       <section className="flowerStudioLayout" inert={busy}>
-        <div className="flowerStudioLeftStack" hidden={view !== "Pantry"}>
-          <div className="flowerSupplyTabs" role="group" aria-label="Pantry sections">
+        <div className="flowerStudioLeftStack" hidden={view !== "Flower Garden"}>
+          <div className="flowerSupplyTabs" role="group" aria-label="Flower Garden sections">
             {["Flowers", "Containers", "Zone Library"].map(name => (
               <button type="button" key={name} className="secondaryButton compactButton"
                 aria-pressed={pantry === name} onClick={() => setPantry(name)}>{name}</button>
@@ -1465,12 +1471,18 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
           <section className="workspacePanel compactPanel scrollAnchor" hidden={pantry !== "Flowers"} id="flower-pantry">
             <div className="workspaceHeader compactPanelHeader">
               <div>
-                <p className="eyebrow">Pantry</p>
-                <h3>Flower Pantry</h3>
+                <p className="eyebrow">Flower Garden</p>
+                <h3>{flowerOpen ? (editingFlowerId ? "Edit Flower" : "New Flower") : "Saved flowers"}</h3>
               </div>
+              <button type="button" className="primaryButton compactPrimary"
+                aria-expanded={flowerOpen} aria-controls="flower-editor"
+                onClick={() => setFlowerOpen(open => !open)}>
+                {!flowerOpen && <Plus size={16} />}
+                {flowerOpen ? "Hide Form" : editingFlowerId ? "Resume Edit" : flowerDirty ? "Resume Draft" : "Add New Flower"}
+              </button>
             </div>
 
-            <form className="formGrid compactFormGrid" onSubmit={saveFlower}>
+            <form id="flower-editor" hidden={!flowerOpen} className="formGrid compactFormGrid" onSubmit={saveFlower}>
               <label>
                 Name *
                 <input
@@ -1617,6 +1629,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                       setSavedFlower(emptyFlower);
                       setEditingFlowerId(null);
                       setFlowerForm(emptyFlower);
+                      setFlowerOpen(false);
                     }}
                   >
                     Cancel Edit
@@ -1688,8 +1701,8 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
           >
             <div className="workspaceHeader compactPanelHeader">
               <div>
-                <p className="eyebrow">Pantry</p>
-                <h3>Container Pantry</h3>
+                <p className="eyebrow">Flower Garden</p>
+                <h3>Containers</h3>
               </div>
               <PackageCheck size={22} />
             </div>
@@ -1823,7 +1836,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
           </section>
         </div>
 
-        <div className="flowerStudioRightStack" hidden={view === "Pantry"}>
+        <div className="flowerStudioRightStack" hidden={view === "Flower Garden"}>
           <section className="workspacePanel compactPanel scrollAnchor" hidden={view !== "Build & Price"} id="flower-builder">
             <div className="workspaceHeader compactPanelHeader">
               <div>
