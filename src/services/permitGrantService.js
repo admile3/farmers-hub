@@ -9,7 +9,7 @@ import {
   setDoc
 } from "firebase/firestore";
 import { deleteObject, ref, uploadBytes } from "firebase/storage";
-import { inspectPermitFile, permitFilePath } from "../lib/permitFiles.js";
+import { inspectPermitFile, permitFilePath, maxPermitBytes } from "../lib/permitFiles.js";
 import { auth, db, storage } from "../firebase";
 
 function permitGrantCollection(userId) {
@@ -66,43 +66,77 @@ async function removeFile(uid, id, key) {
   }
 }
 
-async function fetchAttachment(url, headers, signal) {
-  const response = await fetch(url, { headers, signal, cache: "no-store", redirect: "error" });
-  if (!response.ok) {
-    const error = new Error("Document request failed");
-    error.code = ({ 401: "storage/unauthenticated", 403: "storage/unauthorized",
-      404: "storage/object-not-found", 429: "storage/quota-exceeded" })[response.status];
-    throw error;
-  }
-  return response.blob();
+function documentError(code) {
+  return Object.assign(new Error("Document read failed"), { code });
+}
+
+async function readResponse(url, headers, signal, route) {
+  const response = await fetch(url, { headers, signal, cache: "no-store", redirect: "error" })
+    .catch(() => { throw documentError(route + "-network"); });
+  const stage = response.headers.get("X-Permit-Stage") || route;
+  if (!response.ok) throw documentError(stage + "-" + response.status);
+  return response;
+}
+
+async function readThroughApp(uid, item, headers, signal) {
+  const params = new URLSearchParams({ uid, id: item.id, key: item.documentKey });
+  const parts = [];
+  let offset = 0;
+  let size;
+  do {
+    params.set("offset", String(offset));
+    const response = await readResponse("/api/permit-document?" + params, headers, signal, "app");
+    if (!response.headers.get("content-type")?.includes("application/json")) throw documentError("app-format");
+    const result = await response.json().catch(() => { throw documentError("app-response"); });
+    size ??= result.size;
+    if (!Number.isInteger(size) || size < 1 || size > maxPermitBytes || result.size !== size) {
+      throw documentError("app-size");
+    }
+    const bytes = Uint8Array.from(atob(result.data), char => char.charCodeAt(0));
+    if (bytes.length !== Math.min(size - offset, 2 * 1024 * 1024)) throw documentError("app-incomplete");
+    parts.push(bytes);
+    offset += bytes.length;
+  } while (offset < size);
+  return new Blob(parts);
+}
+
+async function checkedDocument(blob, key) {
+  const { type } = await inspectPermitFile(new File([blob], key))
+    .catch(() => { throw documentError("file-format"); });
+  return blob.slice(0, blob.size, type);
 }
 
 export async function loadPermitFile(uid, item, signal) {
-  const path = permitFilePath(uid, item.id, item.documentKey);
+  let path;
+  try { path = permitFilePath(uid, item.id, item.documentKey); }
+  catch { throw documentError("record-reference"); }
   const user = auth.currentUser;
-  if (!user || user.uid !== uid) throw new Error("Sign in again");
-  const headers = { Authorization: "Firebase " + await user.getIdToken() };
+  if (!user || user.uid !== uid) throw documentError("session");
+  const token = await user.getIdToken().catch(() => { throw documentError("session"); });
+  const headers = { Authorization: "Firebase " + token };
   const bucket = ref(storage, path).bucket;
   const url = "https://firebasestorage.googleapis.com/v0/b/" + encodeURIComponent(bucket)
     + "/o/" + encodeURIComponent(path) + "?alt=media";
-  let blob;
   const controller = new AbortController();
   const cancel = () => controller.abort();
   signal.throwIfAborted();
   signal.addEventListener("abort", cancel);
   const timer = setTimeout(cancel, 6000);
   try {
-    blob = await fetchAttachment(url, headers, controller.signal);
+    const response = await readResponse(url, headers, controller.signal, "direct");
+    return await checkedDocument(await response.blob(), item.documentKey);
   } catch (err) {
-    if (signal.aborted || String(err.code).startsWith("storage/")) throw err;
-    const params = new URLSearchParams({ uid, id: item.id, key: item.documentKey });
-    blob = await fetchAttachment("/api/permit-document?" + params, headers, signal);
+    if (signal.aborted || /^direct-(401|403|404|429)$/.test(err.code)) throw err;
+    try {
+      return await checkedDocument(await readThroughApp(uid, item, headers, signal), item.documentKey);
+    } catch (fallback) {
+      fallback.direct = controller.signal.aborted ? "direct-timeout" : err.code || "direct-body";
+      throw fallback;
+    }
   } finally {
     clearTimeout(timer);
     signal.removeEventListener("abort", cancel);
   }
-  const { type } = await inspectPermitFile(new File([blob], item.documentKey));
-  return blob.slice(0, blob.size, type);
 }
 
 // Replace the reference only after upload. Never remove the old object before commit.

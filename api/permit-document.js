@@ -1,5 +1,3 @@
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { permitFilePath, maxPermitBytes } from "../src/lib/permitFiles.js";
 
 // Forward the caller's credentials. Storage rules still authorize every read.
@@ -21,19 +19,39 @@ export default async function handler(req, res) {
   }
   const bucket = process.env.VITE_FIREBASE_STORAGE_BUCKET;
   if (!bucket) return res.status(503).end();
+  // Keep each JSON response below the serverless response limit, even after base64 encoding.
+  const chunk = 2 * 1024 * 1024;
+  const offset = Number(req.query.offset ?? 0);
+  if (!Number.isInteger(offset) || offset < 0 || offset >= maxPermitBytes || offset % chunk) {
+    return res.status(400).end();
+  }
+  const url = "https://firebasestorage.googleapis.com/v0/b/" + encodeURIComponent(bucket)
+    + "/o/" + encodeURIComponent(path);
+  const signal = AbortSignal.timeout(25000);
+  const options = { headers: { authorization }, redirect: "error", signal };
+  const fail = (status, stage) => {
+    res.setHeader("X-Permit-Stage", stage);
+    return res.status(status).end();
+  };
+  let stage = "metadata";
   try {
-    const response = await fetch(
-      'https://firebasestorage.googleapis.com/v0/b/' + encodeURIComponent(bucket) + '/o/' + encodeURIComponent(path) + '?alt=media',
-      { headers: { authorization }, redirect: "error", signal: AbortSignal.timeout(25000) }
-    );
-    if (!response.ok) return res.status(response.status).end();
-    const size = Number(response.headers.get("content-length"));
-    if (!size || size > maxPermitBytes) return res.status(413).end();
-    res.setHeader("Content-Type", "application/octet-stream");
-    res.setHeader("Content-Disposition", "attachment");
-    await pipeline(Readable.fromWeb(response.body), res);
+    const metadata = await fetch(url, options);
+    if (!metadata.ok) return fail(metadata.status, stage);
+    const size = Number((await metadata.json()).size);
+    if (!Number.isSafeInteger(size) || size <= 0 || size > maxPermitBytes) return fail(413, stage);
+    if (offset >= size) return fail(416, stage);
+    const end = Math.min(offset + chunk, size);
+    stage = "media";
+    const headers = { authorization };
+    if (size > chunk) headers.range = "bytes=" + offset + "-" + (end - 1);
+    const response = await fetch(url + "?alt=media", { ...options, headers });
+    if (!response.ok) return fail(response.status, stage);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const part = response.status === 200 && bytes.length === size ? bytes.subarray(offset, end) : bytes;
+    if (part.length !== end - offset) return fail(502, "incomplete");
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({ size, data: part.toString("base64") }));
   } catch {
-    if (!res.headersSent) res.status(502).end();
-    else res.destroy();
+    return fail(signal.aborted ? 504 : 502, stage);
   }
 }

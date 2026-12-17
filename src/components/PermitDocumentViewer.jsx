@@ -29,17 +29,17 @@ export default function PermitDocumentViewer({ uid, item, onClose }) {
       setFile({ url, pdf: blob.type === "application/pdf" });
     }).catch(err => {
       if (!active) return;
-      if (["storage/unauthorized", "storage/unauthenticated"].includes(err.code)) {
-        setError("Firebase denied access. Sign in again with the account that saved this document.");
-        return;
-      }
-      if (err.code === "storage/quota-exceeded") {
-        setError("Storage is temporarily limiting requests. Try again later.");
-        return;
-      }
-      setError(err.code === "storage/object-not-found"
-        ? "This file is missing from storage. Refresh the record to check for updates."
-        : "Could not open the document. Check your connection and account access.");
+      const code = err.code || "viewer";
+      const message = code === "session" || /-401$/.test(code) ? "Sign in again to open this file."
+        : /-403$/.test(code) ? "Access to this file was denied."
+        : /^(metadata|media|direct)-404$/.test(code) ? "Firebase could not find the saved file."
+        : /-429$/.test(code) ? "Storage is limiting requests. Try again later."
+        : code === "file-format" ? "The returned file does not match its saved format."
+        : code === "record-reference" ? "The saved attachment reference is invalid."
+        : code === "app-format" ? "The preview service returned a page instead of the document."
+        : /network$/.test(code) ? "The browser could not reach the document service."
+        : "The document service could not finish reading this file.";
+      setError(message + " (" + [err.direct, code].filter(Boolean).join(", ") + ")");
     }).finally(() => clearTimeout(timer));
     return () => {
       active = false;
