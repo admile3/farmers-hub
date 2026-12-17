@@ -16333,3 +16333,36 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
   .previewPrices { display: grid; }
   .previewPrices b { display: inline-block; width: 4.5rem; }
 }
+
+/* Signed-in sidebar card */
+.modernSidebar .desktopAccountCard.sidebarAccountCard {
+  display: flex; flex-direction: column; gap: 9px; overflow: hidden;
+  padding: 13px 11px 0 !important; border-radius: 16px !important;
+  background: #fff; border: 1px solid #dce4d4; box-shadow: 0 4px 14px #29421e0a;
+}
+.sidebarIdentity { display: flex; gap: 10px; align-items: center; }
+.sidebarIdentity > :is(img,span) {
+  width: 40px; height: 40px; flex: none; border-radius: 50%; object-fit: cover;
+  display: grid; place-items: center; background: #36572d; color: white; font-weight: 800;
+  box-shadow: 0 0 0 2px #edf2e8;
+}
+.sidebarIdentity > div { min-width: 0; display: grid; gap: 5px; }
+.sidebarIdentity strong { font-size: .95rem; line-height: 1.2; overflow-wrap: anywhere; }
+.sidebarAccountCard .sidebarIdentity .accountStatusPill {
+  width: fit-content !important; max-width: 100%; white-space: normal;
+  padding: 4px 8px !important; margin: 0 !important; font-size: 11px !important; line-height: 1.2;
+}
+.modernSidebar .sidebarAccountCard .sidebarEmail {
+  font-size: 12px; color: #576350; line-height: 1.4; overflow-wrap: anywhere; margin: 0;
+}
+.modernSidebar .sidebarAccountCard .sidebarAccountActions {
+  display: flex; margin: 2px -11px 0; gap: 0; border-top: 1px solid #dce4d4; background: #f5f8f1;
+}
+.modernSidebar .sidebarAccountActions .sidebarAccountButton {
+  flex: 1; gap: 5px; min-height: 39px !important; padding: 5px 2px !important;
+  margin: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none;
+  background: transparent; color: #36572d; font-size: 12px !important;
+}
+.modernSidebar .sidebarAccountActions .sidebarAccountButton + .sidebarAccountButton { border-left: 1px solid #dce4d4 !important; }
+.modernSidebar .sidebarAccountActions .sidebarAccountButton:hover { background: #e3edd9; }
+.sidebarAccountActions .sidebarAccountButton:focus-visible { outline: 2px solid #36572d; outline-offset: -3px; }

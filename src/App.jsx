@@ -989,31 +989,20 @@ function AccountStatusCard({ compact = false }) {
 
   return (
     <div className="authCard desktopAccountCard sidebarAccountCard">
-      <div className="sidebarAccountHeader">
-        <p className="eyebrow">Account</p>
-
-        <div className={`accountStatusPill ${accessStatus.status}`}>
-          {isAdmin ? "Admin access" : null}
-          {isTrial ? `${daysRemaining} trial days left` : null}
-          {accessStatus.status === "active" ? "Active subscription" : null}
-          {isExpired ? "Subscription required" : null}
-        </div>
-      </div>
-
-      <div className="userRow sidebarUserRow">
-        {user.photoURL ? (
-          <img src={user.photoURL} alt={displayName} />
-        ) : (
-          <div className="userInitial">
-            {(displayName || user.email || "U").charAt(0)}
-          </div>
-        )}
-
+      <div className="sidebarIdentity">
+        {user.photoURL ? <img src={user.photoURL} alt="" /> :
+          <span aria-hidden="true">{(displayName || user.email || "U").charAt(0).toUpperCase()}</span>}
         <div>
           <strong>{displayName}</strong>
-          <p>{user.email}</p>
+          <span className={`accountStatusPill ${accessStatus.status}`}>
+            {isAdmin ? "Admin access" : isTrial ? daysRemaining + "d trial left" :
+              accessStatus.status === "active" ? "Subscribed" : isExpired ? "Plan required" : "Signed in"}
+          </span>
         </div>
       </div>
+      {user.email && <p className="sidebarEmail">
+        {user.email.slice(0, user.email.lastIndexOf("@"))}<wbr />{user.email.slice(user.email.lastIndexOf("@"))}
+      </p>}
 
       {accountProfile?.onboardingComplete ? null : (
         <GuardedLink to="/onboarding" className="primaryButton fullButton">
