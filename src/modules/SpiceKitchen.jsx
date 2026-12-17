@@ -787,7 +787,7 @@ export default function SpiceKitchen() {
     };
     setOriginalRecipe(draft);
     setRecipeForm(draft);
-    openView("Builder");
+    openView("Recipe Builder");
   }
 
   function editRecipeById(recipeId) {
@@ -1025,12 +1025,12 @@ export default function SpiceKitchen() {
             clearRecipeDraft();
             setQuickIngredient(emptyIngredient);
             setQuickAddOpen(false);
-            openView("Builder");
+            openView("Recipe Builder");
           }}
         ]}
       />
       <ModuleShortcuts label="Spice Kitchen sections" items={[
-        ["Recipes", BookOpen], ["Pantry", Library], ["Builder", Beaker], ["Calculator", Calculator]
+        ["Recipes", BookOpen], ["Pantry", Library], ["Recipe Builder", Beaker], ["Batch Scaler", Calculator]
       ].map(([label, icon]) => ({ label, icon, pressed: view === label, onClick: () => openView(label) }))} />
 
       {statusMessage ? (
@@ -1292,7 +1292,7 @@ export default function SpiceKitchen() {
           </WorkspacePanel>
         </div>
 
-        <div className="scrollAnchor" hidden={view !== "Builder"}>
+        <div className="scrollAnchor" hidden={view !== "Recipe Builder"}>
           <WorkspacePanel
             eyebrow="Builder"
             title="Recipe Builder"
@@ -1607,9 +1607,9 @@ export default function SpiceKitchen() {
           </WorkspacePanel>
         </div>
 
-        <div className="scrollAnchor" hidden={view !== "Calculator"}>
+        <div className="scrollAnchor" hidden={view !== "Batch Scaler"}>
           <WorkspacePanel
-            eyebrow="Batch Calculator"
+            eyebrow="Batch Scaler"
             title="Scale a Saved Recipe"
             description="Calculate exact ingredient weights, finished ounces, overage, and inventory allocation."
             className="spiceKitchenPanel spiceCalculatorPanel"
@@ -1855,7 +1855,7 @@ export default function SpiceKitchen() {
 
                         <button className="secondaryButton compactButton" type="button" onClick={() => {
                           setSelectedRecipeId(recipe.id);
-                          openView("Calculator");
+                          openView("Batch Scaler");
                         }}><Scale size={15}/> Scale</button>
                         <button type="button" aria-label={"Edit " + recipe.name} onClick={() => editRecipe(recipe)}>
                           <Edit3 size={14} />

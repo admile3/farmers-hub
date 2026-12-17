@@ -25,7 +25,7 @@ export default function SpiceKitchenGuideContent() {
         <div className="moduleGuideStepText">
           <span className="moduleGuideStepNumber">Overview</span>
           <h3>Find a blend or start a new one.</h3>
-          <p>Search Recipes by name, category or ingredient. Select a name to edit in Builder or choose Scale to calculate a batch. You can switch sections without losing a draft. Save Changes turns amber when you have edits to save.</p>
+          <p>Search Recipes by name, category or ingredient. Select a name to edit in Recipe Builder or choose Scale to calculate a batch. You can switch sections without losing a draft. Save Changes turns amber when you have edits to save.</p>
         </div>
 
         <div className="moduleGuidePreview moduleGuideStatPreview">
@@ -142,7 +142,7 @@ export default function SpiceKitchenGuideContent() {
           <h3>Scale a saved recipe.</h3>
           <p>
             Select a saved recipe, enter the finished amount you want to make, and the batch
-            calculator shows ingredient weights and estimated cost.
+            scaler shows ingredient weights and estimated cost.
           </p>
         </div>
 
@@ -150,7 +150,7 @@ export default function SpiceKitchenGuideContent() {
           <div className="guideMiniPanel">
             <div className="guideMiniHeader">
               <div>
-                <p className="eyebrow">Batch Calculator</p>
+                <p className="eyebrow">Batch Scaler</p>
                 <h4>Scale a Saved Recipe</h4>
               </div>
               <button className="guideMockButton" type="button">
@@ -198,7 +198,7 @@ export default function SpiceKitchenGuideContent() {
           <h3>Use the Recipe Library as your saved blend list.</h3>
           <p>
             Review saved recipes, check product package sizes, edit formulas, or use saved
-            recipes in the batch calculator.
+            recipes in the Batch Scaler.
           </p>
         </div>
 
