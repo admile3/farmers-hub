@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
+import { useUnsavedChanges } from "../UnsavedChangesContext.jsx";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Beef,
   CalendarDays,
@@ -390,9 +392,27 @@ export default function ButcherBoard() {
   const [savingBatch, setSavingBatch] = useState(false);
   const [savingInventory, setSavingInventory] = useState(false);
   const [savingProducts, setSavingProducts] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [saveError, setSaveError] = useState(false);
+  const [view, setView] = useState("Batches");
+  const [baseline, setBaseline] = useState(blankBatch);
+  const dirty = JSON.stringify(batchForm) !== JSON.stringify(baseline);
+  const busy = savingBatch || savingInventory || savingProducts;
+  const { markUnsaved, markSaved, isDirty } = useUnsavedChanges();
+  const pendingSave = useRef();
+  pendingSave.current = saveBatch;
+  useEffect(() => {
+    if (dirty) markUnsaved({ source: "Butcher Board", onSave: () => pendingSave.current() });
+    else if (isDirty) markSaved();
+  }, [dirty, isDirty, markUnsaved, markSaved]);
+
+  function openView(name) {
+    setView(name);
+    window.scrollTo(0, 0);
+  }
+
+  function canReplace() {
+    return !busy && (!dirty || window.confirm("Discard unsaved changes to this batch?"));
+  }
+
   const [toast, setToast] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [showGuide, setShowGuide] = useState(false);
@@ -407,7 +427,7 @@ export default function ButcherBoard() {
       setSelectedSourceIds([]);
       setSelectedBatchId("");
       setBatchForm(blankBatch);
-      setDirty(false);
+      setBaseline(blankBatch);
     }
   }, [user]);
 
@@ -440,14 +460,9 @@ export default function ButcherBoard() {
     }
   }
 
-  function markDirty() {
-    setDirty(true);
-    setSaved(false);
-    setSaveError(false);
-  }
+
 
   function updateBatchField(field, value) {
-    markDirty();
 
     setBatchForm((current) => ({
       ...current,
@@ -467,6 +482,9 @@ export default function ButcherBoard() {
   }
 
   function startManualBatch() {
+    if (!canReplace()) return;
+    setBaseline(blankBatch);
+    openView("Batch Details");
     setSelectedBatchId("");
     setSelectedSourceIds([]);
     setBatchForm({
@@ -474,9 +492,6 @@ export default function ButcherBoard() {
       sourceMode: "manual",
       name: defaultBatchName("Beef")
     });
-    setDirty(true);
-    setSaved(false);
-    setSaveError(false);
   }
 
   function startHerdBatch() {
@@ -493,6 +508,9 @@ export default function ButcherBoard() {
       return;
     }
 
+    if (!canReplace()) return;
+    setBaseline(blankBatch);
+    openView("Batch Details");
     const firstSpecies = selectedSources[0]?.species || "Beef";
     const totalCount = selectedSources.reduce((sum, source) => sum + toNumber(source.count), 0);
 
@@ -512,23 +530,20 @@ export default function ButcherBoard() {
       headCountProcessed: cleanWholeNumber(totalCount),
       name: `${firstSpecies} Processing Batch - ${new Date().getFullYear()}`
     });
-    setDirty(true);
-    setSaved(false);
-    setSaveError(false);
   }
 
   function loadBatch(batch) {
+    if (batch.id === selectedBatchId) return openView("Batch Details");
+    if (!canReplace()) return;
+    openView("Batch Details");
     const normalized = normalizeBatch(batch);
+    setBaseline(normalized);
     setSelectedBatchId(normalized.id);
     setBatchForm(normalized);
     setSelectedSourceIds([]);
-    setDirty(false);
-    setSaved(false);
-    setSaveError(false);
   }
 
   function addCutEntry() {
-    markDirty();
 
     setBatchForm((current) => ({
       ...current,
@@ -537,7 +552,6 @@ export default function ButcherBoard() {
   }
 
   function updateCutEntry(index, field, value) {
-    markDirty();
 
     setBatchForm((current) => {
       const cuts = [...(current.cuts || [])];
@@ -554,7 +568,6 @@ export default function ButcherBoard() {
   }
 
   function removeCutEntry(index) {
-    markDirty();
 
     setBatchForm((current) => ({
       ...current,
@@ -607,7 +620,7 @@ export default function ButcherBoard() {
   function cleanBatchForSave() {
     return {
       ...batchForm,
-      name: batchForm.name.trim() || defaultBatchName(batchForm.species),
+      name: batchForm.name.trim(),
       processor: batchForm.processor.trim(),
       status: batchForm.status || "Draft",
       headCountProcessed: cleanWholeNumber(batchForm.headCountProcessed),
@@ -636,22 +649,26 @@ export default function ButcherBoard() {
   async function saveBatch(event) {
     event?.preventDefault?.();
 
-    if (!user) return;
+    if (!user || busy) return false;
+    if (batchForm.cuts.some(cut => !cut.name?.trim())) {
+      openView("Cuts & Costs");
+      showToast({ variant: "warning", title: "Product name required", message: "Name each cut or remove empty rows before saving." });
+      return false;
+    }
 
     const cleanBatch = cleanBatchForSave();
 
     if (!cleanBatch.name.trim()) {
-      setSaveError(true);
       showToast({
         variant: "error",
         title: "Batch name required",
         message: "Add a processing batch name before saving."
       });
-      return;
+      openView("Batch Details");
+      return false;
     }
 
     setSavingBatch(true);
-    setSaveError(false);
 
     try {
       let savedId = cleanBatch.id || selectedBatchId;
@@ -660,6 +677,7 @@ export default function ButcherBoard() {
         await updateLivestockBatch(user.uid, savedId, cleanBatch);
       } else {
         savedId = await createLivestockBatch(user.uid, cleanBatch);
+        setSelectedBatchId(savedId);
       }
 
       const nextBatch = {
@@ -687,8 +705,7 @@ export default function ButcherBoard() {
 
       setSelectedBatchId(savedId);
       setBatchForm(nextBatch);
-      setDirty(false);
-      setSaved(true);
+      setBaseline(nextBatch);
 
       showToast({
         variant: "success",
@@ -696,16 +713,16 @@ export default function ButcherBoard() {
         message: "Butcher Board batch saved successfully."
       });
 
-      window.setTimeout(() => setSaved(false), 1200);
       await loadData();
+      return true;
     } catch (error) {
       console.error(error);
-      setSaveError(true);
       showToast({
         variant: "error",
         title: "Batch could not be saved",
         message: "Please check the batch and try again."
       });
+      return false;
     } finally {
       setSavingBatch(false);
     }
@@ -728,7 +745,7 @@ export default function ButcherBoard() {
       if (selectedBatchId === deleteTarget.id) {
         setSelectedBatchId("");
         setBatchForm(blankBatch);
-        setDirty(false);
+        setBaseline(blankBatch);
       }
 
       showToast({
@@ -827,6 +844,7 @@ export default function ButcherBoard() {
         status: "Inventory Added"
       });
 
+      setBaseline(current => ({ ...current, status: "Inventory Added" }));
       setBatchForm((current) => ({
         ...current,
         status: "Inventory Added"
@@ -933,6 +951,7 @@ export default function ButcherBoard() {
         status: "Products Built"
       });
 
+      setBaseline(current => ({ ...current, status: "Products Built" }));
       setBatchForm((current) => ({
         ...current,
         status: "Products Built"
@@ -967,6 +986,7 @@ export default function ButcherBoard() {
             batch.species,
             batch.status,
             batch.processor,
+            ...(batch.cuts || []).map(cut => cut.name),
             ...(batch.sourceRecords || []).map((source) => source.name)
           ]
             .join(" ")
@@ -1053,7 +1073,7 @@ export default function ButcherBoard() {
     return (
       <div className="modulePage livestockModule butcherBoardModule">
         <ModuleHero
-          eyebrow="Butcher Board"
+          eyebrow="Production"
           accent="livestock"
           icon={Beef}
           title="Sign in to manage processing batches."
@@ -1072,11 +1092,11 @@ export default function ButcherBoard() {
   return (
     <div className="modulePage livestockModule butcherBoardModule">
       <ModuleHero
-        eyebrow="Butcher Board"
+        eyebrow="Production"
         accent="livestock"
         icon={Beef}
-        title="Move animals from processing-ready to finished products."
-        description="Select ready Herd Tracker records or create a manual processing batch, then manage weights, processor details, cut yields, costs, inventory, and product pricing."
+        title="Butcher Board"
+        description="Track processing batches, calculate yields and price finished cuts."
         actions={[
           {
             label: "Guide",
@@ -1092,7 +1112,11 @@ export default function ButcherBoard() {
         ]}
       />
 
-      <section className="hubStatGrid livestockStatGrid">
+      <ModuleShortcuts label="Butcher Board sections" items={[
+        ["Batches", ClipboardList], ["Ready Queue", Beef], ["Batch Details", Edit3], ["Cuts & Costs", Scale]
+      ].map(([label, icon]) => ({ label, icon, pressed: view === label, onClick: () => openView(label) }))} />
+
+      <section className="hubStatGrid catalogStats">
         <StatCard
           icon={ClipboardList}
           label="Active Batches"
@@ -1123,9 +1147,11 @@ export default function ButcherBoard() {
         />
       </section>
 
+      <div className="batchWorkspace" inert={busy ? true : undefined}>
+      {view === "Ready Queue" && (
       <WorkspacePanel
         eyebrow="Herd Tracker"
-        title="Ready for Processing Queue"
+        title="Ready for processing"
         description="Select one or more animals or groups from Herd Tracker to create a processing batch."
         actions={[
           {
@@ -1180,22 +1206,17 @@ export default function ButcherBoard() {
           />
         )}
       </WorkspacePanel>
+      )}
 
+      {view === "Batches" && (
       <WorkspacePanel
         eyebrow="Directory"
-        title="Processing Batches"
-        actions={[
-          {
-            label: "Manual Batch",
-            icon: Plus,
-            onClick: startManualBatch
-          }
-        ]}
+        title="Processing batches"
         toolbar={
           <FilterBar
             searchValue={batchSearch}
             onSearchChange={setBatchSearch}
-            searchPlaceholder="Search batches..."
+            searchPlaceholder="Search batches or cuts"
             filters={[
               {
                 label: "Status",
@@ -1236,7 +1257,9 @@ export default function ButcherBoard() {
           renderActions={(batch) => <ActionMenu items={getBatchActions(batch)} />}
         />
       </WorkspacePanel>
+      )}
 
+      {view === "Batch Details" && (
       <WorkspacePanel
         eyebrow="Editor"
         title={batchForm.id || selectedBatchId ? "Edit Processing Batch" : "Processing Batch"}
@@ -1247,20 +1270,13 @@ export default function ButcherBoard() {
             label: "Clear",
             variant: "secondary",
             onClick: () => {
+              if (!canReplace()) return;
               setBatchForm(blankBatch);
+              setBaseline(blankBatch);
               setSelectedBatchId("");
-              setDirty(false);
-              setSaved(false);
-              setSaveError(false);
             }
           },
-          {
-            label: savingBatch ? "Saving..." : "Save Batch",
-            icon: PackageCheck,
-            onClick: saveBatch,
-            disabled: savingBatch,
-            className: dirty || (!batchForm.id && Boolean(batchForm.name)) ? "dirtySaveButton" : ""
-          }
+          { label: "Cuts & Costs", icon: Scale, onClick: () => openView("Cuts & Costs") }
         ]}
       >
         <div className="formGrid compactFormGrid butcherBoardEditorGrid">
@@ -1460,10 +1476,13 @@ export default function ButcherBoard() {
           />
         </section>
       </WorkspacePanel>
+      )}
 
+      {view === "Cuts & Costs" && (
       <WorkspacePanel
         eyebrow="Finished Products"
-        title="Cuts, Yields, and Product Costs"
+        title={batchForm.name || "New processing batch"}
+        description="Add cuts and quantities, then save before sending them to products or inventory."
         actions={[
           {
             label: "Add Product",
@@ -1474,13 +1493,13 @@ export default function ButcherBoard() {
             label: savingProducts ? "Adding..." : "Add to Products",
             icon: ShoppingBag,
             variant: "secondary",
-            disabled: !canPushProducts || savingProducts,
+            disabled: !canPushProducts || busy || dirty,
             onClick: addCutsToProductDirectory
           },
           {
             label: savingInventory ? "Adding..." : "Add to Inventory",
             icon: PackageCheck,
-            disabled: !canPushProducts || savingInventory,
+            disabled: !canPushProducts || busy || dirty,
             onClick: addCutsToInventory
           }
         ]}
@@ -1684,6 +1703,17 @@ export default function ButcherBoard() {
           />
         )}
       </WorkspacePanel>
+      )}
+
+      </div>
+      {(dirty || view === "Batch Details" || view === "Cuts & Costs") && (
+        <div className="formActions batchSave">
+          <button type="button" className={`primaryButton compactPrimary ${dirty ? "dirtySaveButton" : ""}`}
+            disabled={busy || !dirty} onClick={saveBatch}>
+            <PackageCheck size={16} /> {savingBatch ? "Saving…" : dirty ? "Save Changes" : "Save Batch"}
+          </button>
+        </div>
+      )}
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

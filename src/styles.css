@@ -16041,12 +16041,12 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
 .spicePage :is(label,input,select,textarea,form,.savedItem > div) { min-width:0; max-width:100%; }
 .spicePage :is(.spiceRecipeLibraryTall,.spiceExpandableList) { max-height:55vh; scrollbar-color:#819775 transparent; scrollbar-width:thin; }
 .spicePage .savedItem { flex-wrap:wrap; overflow-wrap:anywhere; }
-:is(.spicePage, .preservedFoodsPage, .apothecaryModule, .flowerStudioModule) .formActions:has(> .dirtySaveButton) {
+:is(.spicePage, .preservedFoodsPage, .apothecaryModule, .flowerStudioModule, .butcherBoardModule) .formActions:has(> .dirtySaveButton) {
   position:sticky; bottom:12px; z-index:4; width:fit-content; max-width:100%;
   background:white; border-radius:24px; padding:4px; box-shadow:0 4px 16px #26372124;
 }
-:is(.spicePage, .preservedFoodsPage, .apothecaryModule, .flowerStudioModule) .primaryButton.dirtySaveButton { background:#a84b08 !important; color:white; }
-:is(.spicePage, .preservedFoodsPage, .apothecaryModule, .flowerStudioModule) .primaryButton.dirtySaveButton:hover { background:#873b06 !important; }
+:is(.spicePage, .preservedFoodsPage, .apothecaryModule, .flowerStudioModule, .butcherBoardModule) .primaryButton.dirtySaveButton { background:#a84b08 !important; color:white; }
+:is(.spicePage, .preservedFoodsPage, .apothecaryModule, .flowerStudioModule, .butcherBoardModule) .primaryButton.dirtySaveButton:hover { background:#873b06 !important; }
 .spicePage .recipeLibraryHeaderTools input[type=search] { flex:1 1 240px; width:auto; }
 .spicePage .savedItem .itemActions button.secondaryButton {
   display:inline-flex; width:auto; align-items:center; gap:5px; padding:0 10px; white-space:nowrap;
@@ -16189,4 +16189,32 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
 }
 .flowerStudioModule .savedItem .itemActions button.flowerCalculate {
   display:inline-flex; width:auto; align-items:center; gap:5px; padding:0 10px; white-space:nowrap;
+}
+
+/* Butcher Board */
+.butcherBoardModule .batchWorkspace,
+.butcherBoardModule .batchWorkspace :is(.farmhubFormField, .farmhubWorkspaceTitleBlock, .farmhubFilterSearch, .farmhubRecordMain) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.butcherBoardModule .batchSave { margin:0; padding:0; border:0; justify-self:end; }
+.butcherBoardModule .farmhubRecordMeta b { margin-right: 5px; }
+.butcherBoardModule .farmhubFilterSearch input[type="search"] {
+  min-width:0; min-height:0; height:100%; padding:0; background:transparent; border:0; box-shadow:none;
+}
+.butcherBoardModule .farmhubFilterSearch:focus-within { outline:2px solid #618355; }
+.butcherBoardModule .butcherBoardProductList { container-type:inline-size; }
+@container (max-width: 1070px) {
+  .butcherBoardModule .butcherBoardProductRow { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@container (max-width: 570px) {
+  .butcherBoardModule .butcherBoardProductRow { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .butcherBoardModule .butcherBoardProductRow > :first-child { grid-column:1/-1; }
+}
+@media(max-width: 720px) {
+  .butcherBoardModule .farmhubWorkspaceHeader, .butcherBoardModule .farmhubRecordTitleRow { flex-wrap:wrap; }
+  .butcherBoardModule .farmhubWorkspaceActions { flex-wrap:wrap; justify-content:flex-start; }
+  .butcherBoardModule .farmhubFilterBar { display:grid; grid-template-columns:minmax(0,1fr); }
+  .butcherBoardModule .farmhubFilterControl { min-width:0; width:100%; }
+  .butcherBoardModule .hubStatGrid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
 }
