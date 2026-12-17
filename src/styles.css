@@ -16043,3 +16043,32 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
 .spicePage .savedItem .itemActions button.secondaryButton {
   display:inline-flex; width:auto; align-items:center; gap:5px; padding:0 10px; white-space:nowrap;
 }
+
+/* Expanded pantry and recipe details share a label column within each group. */
+.spiceDetailPanel {
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(min(100%, max(22rem, 45%)), 1fr));
+  gap:8px 24px;
+  padding:12px;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+.spiceDetailPanel > .fullSpan { grid-column:1 / -1; }
+.spiceDetailPanel > div:not(.recipePartsList),
+.recipePartsRow {
+  display:grid;
+  grid-template-columns:min(44%, 10rem) minmax(0, 1fr);
+  column-gap:16px;
+  align-items:start;
+  overflow-wrap:anywhere;
+}
+.recipePartsList {
+  margin-top:4px;
+  padding-top:10px;
+  border-top:1px solid var(--border);
+  display:grid;
+  gap:6px;
+}
+.recipePartsList > strong { margin-bottom:2px; color:var(--muted); }
+.recipePartsRow { font-variant-numeric:tabular-nums; }
+.recipePartsRow .savedItemLink { white-space:normal; text-align:left; overflow-wrap:anywhere; }
