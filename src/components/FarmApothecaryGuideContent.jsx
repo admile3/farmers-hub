@@ -23,8 +23,7 @@ export default function FarmApothecaryGuideContent() {
           <span className="moduleGuideStepNumber">Overview</span>
           <h3>Start with one working batch.</h3>
           <p>
-            Create a new batch or edit an existing batch, then use the same central
-            workspace to update details, ingredients, process events, and finished products.
+            Select a saved batch or choose New Batch. Use Batch Details for dates and yield, Production for materials and events, and Products for pricing and inventory. Switch sections freely. Choose Save Changes to save the whole batch.
           </p>
         </div>
 

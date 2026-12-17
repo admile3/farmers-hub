@@ -1,3 +1,4 @@
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -335,11 +336,13 @@ function normalizeBatch(batch) {
 
 export default function FarmApothecary() {
   const { user, loginWithGoogle } = useAuth();
-  const { isDirty: hasUnsavedChanges, markUnsaved, markSaved } = useUnsavedChanges();
+  const { isDirty: registeredDirty, markUnsaved, markSaved } = useUnsavedChanges();
 
-  const editorRef = useRef(null);
+  const [view, setView] = useState("Batches");
+  const [baseline, setBaseline] = useState(blankBatch);
+  const [saving, setSaving] = useState(false);
+  const pendingSave = useRef(null);
   const [batches, setBatches] = useState([]);
-  const [mode, setMode] = useState("idle");
   const [selectedBatchId, setSelectedBatchId] = useState("");
   const [batchForm, setBatchForm] = useState(blankBatch);
   const [batchSearch, setBatchSearch] = useState("");
@@ -356,15 +359,29 @@ export default function FarmApothecary() {
     setStatusType(type);
   }
 
-  function markApothecaryDirty() {
-    markUnsaved({
-      source: "Farm Apothecary",
-      onSave: saveBatch
-    });
+  const dirty = JSON.stringify(batchForm) !== JSON.stringify(baseline);
+  const busy = saving || savingProducts || savingInventory;
+  useEffect(() => {
+    pendingSave.current = saveBatch;
+  });
+  useEffect(() => {
+    if (dirty) markUnsaved({ source: "Farm Apothecary", onSave: () => pendingSave.current() });
+    else if (registeredDirty) markSaved();
+  }, [dirty, registeredDirty, markUnsaved, markSaved]);
+
+  function openView(next) {
+    if (busy) return;
+    setView(next);
+    window.scrollTo(0, 0);
   }
 
-  function scrollToEditor() {
-    editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  function resetBatch(next) {
+    if (busy || (dirty && !window.confirm("Discard your unsaved batch changes?"))) return;
+    setSelectedBatchId("");
+    setBatchForm(blankBatch);
+    setBaseline(blankBatch);
+    setBatchSearch("");
+    openView(next);
   }
 
   function scrollToTop() {
@@ -413,7 +430,8 @@ export default function FarmApothecary() {
       setBatches([]);
       setSelectedBatchId("");
       setBatchForm(blankBatch);
-      setMode("idle");
+      setBaseline(blankBatch);
+      setView("Batches");
     }
   }, [user]);
 
@@ -426,13 +444,16 @@ export default function FarmApothecary() {
       return (
         batch.name?.toLowerCase().includes(search) ||
         batch.productType?.toLowerCase().includes(search) ||
-        batch.status?.toLowerCase().includes(search)
+        batch.status?.toLowerCase().includes(search) ||
+        [...batch.materials, ...batch.finishedProducts].some(item =>
+          item.name?.toLowerCase().includes(search) || item.supplier?.toLowerCase().includes(search)
+        )
       );
     });
   }, [batches, batchSearch]);
 
   const eventTypes = eventTypesByProductType[batchForm.productType] || eventTypesByProductType.Other;
-  const hasBatchContext = mode !== "idle";
+  const editing = view !== "Batches";
 
   const batchSummary = useMemo(() => {
     return {
@@ -465,35 +486,14 @@ export default function FarmApothecary() {
       (batchForm.finishedProducts || []).some((product) => product.name && toNumber(product.quantity) > 0)
   );
 
-  function startNewBatch() {
-    setMode("create");
-    setSelectedBatchId("");
-    setBatchForm({
-      ...blankBatch,
-      materials: [],
-      productionEvents: [],
-      finishedProducts: []
-    });
-    markSaved();
-    window.setTimeout(scrollToEditor, 50);
-  }
-
-  function chooseExistingBatch(batchId) {
-    setSelectedBatchId(batchId);
-
-    const batch = batches.find((item) => item.id === batchId);
-
-    if (!batch) {
-      setMode("idle");
-      setBatchForm(blankBatch);
-      markSaved();
-      return;
+  function chooseExistingBatch(batch) {
+    if (selectedBatchId !== batch.id) {
+      if (dirty && !window.confirm("Discard your unsaved changes and open another batch?")) return;
+      setSelectedBatchId(batch.id);
+      setBatchForm(batch);
+      setBaseline(batch);
     }
-
-    setMode("edit");
-    setBatchForm(normalizeBatch(batch));
-    markSaved();
-    window.setTimeout(scrollToEditor, 50);
+    openView("Batch Details");
   }
 
   function updateBatchField(field, value) {
@@ -511,7 +511,6 @@ export default function FarmApothecary() {
       return next;
     });
 
-    markApothecaryDirty();
   }
 
   function addMaterial() {
@@ -519,7 +518,6 @@ export default function FarmApothecary() {
       ...current,
       materials: [...(current.materials || []), { ...blankMaterial, id: uniqueId("material") }]
     }));
-    markApothecaryDirty();
   }
 
   function updateMaterial(index, field, value) {
@@ -528,7 +526,6 @@ export default function FarmApothecary() {
       materials[index] = { ...materials[index], [field]: value };
       return { ...current, materials };
     });
-    markApothecaryDirty();
   }
 
   function removeMaterial(index) {
@@ -536,7 +533,6 @@ export default function FarmApothecary() {
       ...current,
       materials: (current.materials || []).filter((_, itemIndex) => itemIndex !== index)
     }));
-    markApothecaryDirty();
   }
 
   function addEvent() {
@@ -552,7 +548,6 @@ export default function FarmApothecary() {
         }
       ]
     }));
-    markApothecaryDirty();
   }
 
   function updateEvent(index, field, value) {
@@ -561,7 +556,6 @@ export default function FarmApothecary() {
       productionEvents[index] = { ...productionEvents[index], [field]: value };
       return { ...current, productionEvents };
     });
-    markApothecaryDirty();
   }
 
   function removeEvent(index) {
@@ -569,7 +563,6 @@ export default function FarmApothecary() {
       ...current,
       productionEvents: (current.productionEvents || []).filter((_, itemIndex) => itemIndex !== index)
     }));
-    markApothecaryDirty();
   }
 
   function addProduct() {
@@ -580,7 +573,6 @@ export default function FarmApothecary() {
         { ...createBlankProduct(), id: uniqueId("product"), unit: current.yieldUnit || "each" }
       ]
     }));
-    markApothecaryDirty();
   }
 
   function updateProduct(index, field, value) {
@@ -589,7 +581,6 @@ export default function FarmApothecary() {
       finishedProducts[index] = { ...finishedProducts[index], [field]: value };
       return { ...current, finishedProducts };
     });
-    markApothecaryDirty();
   }
 
   function removeProduct(index) {
@@ -597,7 +588,6 @@ export default function FarmApothecary() {
       ...current,
       finishedProducts: (current.finishedProducts || []).filter((_, itemIndex) => itemIndex !== index)
     }));
-    markApothecaryDirty();
   }
 
   function cleanBatchForSave() {
@@ -648,19 +638,18 @@ export default function FarmApothecary() {
   async function saveBatch(event) {
     event?.preventDefault?.();
 
-    if (!user) return;
-
-    const cleanBatch = cleanBatchForSave();
-
-    if (!cleanBatch.name.trim()) {
-      showStatus("Batch name is required.", "error");
-      return;
+    if (!user || busy) return false;
+    if (batchForm.finishedProducts.some(product => !product.name?.trim())) {
+      openView("Products");
+      showStatus("Name each finished product or remove the empty row.", "error");
+      return false;
     }
-
+    const cleanBatch = cleanBatchForSave();
+    setSaving(true);
     try {
       let savedId = cleanBatch.id || selectedBatchId;
 
-      if (mode === "edit" && savedId) {
+      if (savedId) {
         await updateApothecaryBatch(user.uid, savedId, cleanBatch);
         showStatus("Batch changes saved.", "success");
       } else {
@@ -670,27 +659,40 @@ export default function FarmApothecary() {
 
       const nextBatch = { ...cleanBatch, id: savedId };
 
-      await deleteModuleCalendarEventsForRecord(user.uid, {
-        sourceModuleKey: "farm-apothecary",
-        sourceRecordId: savedId
-      });
-
-      await syncModuleCalendarEvents(user.uid, getApothecaryCalendarEvents(nextBatch));
-
-      setMode("edit");
+      // A successful write owns its ID even if the calendar needs a retry.
       setSelectedBatchId(savedId);
       setBatchForm(nextBatch);
-      markSaved();
-      await loadData();
+      setBaseline(nextBatch);
+      setBatchSearch("");
+      setBatches(current => [nextBatch, ...current.filter(batch => batch.id !== savedId)]);
+      try {
+        await deleteModuleCalendarEventsForRecord(user.uid, {
+          sourceModuleKey: "farm-apothecary",
+          sourceRecordId: savedId
+        });
+        await syncModuleCalendarEvents(user.uid, getApothecaryCalendarEvents(nextBatch));
+      } catch (error) {
+        console.error(error);
+        showStatus("Batch saved. Calendar sync failed. Save the batch again to retry.", "error");
+        return false;
+      }
+      return true;
     } catch (error) {
       console.error(error);
       showStatus("Could not save apothecary batch.", "error");
+      return false;
+    } finally {
+      setSaving(false);
     }
   }
 
   async function removeBatch(batchId) {
     if (!user) return;
 
+    if (dirty && batchId === selectedBatchId) {
+      showStatus("Save or clear your edits before deleting this batch.", "error");
+      return;
+    }
     const confirmed = window.confirm("Delete this apothecary batch? This cannot be undone.");
     if (!confirmed) return;
 
@@ -704,9 +706,8 @@ export default function FarmApothecary() {
 
       if (selectedBatchId === batchId) {
         setSelectedBatchId("");
-        setMode("idle");
         setBatchForm(blankBatch);
-        markSaved();
+        setBaseline(blankBatch);
       }
 
       await loadData();
@@ -722,7 +723,7 @@ export default function FarmApothecary() {
       return;
     }
 
-    if (hasUnsavedChanges) {
+    if (dirty) {
       showStatus("Save batch changes before adding products to Inventory.", "error");
       return;
     }
@@ -792,7 +793,7 @@ export default function FarmApothecary() {
       return;
     }
 
-    if (hasUnsavedChanges) {
+    if (dirty) {
       showStatus("Save batch changes before adding products to Products & Pricing.", "error");
       return;
     }
@@ -858,27 +859,6 @@ export default function FarmApothecary() {
     }
   }
 
-  const sectionCards = [
-    {
-      title: "Create New Batch",
-      description: "Start a soap, candle, balm, lotion, infused oil, or other apothecary batch.",
-      icon: Plus,
-      action: startNewBatch
-    },
-    {
-      title: "Edit Existing Batch",
-      description: "Pick one saved batch and edit details, materials, events, and products.",
-      icon: Edit3,
-      action: () => {
-        setMode("select");
-        setBatchForm(blankBatch);
-        setSelectedBatchId("");
-        markSaved();
-        window.setTimeout(scrollToEditor, 50);
-      }
-    }
-  ];
-
   if (!user) {
     return (
       <div className="modulePage apothecaryModule">
@@ -915,29 +895,27 @@ export default function FarmApothecary() {
       {loading ? <div className="floatingStatus info">Loading Farm Apothecary...</div> : null}
 
       <ModuleHero
-        eyebrow="Farm Apothecary"
-        title="Track soap, candle, balm, lotion, and infused product batches."
-        description="Create or edit one working batch at a time, then manage materials, production events, finished products, pricing, and inventory from one central workspace."
+        eyebrow="Production"
+        title="Farm Apothecary"
+        description="Track materials, production dates and finished products for each batch."
         icon={Leaf}
         accent="apothecary"
-        className="apothecaryHero"
         actions={[
-          {
-            label: "New Batch",
-            icon: Plus,
-            variant: "primary",
-            onClick: startNewBatch
-          },
           {
             label: "Guide",
             icon: CircleHelp,
             variant: "secondary",
             onClick: () => setShowGuide(true)
-          }
+          },
+          { label: "New Batch", icon: Plus, disabled: busy, onClick: () => resetBatch("Batch Details") }
         ]}
       />
 
-      <section className="hubStatGrid apothecaryStatGrid">
+      <ModuleShortcuts label="Farm Apothecary sections" items={[
+        ["Batches", ClipboardList], ["Batch Details", Leaf], ["Production", FlaskConical], ["Products", PackageCheck]
+      ].map(([label, icon]) => ({ label, icon, pressed: view === label, onClick: () => openView(label) }))} />
+
+      {!editing && <section className="hubStatGrid catalogStats">
         <StatCard
           icon={Leaf}
           label="Active Batches"
@@ -969,142 +947,8 @@ export default function FarmApothecary() {
           sub="ready for sale"
           accent="market"
         />
-      </section>
-
-      <section className="toolGrid compactToolGrid apothecaryModeGrid apothecaryQuickStartGrid">
-        {sectionCards.map((card) => {
-          const Icon = card.icon;
-
-          return (
-            <button
-              className="toolCard compactToolCard clickableToolCard apothecaryModeCard"
-              key={card.title}
-              type="button"
-              onClick={card.action}
-            >
-              <Icon size={22} />
-              <h3>{card.title}</h3>
-              <p>{card.description}</p>
-            </button>
-          );
-        })}
-      </section>
-
-      <section className="workspacePanel compactPanel apothecaryEditorPanel" ref={editorRef}>
-        <div className="workspaceHeader compactPanelHeader">
-          <div>
-            <p className="eyebrow">Working Batch</p>
-            <h3>
-              {mode === "create"
-                ? "Create New Batch"
-                : mode === "edit"
-                  ? `Editing ${batchForm.name || "Saved Batch"}`
-                  : "Select or create a batch"}
-            </h3>
-          </div>
-
-          {mode === "edit" || mode === "create" ? (
-            <div className="apothecaryEditorActions">
-              <button
-                className={`primaryButton compactPrimary ${
-                  hasUnsavedChanges ? "dirtySaveButton" : ""
-                }`}
-                type="button"
-                onClick={saveBatch}
-              >
-                <Save size={15} />
-                {mode === "create" ? "Save Batch" : "Save Changes"}
-              </button>
-
-              <button
-                className="secondaryButton compactButton"
-                type="button"
-                onClick={() => {
-                  setMode("idle");
-                  setSelectedBatchId("");
-                  setBatchForm(blankBatch);
-                  markSaved();
-                }}
-              >
-                Clear
-              </button>
-            </div>
-          ) : null}
-        </div>
-
-        {mode === "select" || mode === "idle" ? (
-          <div className="apothecarySelectPanel">
-            <div className="searchBox compactSearch">
-              <Search size={17} />
-              <input
-                value={batchSearch}
-                onChange={(event) => setBatchSearch(event.target.value)}
-                placeholder="Search saved batches..."
-              />
-            </div>
-
-            <div className="savedList compactSavedList apothecarySavedList">
-              {filteredBatches.length ? (
-                filteredBatches.map((batch) => (
-                  <div
-                    className="savedItem compactSavedItem apothecarySavedItem clickableApothecaryBatch"
-                    key={batch.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => chooseExistingBatch(batch.id)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        chooseExistingBatch(batch.id);
-                      }
-                    }}
-                  >
-                    <div>
-                      <h4>{batch.name}</h4>
-                      <p>
-                        {batch.productType}
-                        {batch.status ? ` • ${batch.status}` : ""}
-                        {batch.actualYield || batch.targetYield
-                          ? ` • ${batch.actualYield || batch.targetYield} ${batch.yieldUnit}`
-                          : ""}
-                      </p>
-                    </div>
-
-                    <div className="itemActions">
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          chooseExistingBatch(batch.id);
-                        }}
-                      >
-                        <Edit3 size={14} />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          removeBatch(batch.id);
-                        }}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="placeholderBox compactPlaceholder">
-                  No saved apothecary batches yet. Use Create New Batch to get started.
-                </div>
-              )}
-            </div>
-          </div>
-        ) : null}
-
-        {hasBatchContext ? (
-          <>
-            <section className="apothecaryWorkingSummary">
+      </section>}
+      {editing && <section className="hubStatGrid catalogStats">
               <StatCard
                 icon={DollarSign}
                 label="Material Cost"
@@ -1136,10 +980,95 @@ export default function FarmApothecary() {
                 sub={getTimingLabel(batchForm.productType)}
                 accent="market"
               />
-            </section>
+            </section>}
 
+      <section className="workspacePanel compactPanel apothecaryEditorPanel" inert={busy}>
+        <div className="workspaceHeader compactPanelHeader">
+          <div>
+            <p className="eyebrow">{editing ? (selectedBatchId ? "Editing batch" : "New batch") : "Directory"}</p>
+            <h3>{editing ? batchForm.name || "Untitled batch" : "Saved batches"}</h3>
+          </div>
+          {editing ? (
+            <div className="apothecaryEditorActions">
+              <button className="secondaryButton compactButton" type="button" onClick={() => resetBatch("Batches")}>
+                {dirty ? "Discard Changes" : "Close"}
+              </button>
+              {!dirty && <button className="primaryButton compactPrimary" type="button" onClick={saveBatch}>
+                <Save size={15} /> {saving ? "Saving…" : "Save Batch"}
+              </button>}
+            </div>
+          ) : dirty && (
+            <button className="secondaryButton compactButton" type="button" onClick={() => openView("Batch Details")}>
+              Resume draft
+            </button>
+          )}
+        </div>
+
+        {!editing ? (
+          <div className="apothecarySelectPanel">
+            <div className="searchBox compactSearch">
+              <Search size={17} />
+              <input
+                value={batchSearch}
+                onChange={(event) => setBatchSearch(event.target.value)}
+                aria-label="Search batches" placeholder="Search batches or materials"
+              />
+            </div>
+
+            <div className="savedList compactSavedList apothecarySavedList">
+              {filteredBatches.length ? (
+                filteredBatches.map((batch) => (
+                  <div
+                    className="savedItem compactSavedItem apothecarySavedItem clickableApothecaryBatch"
+                    key={batch.id}
+                  >
+                    <div>
+                      <h4><button className="savedItemLink" type="button" onClick={() => chooseExistingBatch(batch)}>{batch.name}</button></h4>
+                      <p>
+                        {batch.productType}
+                        {batch.status ? ` • ${batch.status}` : ""}
+                        {batch.actualYield || batch.targetYield
+                          ? ` • ${batch.actualYield || batch.targetYield} ${batch.yieldUnit}`
+                          : ""}
+                      </p>
+                    </div>
+
+                    <div className="itemActions">
+                      <button
+                        type="button"
+                        aria-label={"Edit " + batch.name}
+                        onClick={() => {
+                          chooseExistingBatch(batch);
+                        }}
+                      >
+                        <Edit3 size={14} />
+                      </button>
+
+                      <button
+                        type="button"
+                        aria-label={"Delete " + batch.name}
+                        onClick={() => {
+                          removeBatch(batch.id);
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="placeholderBox compactPlaceholder">
+                  {batchSearch.trim() ? "No batches match your search." : "Choose New Batch to start your first batch."}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : null}
+
+        {editing ? (
+          <>
             <section className="apothecaryFlowGrid compactWorkspace">
-              <div className="workspacePanel compactPanel apothecarySubPanel">
+              <div hidden={view !== "Batch Details"} className="workspacePanel compactPanel apothecarySubPanel">
                 <div className="workspaceHeader compactPanelHeader">
                   <div>
                     <p className="eyebrow">Batch Details</p>
@@ -1294,7 +1223,7 @@ export default function FarmApothecary() {
                 </div>
               </div>
 
-              <div className="workspacePanel compactPanel apothecarySubPanel">
+              <div hidden={view !== "Production"} className="workspacePanel compactPanel apothecarySubPanel">
                 <div className="workspaceHeader compactPanelHeader">
                   <div>
                     <p className="eyebrow">Ingredient & Supply Log</p>
@@ -1323,59 +1252,80 @@ export default function FarmApothecary() {
 
                       {batchForm.materials.map((material, index) => (
                         <div className="apothecaryTableRow" key={material.id || index}>
-                          <input
-                            type="date"
-                            value={material.date}
-                            onChange={(event) => updateMaterial(index, "date", event.target.value)}
-                          />
+                          <label>
+                            <span>Date</span>
+                            <input
+                              type="date"
+                              value={material.date}
+                              onChange={(event) => updateMaterial(index, "date", event.target.value)}
+                            />
+                          </label>
 
-                          <select
-                            value={material.category}
-                            onChange={(event) => updateMaterial(index, "category", event.target.value)}
-                          >
-                            {materialCategories.map((category) => (
-                              <option key={category}>{category}</option>
-                            ))}
-                          </select>
+                          <label>
+                            <span>Category</span>
+                            <select
+                              value={material.category}
+                              onChange={(event) => updateMaterial(index, "category", event.target.value)}
+                            >
+                              {materialCategories.map((category) => (
+                                <option key={category}>{category}</option>
+                              ))}
+                            </select>
+                          </label>
 
-                          <input
-                            value={material.name}
-                            onChange={(event) => updateMaterial(index, "name", event.target.value)}
-                            placeholder="e.g., olive oil, soy wax, jar"
-                          />
+                          <label>
+                            <span>Material</span>
+                            <input
+                              value={material.name}
+                              onChange={(event) => updateMaterial(index, "name", event.target.value)}
+                              placeholder="e.g., olive oil, soy wax, jar"
+                            />
+                          </label>
 
-                          <input
-                            type="number"
-                            step="0.001"
-                            min="0"
-                            value={material.quantity}
-                            onChange={(event) => updateMaterial(index, "quantity", event.target.value)}
-                            placeholder="24"
-                          />
+                          <label>
+                            <span>Qty</span>
+                            <input
+                              type="number"
+                              step="0.001"
+                              min="0"
+                              value={material.quantity}
+                              onChange={(event) => updateMaterial(index, "quantity", event.target.value)}
+                              placeholder="24"
+                            />
+                          </label>
 
-                          <input
-                            value={material.unit}
-                            onChange={(event) => updateMaterial(index, "unit", event.target.value)}
-                            placeholder="oz"
-                          />
+                          <label>
+                            <span>Unit</span>
+                            <input
+                              value={material.unit}
+                              onChange={(event) => updateMaterial(index, "unit", event.target.value)}
+                              placeholder="oz"
+                            />
+                          </label>
 
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={material.cost}
-                            onChange={(event) => updateMaterial(index, "cost", event.target.value)}
-                            onBlur={(event) => updateMaterial(index, "cost", cleanCurrency(event.target.value))}
-                            placeholder="5.25"
-                          />
+                          <label>
+                            <span>Cost</span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={material.cost}
+                              onChange={(event) => updateMaterial(index, "cost", event.target.value)}
+                              onBlur={(event) => updateMaterial(index, "cost", cleanCurrency(event.target.value))}
+                              placeholder="5.25"
+                            />
+                          </label>
 
-                          <input
-                            value={material.supplier}
-                            onChange={(event) => updateMaterial(index, "supplier", event.target.value)}
-                            placeholder="Optional"
-                          />
+                          <label>
+                            <span>Supplier</span>
+                            <input
+                              value={material.supplier}
+                              onChange={(event) => updateMaterial(index, "supplier", event.target.value)}
+                              placeholder="Optional"
+                            />
+                          </label>
 
-                          <button className="iconButton danger" type="button" onClick={() => removeMaterial(index)}>
+                          <button aria-label="Remove material" className="iconButton danger" type="button" onClick={() => removeMaterial(index)}>
                             <Trash2 size={14} />
                           </button>
                         </div>
@@ -1389,7 +1339,7 @@ export default function FarmApothecary() {
                 )}
               </div>
 
-              <div className="workspacePanel compactPanel apothecarySubPanel">
+              <div hidden={view !== "Production"} className="workspacePanel compactPanel apothecarySubPanel">
                 <div className="workspaceHeader compactPanelHeader">
                   <div>
                     <p className="eyebrow">Production Events</p>
@@ -1416,43 +1366,58 @@ export default function FarmApothecary() {
 
                       {batchForm.productionEvents.map((processEvent, index) => (
                         <div className="apothecaryTableRow" key={processEvent.id || index}>
-                          <input
-                            type="date"
-                            value={processEvent.date}
-                            onChange={(event) => updateEvent(index, "date", event.target.value)}
-                          />
+                          <label>
+                            <span>Date</span>
+                            <input
+                              type="date"
+                              value={processEvent.date}
+                              onChange={(event) => updateEvent(index, "date", event.target.value)}
+                            />
+                          </label>
 
-                          <select
-                            value={processEvent.eventType}
-                            onChange={(event) => updateEvent(index, "eventType", event.target.value)}
-                          >
-                            {eventTypes.map((eventType) => (
-                              <option key={eventType}>{eventType}</option>
-                            ))}
-                          </select>
+                          <label>
+                            <span>Event</span>
+                            <select
+                              value={processEvent.eventType}
+                              onChange={(event) => updateEvent(index, "eventType", event.target.value)}
+                            >
+                              {eventTypes.map((eventType) => (
+                                <option key={eventType}>{eventType}</option>
+                              ))}
+                            </select>
+                          </label>
 
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={processEvent.quantity}
-                            onChange={(event) => updateEvent(index, "quantity", event.target.value)}
-                            placeholder="Optional"
-                          />
+                          <label>
+                            <span>Qty</span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={processEvent.quantity}
+                              onChange={(event) => updateEvent(index, "quantity", event.target.value)}
+                              placeholder="Optional"
+                            />
+                          </label>
 
-                          <input
-                            value={processEvent.unit}
-                            onChange={(event) => updateEvent(index, "unit", event.target.value)}
-                            placeholder={batchForm.yieldUnit || "each"}
-                          />
+                          <label>
+                            <span>Unit</span>
+                            <input
+                              value={processEvent.unit}
+                              onChange={(event) => updateEvent(index, "unit", event.target.value)}
+                              placeholder={batchForm.yieldUnit || "each"}
+                            />
+                          </label>
 
-                          <input
-                            value={processEvent.notes}
-                            onChange={(event) => updateEvent(index, "notes", event.target.value)}
-                            placeholder="Process notes"
-                          />
+                          <label>
+                            <span>Notes</span>
+                            <input
+                              value={processEvent.notes}
+                              onChange={(event) => updateEvent(index, "notes", event.target.value)}
+                              placeholder="Process notes"
+                            />
+                          </label>
 
-                          <button className="iconButton danger" type="button" onClick={() => removeEvent(index)}>
+                          <button aria-label="Remove event" className="iconButton danger" type="button" onClick={() => removeEvent(index)}>
                             <Trash2 size={14} />
                           </button>
                         </div>
@@ -1466,7 +1431,7 @@ export default function FarmApothecary() {
                 )}
               </div>
 
-              <div className="workspacePanel compactPanel apothecarySubPanel">
+              <div hidden={view !== "Products"} className="workspacePanel compactPanel apothecarySubPanel">
                 <div className="workspaceHeader compactPanelHeader">
                   <div>
                     <p className="eyebrow">Finished Products</p>
@@ -1483,17 +1448,17 @@ export default function FarmApothecary() {
                       className="secondaryButton compactButton"
                       type="button"
                       onClick={addProductsToProductDirectory}
-                      disabled={!canPushProducts || savingProducts}
+                      disabled={dirty || !canPushProducts || savingProducts}
                     >
                       <ShoppingBag size={15} />
                       {savingProducts ? "Adding..." : "Add to Products"}
                     </button>
 
                     <button
-                      className={`primaryButton compactPrimary ${hasUnsavedChanges ? "dirtySaveButton" : ""}`}
+                      className="primaryButton compactPrimary"
                       type="button"
                       onClick={addProductsToInventory}
-                      disabled={!canPushProducts || savingInventory}
+                      disabled={dirty || !canPushProducts || savingInventory}
                     >
                       <PackageCheck size={15} />
                       {savingInventory ? "Adding..." : "Add to Inventory"}
@@ -1501,6 +1466,7 @@ export default function FarmApothecary() {
                   </div>
                 </div>
 
+                {dirty && batchForm.finishedProducts.length > 0 && <p>Save changes before adding products to pricing or inventory.</p>}
                 {(batchForm.finishedProducts || []).length ? (
                   <div className="apothecaryTableWrap">
                     <div className="apothecaryProductTable apothecaryEditableTable">
@@ -1518,81 +1484,103 @@ export default function FarmApothecary() {
 
                       {batchForm.finishedProducts.map((product, index) => (
                         <div className="apothecaryTableRow" key={product.id || index}>
-                          <input
-                            value={product.name}
-                            onChange={(event) => updateProduct(index, "name", event.target.value)}
-                            placeholder="Lavender Soap Bar"
-                          />
+                          <label>
+                            <span>Product</span>
+                            <input
+                              value={product.name}
+                              onChange={(event) => updateProduct(index, "name", event.target.value)}
+                              placeholder="Lavender Soap Bar"
+                            />
+                          </label>
 
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={product.quantity}
-                            onChange={(event) => updateProduct(index, "quantity", event.target.value)}
-                            placeholder="48"
-                          />
+                          <label>
+                            <span>Qty</span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={product.quantity}
+                              onChange={(event) => updateProduct(index, "quantity", event.target.value)}
+                              placeholder="48"
+                            />
+                          </label>
 
-                          <select
-                            value={product.unit}
-                            onChange={(event) => updateProduct(index, "unit", event.target.value)}
-                          >
-                            {productUnits.map((unit) => (
-                              <option key={unit}>{unit}</option>
-                            ))}
-                          </select>
+                          <label>
+                            <span>Unit</span>
+                            <select
+                              value={product.unit}
+                              onChange={(event) => updateProduct(index, "unit", event.target.value)}
+                            >
+                              {productUnits.map((unit) => (
+                                <option key={unit}>{unit}</option>
+                              ))}
+                            </select>
+                          </label>
 
-                          <select
-                            value={product.costMode || "batchAverage"}
-                            onChange={(event) => updateProduct(index, "costMode", event.target.value)}
-                          >
-                            <option value="batchAverage">Batch average</option>
-                            <option value="manual">Manual per unit</option>
-                          </select>
+                          <label>
+                            <span>Cost mode</span>
+                            <select
+                              value={product.costMode || "batchAverage"}
+                              onChange={(event) => updateProduct(index, "costMode", event.target.value)}
+                            >
+                              <option value="batchAverage">Batch average</option>
+                              <option value="manual">Manual per unit</option>
+                            </select>
+                          </label>
 
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={product.manualCostPerUnit || ""}
-                            onChange={(event) => updateProduct(index, "manualCostPerUnit", event.target.value)}
-                            onBlur={(event) =>
-                              updateProduct(index, "manualCostPerUnit", cleanCurrency(event.target.value))
-                            }
-                            placeholder="0.00"
-                            disabled={(product.costMode || "batchAverage") !== "manual"}
-                          />
+                          <label>
+                            <span>Manual cost</span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={product.manualCostPerUnit || ""}
+                              onChange={(event) => updateProduct(index, "manualCostPerUnit", event.target.value)}
+                              onBlur={(event) =>
+                                updateProduct(index, "manualCostPerUnit", cleanCurrency(event.target.value))
+                              }
+                              placeholder="0.00"
+                              disabled={(product.costMode || "batchAverage") !== "manual"}
+                            />
+                          </label>
 
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={product.retailPrice}
-                            onChange={(event) => updateProduct(index, "retailPrice", event.target.value)}
-                            onBlur={(event) => updateProduct(index, "retailPrice", cleanCurrency(event.target.value))}
-                            placeholder="0.00"
-                          />
+                          <label>
+                            <span>Retail</span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={product.retailPrice}
+                              onChange={(event) => updateProduct(index, "retailPrice", event.target.value)}
+                              onBlur={(event) => updateProduct(index, "retailPrice", cleanCurrency(event.target.value))}
+                              placeholder="0.00"
+                            />
+                          </label>
 
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={product.wholesalePrice}
-                            onChange={(event) => updateProduct(index, "wholesalePrice", event.target.value)}
-                            onBlur={(event) =>
-                              updateProduct(index, "wholesalePrice", cleanCurrency(event.target.value))
-                            }
-                            placeholder="0.00"
-                          />
+                          <label>
+                            <span>Wholesale</span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={product.wholesalePrice}
+                              onChange={(event) => updateProduct(index, "wholesalePrice", event.target.value)}
+                              onBlur={(event) =>
+                                updateProduct(index, "wholesalePrice", cleanCurrency(event.target.value))
+                              }
+                              placeholder="0.00"
+                            />
+                          </label>
 
                           <div className="apothecaryTableCost">
+                            <span className="apothecaryCostLabel">Est. cost</span>
                             <strong>{money(getProductUnitCost(batchForm, product))}</strong>
                             <span>
                               {round(toNumber(product.quantity), 2)} {product.unit}
                             </span>
                           </div>
 
-                          <button className="iconButton danger" type="button" onClick={() => removeProduct(index)}>
+                          <button aria-label="Remove product" className="iconButton danger" type="button" onClick={() => removeProduct(index)}>
                             <Trash2 size={14} />
                           </button>
                         </div>
@@ -1607,7 +1595,7 @@ export default function FarmApothecary() {
               </div>
             </section>
 
-            <section className="workspacePanel compactPanel apothecaryBatchLog">
+            <section hidden={view !== "Batch Details"} className="workspacePanel compactPanel apothecaryBatchLog">
               <div className="workspaceHeader compactPanelHeader">
                 <div>
                   <p className="eyebrow">Batch Log</p>
@@ -1644,7 +1632,8 @@ export default function FarmApothecary() {
 
                 <div>
                   <h4>Products</h4>
-                  {(batchForm.finishedProducts || []).length ? (
+                  {dirty && batchForm.finishedProducts.length > 0 && <p>Save changes before adding products to pricing or inventory.</p>}
+                {(batchForm.finishedProducts || []).length ? (
                     batchForm.finishedProducts.map((product) => (
                       <p key={product.id}>
                         {product.name || "Unnamed product"} • {product.quantity || 0} {product.unit}
@@ -1658,6 +1647,11 @@ export default function FarmApothecary() {
             </section>
           </>
         ) : null}
+        {dirty && <div className="formActions compactActions">
+          <button type="button" className="primaryButton compactPrimary dirtySaveButton" onClick={saveBatch}>
+            <Save size={15} /> {saving ? "Saving…" : "Save Changes"}
+          </button>
+        </div>}
       </section>
 
       {showBackToTop ? (

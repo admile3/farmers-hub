@@ -16033,12 +16033,12 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
 .spicePage :is(label,input,select,textarea,form,.savedItem > div) { min-width:0; max-width:100%; }
 .spicePage :is(.spiceRecipeLibraryTall,.spiceExpandableList) { max-height:55vh; scrollbar-color:#819775 transparent; scrollbar-width:thin; }
 .spicePage .savedItem { flex-wrap:wrap; overflow-wrap:anywhere; }
-:is(.spicePage, .preservedFoodsPage) .formActions:has(> .dirtySaveButton) {
+:is(.spicePage, .preservedFoodsPage, .apothecaryModule) .formActions:has(> .dirtySaveButton) {
   position:sticky; bottom:12px; z-index:4; width:fit-content; max-width:100%;
   background:white; border-radius:24px; padding:4px; box-shadow:0 4px 16px #26372124;
 }
-:is(.spicePage, .preservedFoodsPage) .primaryButton.dirtySaveButton { background:#a84b08 !important; color:white; }
-:is(.spicePage, .preservedFoodsPage) .primaryButton.dirtySaveButton:hover { background:#873b06 !important; }
+:is(.spicePage, .preservedFoodsPage, .apothecaryModule) .primaryButton.dirtySaveButton { background:#a84b08 !important; color:white; }
+:is(.spicePage, .preservedFoodsPage, .apothecaryModule) .primaryButton.dirtySaveButton:hover { background:#873b06 !important; }
 .spicePage .recipeLibraryHeaderTools input[type=search] { flex:1 1 240px; width:auto; }
 .spicePage .savedItem .itemActions button.secondaryButton {
   display:inline-flex; width:auto; align-items:center; gap:5px; padding:0 10px; white-space:nowrap;
@@ -16098,4 +16098,49 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
     overflow:hidden;
     clip-path:inset(50%);
   }
+}
+
+/* Farm Apothecary batch editor */
+.apothecaryModule .apothecaryEditorPanel { grid-template-columns:minmax(0,1fr); overflow:visible; }
+.apothecaryModule [hidden] { display:none !important; }
+.apothecaryModule :is(.workspaceHeader,.apothecaryHeaderActions) { flex-wrap:wrap; gap:10px; }
+.apothecaryModule :is(.workspaceHeader > div,.apothecarySelectPanel,.apothecarySavedItem > div,label,input,select,textarea) { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.apothecaryModule .apothecarySavedList { max-height:55vh; scrollbar-width:thin; scrollbar-color:#819775 transparent; }
+.apothecaryModule .savedItemLink { text-align:left; white-space:normal; overflow-wrap:anywhere; }
+.apothecaryModule .compactSearch { width:min(100%,420px); min-width:0; }
+.apothecaryModule .apothecaryTableWrap { container-type:inline-size; }
+.apothecaryModule .apothecaryTableRow label { display:grid; gap:5px; font-weight:700; font-size:.8rem; }
+.apothecaryModule .apothecaryLogGrid { overflow-wrap:anywhere; }
+@container (min-width: 1010px) {
+  .apothecaryIngredientTable :is(.apothecaryTableHeader,.apothecaryTableRow) {
+    grid-template-columns:145px 174px minmax(140px,1fr) 80px 85px 90px 135px 42px;
+  }
+  .apothecaryProductTable :is(.apothecaryTableHeader,.apothecaryTableRow) {
+    grid-template-columns:minmax(145px,1fr) 72px 92px 154px 106px 90px 100px 98px 42px;
+  }
+  .apothecaryTableRow label > span, .apothecaryCostLabel {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+  }
+}
+@container (max-width: 1009.99px) {
+  .apothecaryModule .apothecaryEditableTable { min-width:0; }
+  .apothecaryModule .apothecaryTableHeader { display:none; }
+  .apothecaryModule .apothecaryTableRow {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    align-items:end; padding:12px; gap:12px;
+  }
+  .apothecaryModule .apothecaryTableRow:nth-child(odd) { background:var(--apothecary-soft); }
+  .apothecaryModule .apothecaryTableRow .iconButton { justify-self:end; }
+}
+@container (min-width: 680px) and (max-width: 1009.99px) {
+  .apothecaryModule .apothecaryTableRow { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .apothecaryModule .apothecaryEventTable .apothecaryTableRow { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@container (max-width: 359px) {
+  .apothecaryModule .apothecaryTableRow { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:760px) {
+  .apothecaryModule .apothecaryEditorPanel { padding:10px; }
+  .apothecaryModule .apothecarySubPanel { padding:10px; }
+  .apothecaryModule .apothecarySubPanel .workspaceHeader { flex-direction:column; align-items:stretch; }
 }
