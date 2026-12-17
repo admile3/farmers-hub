@@ -64,7 +64,7 @@ async function load(i) {
 const rows = await Promise.all([load(0),load(1)])
 const w = new ListWidget()
 w.backgroundColor = new Color("102420")
-w.setPadding(7,16,11,16)
+w.setPadding(5,16,8,16)
 const white="F3FAF6", muted="ABC4BD", mint="87E9B8", gold="FFCA80"
 function label(parent,str,size,color,bold=false) {
   const t=parent.addText(String(str))
@@ -82,12 +82,14 @@ const header=w.addStack()
 header.centerAlignContent()
 label(header,demo?"SAMPLE DATA":"SIGNUPS",12,mint,true)
 if (config.runsInWidget) {
-  header.addSpacer(4)
+  header.addSpacer()
   const refresh = header.addStack()
-  refresh.setPadding(6,9,6,9)
+  refresh.setPadding(7,18,7,18)
+  refresh.backgroundColor = new Color("204139")
+  refresh.cornerRadius = 16
   refresh.url = "scriptable:///run?scriptName="+encodeURIComponent(Script.name())+"&refresh=1"
   const icon = refresh.addImage(SFSymbol.named("arrow.clockwise").image)
-  icon.imageSize = new Size(15,15)
+  icon.imageSize = new Size(18,18)
   icon.tintColor = new Color(mint)
 }
 header.addSpacer()
