@@ -38,3 +38,19 @@ test("preview reads metadata and returns JSON without requiring media content-le
   assert.equal(res["Content-Disposition"], undefined);
   assert.deepEqual(Buffer.from(res.body.data, "base64"), bytes);
 });
+
+test("preview uses the toolkit bucket when Vercel has no runtime bucket setting", async t => {
+  const previous = process.env.VITE_FIREBASE_STORAGE_BUCKET;
+  delete process.env.VITE_FIREBASE_STORAGE_BUCKET;
+  t.after(() => {
+    if (previous === undefined) delete process.env.VITE_FIREBASE_STORAGE_BUCKET;
+    else process.env.VITE_FIREBASE_STORAGE_BUCKET = previous;
+  });
+  const request = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 403 }));
+  const req = { method: "GET", headers: { authorization: "Firebase test.token.value" },
+    query: { uid: "account", id: "permit", key: "a".repeat(36) + ".pdf", bucket: "ignored.test" } };
+  const res = { setHeader() {}, status(n) { this.code = n; return this; }, end() { return this.code; } };
+  assert.equal(await handler(req, res), 403);
+  assert.equal(new URL(request.mock.calls[0].arguments[0]).pathname.split("/")[3],
+    "farmers-hub2026.firebasestorage.app");
+});

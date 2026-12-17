@@ -17,8 +17,9 @@ export default async function handler(req, res) {
   } catch {
     return res.status(400).end();
   }
-  const bucket = process.env.VITE_FIREBASE_STORAGE_BUCKET;
-  if (!bucket) return res.status(503).end();
+  // Vite can load .env.local at build time without exposing it to Vercel functions.
+  // Keep the default fixed server-side so callers cannot redirect credentials.
+  const bucket = process.env.VITE_FIREBASE_STORAGE_BUCKET?.trim() || "farmers-hub2026.firebasestorage.app";
   // Keep each JSON response below the serverless response limit, even after base64 encoding.
   const chunk = 2 * 1024 * 1024;
   const offset = Number(req.query.offset ?? 0);
