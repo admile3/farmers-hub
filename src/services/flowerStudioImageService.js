@@ -34,3 +34,23 @@ export async function uploadFlowerStudioImage({ userId, file, folder }) {
 
   return getDownloadURL(imageRef);
 }
+
+export function arrangementPhotoPath(userId, source) {
+  if (!userId || !source) return "";
+  try {
+    const file = ref(storage, source);
+    if (file.bucket === ref(storage).bucket &&
+        file.fullPath.startsWith(`users/${userId}/flower-studio/arrangements/`)) {
+      return file.fullPath;
+    }
+  } catch {
+    // Legacy image links may not reference Firebase Storage.
+  }
+  return "";
+}
+
+export async function refreshArrangementPhoto(userId, arrangement) {
+  const path = arrangementPhotoPath(userId, arrangement.imagePath) ||
+    arrangementPhotoPath(userId, arrangement.imageUrl);
+  return path ? getDownloadURL(ref(storage, path)) : "";
+}

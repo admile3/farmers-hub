@@ -27,7 +27,7 @@ import ModuleHero from "../components/ModuleHero.jsx";
 import FlowerStudioGuideContent from "../components/FlowerStudioGuideContent.jsx";
 import StatCard from "../components/StatCard.jsx";
 import { addQuantityToMatchedInventoryItem } from "../services/inventoryService.js";
-import { uploadFlowerStudioImage } from "../services/flowerStudioImageService.js";
+import { arrangementPhotoPath, refreshArrangementPhoto, uploadFlowerStudioImage } from "../services/flowerStudioImageService.js";
 import { getZoneFromZip } from "../data/zipZoneLookup.js";
 import { getFlowersForZone, usdaZones } from "../data/flowerZoneLibrary.js";
 import { getFlowerVisualByName } from "../data/flowerVisualDatabase.js";
@@ -117,6 +117,7 @@ const emptyArrangement = {
   containerCost: "",
   imageUrl: "",
   imageSource: "",
+  imagePath: "",
   listInProductDirectory: true,
   stems: []
 };
@@ -205,6 +206,26 @@ export default function FlowerStudio() {
   const [zoneError, setZoneError] = useState("");
   const [selectedLibraryFlowers, setSelectedLibraryFlowers] = useState([]);
   const [previewFlowerVisual, setPreviewFlowerVisual] = useState(null);
+  const [photoRetries, setPhotoRetries] = useState({});
+  function photoKey(item) {
+    return JSON.stringify([user?.uid, item.imageUrl || "", item.imagePath || ""]);
+  }
+
+  function photoUrl(item) {
+    const retry = photoRetries[photoKey(item)];
+    return retry ?? (item.imageUrl || "");
+  }
+
+  async function retryPhoto(item) {
+    const key = photoKey(item);
+    const update = url => setPhotoRetries(prev => ({ ...prev, [key]: url }));
+    const tried = photoRetries[key] !== undefined;
+    update("");
+    if (tried) return;
+    const fresh = await refreshArrangementPhoto(user?.uid, item).catch(() => "");
+    if (fresh) update(fresh);
+  }
+
   const [previewArrangementImage, setPreviewArrangementImage] = useState(null);
   const [generatedArrangementPrompt, setGeneratedArrangementPrompt] = useState("");
   const [promptCopied, setPromptCopied] = useState(false);
@@ -284,6 +305,13 @@ export default function FlowerStudio() {
       setFlowers(savedFlowers);
       setContainers(savedContainers);
       setArrangements(savedArrangements);
+      for (const item of savedArrangements) {
+        if (!item.imageUrl && item.imagePath) {
+          refreshArrangementPhoto(user.uid, item).then(url => {
+            if (url) setPhotoRetries(prev => ({ ...prev, [photoKey(item)]: url }));
+          }).catch(() => {});
+        }
+      }
       setLogs(savedLogs);
     } catch (error) {
       console.error(error);
@@ -869,6 +897,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
       setArrangementForm((current) => ({
         ...current,
         imageUrl,
+        imagePath: arrangementPhotoPath(user.uid, imageUrl),
         imageSource: "uploaded"
       }));
 
@@ -885,6 +914,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
     setArrangementForm((current) => ({
       ...current,
       imageUrl: "",
+      imagePath: "",
       imageSource: ""
     }));
   }
@@ -955,7 +985,8 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
         arrangementForm.containerCost === ""
           ? ""
           : toNumber(arrangementForm.containerCost),
-      imageUrl: arrangementForm.imageUrl || "",
+      imageUrl: photoUrl(arrangementForm) || arrangementForm.imageUrl || "",
+      imagePath: arrangementForm.imagePath || arrangementPhotoPath(user.uid, arrangementForm.imageUrl),
       imageSource: arrangementForm.imageUrl
         ? arrangementForm.imageSource || "uploaded"
         : "",
@@ -1029,6 +1060,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
       containerName: arrangement.containerName || "",
       containerCost: cleanMoney(arrangement.containerCost),
       imageUrl: arrangement.imageUrl || "",
+      imagePath: arrangement.imagePath || "",
       imageSource: arrangement.imageSource || "",
       stems: (arrangement.stems || []).map((line) => ({
         id: makeId("stem"),
@@ -1983,27 +2015,27 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                   </label>
                 </div>
 
-                {arrangementForm.imageUrl ? (
+                {(arrangementForm.imageUrl || arrangementForm.imagePath) ? (
                   <div className="flowerUploadPreview arrangementUploadPreview">
-                    <button
+                    {photoUrl(arrangementForm) && <button
                       type="button"
                       className="flowerUploadedThumbButton"
                       onClick={() =>
                         setPreviewArrangementImage({
-                          path: arrangementForm.imageUrl,
+                          path: photoUrl(arrangementForm),
                           alt: `${arrangementForm.name || "Arrangement"} uploaded image`
                         })
                       }
                     >
                       <img
-                        src={arrangementForm.imageUrl}
+                        src={photoUrl(arrangementForm)} onError={() => retryPhoto(arrangementForm)}
                         alt={`${arrangementForm.name || "Arrangement"} uploaded preview`}
                       />
-                    </button>
+                    </button>}
 
                     <div>
-                      <strong>Arrangement image attached</strong>
-                      <p>This image will appear in the Arrangement Library.</p>
+                      <strong>{photoUrl(arrangementForm) ? "Arrangement photo" : "Photo unavailable"}</strong>
+                      {!photoUrl(arrangementForm) && <p>Try reloading or use Upload Photo to replace it.</p>}
                     </div>
 
                     <button
@@ -2193,20 +2225,20 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                     className="savedItem compactSavedItem arrangementLibraryItem"
                     key={arrangement.id}
                   >
-                    {arrangement.imageUrl ? (
+                    {photoUrl(arrangement) ? (
                       <button
                         className="arrangementLibraryImageButton"
                         type="button"
                         onClick={() =>
                           setPreviewArrangementImage({
-                            path: arrangement.imageUrl,
+                            path: photoUrl(arrangement),
                             alt: `${arrangement.name} arrangement image`
                           })
                         }
                         aria-label={`Preview ${arrangement.name}`}
                       >
                         <img
-                          src={arrangement.imageUrl}
+                          src={photoUrl(arrangement)} onError={() => retryPhoto(arrangement)}
                           alt={`${arrangement.name} arrangement`}
                         />
                       </button>
@@ -2227,7 +2259,7 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
                         {arrangement.retailPrice
                           ? `${money(arrangement.retailPrice)} retail`
                           : "No price"}
-                        {arrangement.imageUrl ? " • Photo saved" : ""}
+                        {(arrangement.imageUrl || arrangement.imagePath) && !photoUrl(arrangement) ? " • Photo unavailable" : ""}
 {arrangement.listInProductDirectory !== false
   ? " • Listed in Product Directory"
   : ""}
