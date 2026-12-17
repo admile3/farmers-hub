@@ -1,3 +1,4 @@
+import { herdStore, saveProcessingBatch } from "../services/herdCloud.js";
 import { useLocation } from "react-router-dom";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { useUnsavedChanges } from "../UnsavedChangesContext.jsx";
@@ -41,11 +42,7 @@ import {
 } from "../services/livestockService.js";
 import {
   calculateAnimalCostBasis,
-  calculateGroupCostBasis,
-  getHerdAnimals,
-  getHerdGroups,
-  saveHerdAnimal,
-  saveHerdGroup
+  calculateGroupCostBasis
 } from "../services/herdService.js";
 import {
   deleteModuleCalendarEventsForRecord,
@@ -251,8 +248,8 @@ function getSourceName(record) {
   return record.name || record.tagId || record.groupName || "Unnamed Source";
 }
 
-function getReadyHerdSources() {
-  const readyAnimals = getHerdAnimals()
+function getReadyHerdSources({ animals, groups, costs }) {
+  const readyAnimals = animals
     .filter((animal) => animal.status === "Ready for Processing")
     .map((animal) => ({
       sourceType: "animal",
@@ -261,11 +258,11 @@ function getReadyHerdSources() {
       species: animal.species || "Other",
       count: 1,
       status: animal.status,
-      costBasis: calculateAnimalCostBasis(animal),
+      costBasis: calculateAnimalCostBasis(animal, costs),
       originalRecord: animal
     }));
 
-  const readyGroups = getHerdGroups()
+  const readyGroups = groups
     .filter((group) => group.status === "Ready for Processing")
     .map((group) => ({
       sourceType: "group",
@@ -274,7 +271,7 @@ function getReadyHerdSources() {
       species: group.species || "Other",
       count: toNumber(group.currentCount || group.startingCount) || 1,
       status: group.status,
-      costBasis: calculateGroupCostBasis(group),
+      costBasis: calculateGroupCostBasis(group, costs),
       originalRecord: group
     }));
 
@@ -382,6 +379,8 @@ function getStatusVariant(status) {
 export default function ButcherBoard() {
   const { user, loginWithGoogle } = useAuth();
 
+  const herd = useMemo(() => user && herdStore(user.uid), [user?.uid]);
+  const [herdError, setHerdError] = useState(false);
   const [batches, setBatches] = useState([]);
   const [readySources, setReadySources] = useState([]);
   const [selectedSourceIds, setSelectedSourceIds] = useState([]);
@@ -449,7 +448,13 @@ export default function ButcherBoard() {
     try {
       const loaded = await getLivestockBatches(user.uid);
       setBatches((loaded || []).map(normalizeBatch));
-      setReadySources(getReadyHerdSources());
+      try {
+        setReadySources(getReadyHerdSources(await herd.refresh()));
+        setHerdError(false);
+      } catch {
+        setReadySources([]);
+        setHerdError(true);
+      }
     } catch (error) {
       console.error(error);
       showToast({
@@ -577,48 +582,6 @@ export default function ButcherBoard() {
     }));
   }
 
-  async function updateHerdStatuses(batch, status) {
-    if (!batch.sourceRecords?.length) return;
-
-    batch.sourceRecords.forEach((source) => {
-      if (source.sourceType === "animal") {
-        const animal = getHerdAnimals().find((item) => item.id === source.sourceId);
-        if (animal) {
-          saveHerdAnimal({
-            ...animal,
-            status,
-            notes: [
-              animal.notes || "",
-              status === "Processing"
-                ? `Moved to Butcher Board batch ${batch.name}.`
-                : `Processed through Butcher Board batch ${batch.name}.`
-            ]
-              .filter(Boolean)
-              .join("\n")
-          });
-        }
-      }
-
-      if (source.sourceType === "group") {
-        const group = getHerdGroups().find((item) => item.id === source.sourceId);
-        if (group) {
-          saveHerdGroup({
-            ...group,
-            status,
-            notes: [
-              group.notes || "",
-              status === "Processing"
-                ? `Moved to Butcher Board batch ${batch.name}.`
-                : `Processed through Butcher Board batch ${batch.name}.`
-            ]
-              .filter(Boolean)
-              .join("\n")
-          });
-        }
-      }
-    });
-  }
-
   function cleanBatchForSave() {
     return {
       ...batchForm,
@@ -675,7 +638,10 @@ export default function ButcherBoard() {
     try {
       let savedId = cleanBatch.id || selectedBatchId;
 
-      if (savedId) {
+      if (cleanBatch.sourceMode === "herd" && cleanBatch.sourceRecords?.length) {
+        savedId = await saveProcessingBatch(herd, user.uid, savedId, cleanBatch);
+        setSelectedBatchId(savedId);
+      } else if (savedId) {
         await updateLivestockBatch(user.uid, savedId, cleanBatch);
       } else {
         savedId = await createLivestockBatch(user.uid, cleanBatch);
@@ -693,17 +659,6 @@ export default function ButcherBoard() {
       });
 
       await syncModuleCalendarEvents(user.uid, getButcherBoardCalendarEvents(nextBatch));
-
-      if (nextBatch.sourceMode === "herd") {
-        await updateHerdStatuses(
-          nextBatch,
-          nextBatch.status === "Processed" ||
-            nextBatch.status === "Products Built" ||
-            nextBatch.status === "Inventory Added"
-            ? "Processed"
-            : "Processing"
-        );
-      }
 
       setSelectedBatchId(savedId);
       setBatchForm(nextBatch);
@@ -1114,6 +1069,7 @@ export default function ButcherBoard() {
         ]}
       />
 
+      {herdError && <p role="alert">Herd records could not load. Refresh the Ready Queue before using linked batches.</p>}
       <ModuleShortcuts label="Butcher Board sections" items={[
         ["Batches", ClipboardList], ["Ready Queue", Beef], ["Batch Details", Edit3], ["Cuts & Costs", Scale]
       ].map(([label, icon]) => ({ label, icon, pressed: view === label, onClick: () => openView(label) }))} />
@@ -1129,7 +1085,7 @@ export default function ButcherBoard() {
         <StatCard
           icon={Beef}
           label="Ready Queue"
-          value={loading ? "..." : summary.readyQueue}
+          value={herdError ? "—" : loading ? "..." : summary.readyQueue}
           sub="from Herd Tracker"
           accent="orders"
         />

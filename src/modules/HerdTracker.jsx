@@ -1,3 +1,5 @@
+import { useAuth } from "../AuthContext.jsx";
+import { herdStore } from "../services/herdCloud.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUnsavedChanges } from "../UnsavedChangesContext.jsx";
@@ -42,9 +44,6 @@ import {
   HERD_SPECIES_OPTIONS,
   HERD_STATUS_OPTIONS,
   HERD_TAG_TYPE_OPTIONS,
-  addHerdEvent,
-  addHerdGroupEvent,
-  addHerdInputAllocation,
   calculateAllocatedCostForTarget,
   calculateAnimalCostBasis,
   calculateGroupCostBasis,
@@ -55,20 +54,8 @@ import {
   calculateInputCostUnitCost,
   getAnimalDescendantIds,
   getAnimalOffspring,
-  deleteHerdAnimal,
-  deleteHerdGroup,
-  deleteHerdInputCost,
-  getHerdAnimals,
-  getHerdGroups,
-  getHerdInputCosts,
   getInputCostAllocationStatus,
   getInputCostAllocationsForTarget,
-  removeHerdEvent,
-  removeHerdGroupEvent,
-  removeHerdInputAllocation,
-  saveHerdAnimal,
-  saveHerdGroup,
-  saveHerdInputCost,
   wouldCreateCircularPedigree
 } from "../services/herdService";
 
@@ -344,6 +331,28 @@ function useRecordDraft(initial) {
 
 export default function HerdTracker() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const store = useMemo(() => user && herdStore(user.uid), [user?.uid]);
+  const [cloud, setCloud] = useState("loading");
+  const [writing, setWriting] = useState(false);
+  const [failure, setFailure] = useState("");
+
+  async function change(action, ...args) {
+    setFailure("");
+    setWriting(true);
+    try {
+      const result = await store.change(draft => draft[action](...args));
+      loadData();
+      return result;
+    } catch (error) {
+      setFailure(error.message.startsWith("Herd changed") ?
+        "Another device changed this herd. Copy your edits, then refresh the page before retrying." :
+        "Firebase could not save this change. Check your connection and try again.");
+      throw error;
+    } finally {
+      setWriting(false);
+    }
+  }
   const extraForm = useRef(null);
 
   function jumpToHistory() {
@@ -392,8 +401,8 @@ export default function HerdTracker() {
   const dirty = editing && (recordDirty || extraDirty);
   const { isDirty, markUnsaved, markSaved } = useUnsavedChanges();
   const pendingSave = useRef();
-  pendingSave.current = () => {
-    if (recordDirty && !saveRecord()) return false;
+  pendingSave.current = async () => {
+    if (recordDirty && !(await saveRecord())) return false;
     if (!extraDirty) return true;
     return saveExtra();
   };
@@ -409,14 +418,14 @@ export default function HerdTracker() {
     return saveInputCost();
   }
 
-  function saveExtra(event) {
+  async function saveExtra(event) {
     event?.preventDefault();
-    if (event && recordDirty && !saveRecord()) return false;
+    if (event && recordDirty && !(await saveRecord())) return false;
     try {
-      if (activeView === "costs") return saveInputAllocation();
-      return activeView === "animals" ? saveAnimalEvent() : saveGroupEvent();
+      if (activeView === "costs") return await saveInputAllocation();
+      return await (activeView === "animals" ? saveAnimalEvent() : saveGroupEvent());
     } catch {
-      showToast({ variant: "error", title: "Could not save", message: "Check browser storage and try again." });
+      showToast({ variant: "error", title: "Could not save", message: "Check your connection and try again." });
       return false;
     }
   }
@@ -455,14 +464,27 @@ export default function HerdTracker() {
   }
 
   function loadData() {
-    setAnimals(getHerdAnimals());
-    setGroups(getHerdGroups());
-    setInputCosts(getHerdInputCosts());
+    const { animals, groups, costs } = store.read();
+    setAnimals(animals);
+    setGroups(groups);
+    setInputCosts(costs);
+  }
+
+  async function refresh() {
+    setCloud("loading");
+    try {
+      await store.refresh();
+      loadData();
+      setCloud("ready");
+      setFailure("");
+    } catch {
+      setCloud("error");
+    }
   }
 
   useEffect(() => {
-    loadData();
-  }, []);
+    if (store) refresh();
+  }, [store]);
 
   const selectedAnimal = useMemo(() => {
     return animals.find((animal) => animal.id === selectedAnimalId) || null;
@@ -790,7 +812,7 @@ export default function HerdTracker() {
     }));
   }
 
-  function saveAnimal(event) {
+  async function saveAnimal(event) {
     event?.preventDefault?.();
 
     if (!animalForm.tagId.trim() && !animalForm.name.trim()) {
@@ -820,7 +842,7 @@ export default function HerdTracker() {
     setAnimalSaveError(false);
 
     try {
-      const savedAnimal = saveHerdAnimal({
+      const savedAnimal = await change("saveHerdAnimal", {
         ...animalForm,
         id: selectedAnimalId || animalForm.id,
         tagId: animalForm.tagId.trim(),
@@ -848,7 +870,6 @@ export default function HerdTracker() {
         notes: animalForm.notes.trim()
       });
 
-      loadData();
       setSelectedAnimalId(savedAnimal.id);
       loadAnimalDraft({
         ...savedAnimal,
@@ -882,7 +903,7 @@ export default function HerdTracker() {
     }
   }
 
-  function saveGroup(event) {
+  async function saveGroup(event) {
     event?.preventDefault?.();
 
     if (!groupForm.name.trim()) {
@@ -899,7 +920,7 @@ export default function HerdTracker() {
     setGroupSaveError(false);
 
     try {
-      const savedGroup = saveHerdGroup({
+      const savedGroup = await change("saveHerdGroup", {
         ...groupForm,
         id: selectedGroupId || groupForm.id,
         name: groupForm.name.trim(),
@@ -910,7 +931,6 @@ export default function HerdTracker() {
         notes: groupForm.notes.trim()
       });
 
-      loadData();
       setSelectedGroupId(savedGroup.id);
       loadGroupDraft({
         ...savedGroup,
@@ -944,7 +964,7 @@ export default function HerdTracker() {
     }
   }
 
-  function saveInputCost(event) {
+  async function saveInputCost(event) {
     event?.preventDefault?.();
 
     if (!inputCostForm.name.trim()) {
@@ -971,7 +991,7 @@ export default function HerdTracker() {
     setInputCostSaveError(false);
 
     try {
-      const savedInputCost = saveHerdInputCost({
+      const savedInputCost = await change("saveHerdInputCost", {
         ...inputCostForm,
         id: selectedInputCostId || inputCostForm.id,
         name: inputCostForm.name.trim(),
@@ -981,7 +1001,6 @@ export default function HerdTracker() {
         notes: inputCostForm.notes.trim()
       });
 
-      loadData();
       setSelectedInputCostId(savedInputCost.id);
       loadInputCostDraft({
         ...savedInputCost,
@@ -1060,7 +1079,7 @@ export default function HerdTracker() {
     });
   }
 
-  function confirmDelete() {
+  async function confirmDelete() {
     if (!deleteTarget) return;
     if (editing && recordDirty) {
       setDeleteTarget(null);
@@ -1069,8 +1088,7 @@ export default function HerdTracker() {
     }
 
     if (deleteTarget.type === "animal") {
-      deleteHerdAnimal(deleteTarget.id);
-      loadData();
+      await change("deleteHerdAnimal", deleteTarget.id);
 
       if (selectedAnimalId === deleteTarget.id) {
         setEditing(false);
@@ -1084,8 +1102,7 @@ export default function HerdTracker() {
     }
 
     if (deleteTarget.type === "group") {
-      deleteHerdGroup(deleteTarget.id);
-      loadData();
+      await change("deleteHerdGroup", deleteTarget.id);
 
       if (selectedGroupId === deleteTarget.id) {
         setEditing(false);
@@ -1099,8 +1116,7 @@ export default function HerdTracker() {
     }
 
     if (deleteTarget.type === "inputCost") {
-      deleteHerdInputCost(deleteTarget.id);
-      loadData();
+      await change("deleteHerdInputCost", deleteTarget.id);
 
       if (selectedInputCostId === deleteTarget.id) {
         setEditing(false);
@@ -1114,8 +1130,7 @@ export default function HerdTracker() {
     }
 
     if (deleteTarget.type === "inputAllocation") {
-      const updatedInputCost = removeHerdInputAllocation(selectedInputCostId, deleteTarget.id);
-      loadData();
+      const updatedInputCost = await change("removeHerdInputAllocation", selectedInputCostId, deleteTarget.id);
 
       if (updatedInputCost) {
         loadInputCostDraft({
@@ -1133,8 +1148,7 @@ export default function HerdTracker() {
     }
 
     if (deleteTarget.type === "animalEvent") {
-      const updatedAnimal = removeHerdEvent(selectedAnimalId, deleteTarget.id);
-      loadData();
+      const updatedAnimal = await change("removeHerdEvent", selectedAnimalId, deleteTarget.id);
 
       if (updatedAnimal) {
         loadAnimalDraft({
@@ -1152,8 +1166,7 @@ export default function HerdTracker() {
     }
 
     if (deleteTarget.type === "groupEvent") {
-      const updatedGroup = removeHerdGroupEvent(selectedGroupId, deleteTarget.id);
-      loadData();
+      const updatedGroup = await change("removeHerdGroupEvent", selectedGroupId, deleteTarget.id);
 
       if (updatedGroup) {
         loadGroupDraft({
@@ -1173,7 +1186,7 @@ export default function HerdTracker() {
     setDeleteTarget(null);
   }
 
-  function saveAnimalEvent(event) {
+  async function saveAnimalEvent(event) {
     event?.preventDefault?.();
 
     if (!selectedAnimalId) {
@@ -1199,7 +1212,7 @@ export default function HerdTracker() {
       return false;
     }
 
-    const updatedAnimal = addHerdEvent(selectedAnimalId, {
+    const updatedAnimal = await change("addHerdEvent", selectedAnimalId, {
       ...eventForm,
       description: eventForm.description.trim(),
       cost: cleanCurrency(eventForm.cost),
@@ -1207,7 +1220,6 @@ export default function HerdTracker() {
       weight: cleanNumber(eventForm.weight, 2)
     });
 
-    loadData();
 
     if (!updatedAnimal) throw new Error("Record unavailable");
     loadAnimalDraft({
@@ -1226,7 +1238,7 @@ export default function HerdTracker() {
     return true;
   }
 
-  function saveGroupEvent(event) {
+  async function saveGroupEvent(event) {
     event?.preventDefault?.();
 
     if (!selectedGroupId) {
@@ -1247,7 +1259,7 @@ export default function HerdTracker() {
       return false;
     }
 
-    const updatedGroup = addHerdGroupEvent(selectedGroupId, {
+    const updatedGroup = await change("addHerdGroupEvent", selectedGroupId, {
       ...eventForm,
       description: eventForm.description.trim(),
       cost: cleanCurrency(eventForm.cost),
@@ -1255,7 +1267,6 @@ export default function HerdTracker() {
       weight: cleanNumber(eventForm.weight, 2)
     });
 
-    loadData();
 
     if (!updatedGroup) throw new Error("Record unavailable");
     loadGroupDraft({
@@ -1274,7 +1285,7 @@ export default function HerdTracker() {
     return true;
   }
 
-  function saveInputAllocation(event) {
+  async function saveInputAllocation(event) {
     event?.preventDefault?.();
 
     if (!selectedInputCostId) {
@@ -1304,14 +1315,13 @@ export default function HerdTracker() {
       return false;
     }
 
-    const updatedInputCost = addHerdInputAllocation(selectedInputCostId, {
+    const updatedInputCost = await change("addHerdInputAllocation", selectedInputCostId, {
       ...allocationForm,
       amount: cleanCurrency(allocationForm.amount),
       quantityUsed: cleanNumber(allocationForm.quantityUsed, 2),
       notes: allocationForm.notes.trim()
     });
 
-    loadData();
 
     if (!updatedInputCost) throw new Error("Record unavailable");
     loadInputCostDraft({
@@ -1342,17 +1352,16 @@ export default function HerdTracker() {
     return group ? group.name || "Unnamed Group" : "Group not found";
   }
 
-  function markAnimalReady(animal) {
+  async function markAnimalReady(animal) {
     if (dirty) {
       showToast({ variant: "warning", title: "Save changes first", message: "Save the record and any timeline changes before marking it ready." });
       return;
     }
-    const updatedAnimal = saveHerdAnimal({
+    const updatedAnimal = await change("saveHerdAnimal", {
       ...animal,
       status: "Ready for Processing"
     });
 
-    loadData();
     setSelectedAnimalId(updatedAnimal.id);
     loadAnimalDraft({
       ...updatedAnimal,
@@ -1367,17 +1376,16 @@ export default function HerdTracker() {
     });
   }
 
-  function markGroupReady(group) {
+  async function markGroupReady(group) {
     if (dirty) {
       showToast({ variant: "warning", title: "Save changes first", message: "Save the record and any timeline changes before marking it ready." });
       return;
     }
-    const updatedGroup = saveHerdGroup({
+    const updatedGroup = await change("saveHerdGroup", {
       ...group,
       status: "Ready for Processing"
     });
 
-    loadData();
     setSelectedGroupId(updatedGroup.id);
     loadGroupDraft({
       ...updatedGroup,
@@ -1506,7 +1514,7 @@ export default function HerdTracker() {
       {
         label: "Ready for Butcher Board",
         icon: CalendarDays,
-        onClick: () => markAnimalReady(animal)
+        onClick: () => markAnimalReady(animal).catch(() => false)
       },
       {
         divider: true
@@ -1530,7 +1538,7 @@ export default function HerdTracker() {
       {
         label: "Ready for Butcher Board",
         icon: CalendarDays,
-        onClick: () => markGroupReady(group)
+        onClick: () => markGroupReady(group).catch(() => false)
       },
       {
         divider: true
@@ -1566,8 +1574,18 @@ export default function HerdTracker() {
   const currentTimeline =
     activeView === "animals" ? selectedAnimal?.events || [] : selectedGroup?.events || [];
 
+  if (cloud !== "ready") return (
+    <section className="workspacePanel" role="status">
+      {cloud === "loading" ? "Loading herd records…" : <>
+        <p>Could not load herd records from Firebase. Check your connection and access.</p>
+        <button className="primaryButton" onClick={refresh}>Try again</button>
+      </>}
+    </section>
+  );
+
   return (
-    <div className="modulePage herdTrackerModule">
+    <div className="modulePage herdTrackerModule" inert={writing || undefined} aria-busy={writing}>
+      {failure && <p role="alert" className="cloudNotice">{failure}</p>}
       <ModuleHero
         eyebrow="Production"
         accent="herd"
@@ -1730,7 +1748,7 @@ export default function HerdTracker() {
             label: "Refresh",
             icon: RefreshCw,
             variant: "secondary",
-            onClick: loadData
+            onClick: refresh
           }
         ]}
         toolbar={
@@ -2592,7 +2610,7 @@ export default function HerdTracker() {
 
               <div className="livestockCalculatedField">
                 <span>Current Cost Basis</span>
-                <strong>{money(calculateAnimalCostBasis(animalForm))}</strong>
+                <strong>{money(calculateAnimalCostBasis(animalForm, inputCosts))}</strong>
               </div>
 
               <FormField label="Notes" fullWidth>
@@ -2618,7 +2636,7 @@ export default function HerdTracker() {
                   <button
                     className="secondaryButton compactButton"
                     type="button"
-                    onClick={() => markAnimalReady(selectedAnimal)}
+                    onClick={() => markAnimalReady(selectedAnimal).catch(() => false)}
                   >
                     <CalendarDays size={15} />
                     Ready for Butcher Board
@@ -2780,7 +2798,7 @@ export default function HerdTracker() {
 
               <div className="livestockCalculatedField">
                 <span>Current Cost Basis</span>
-                <strong>{money(calculateGroupCostBasis(groupForm))}</strong>
+                <strong>{money(calculateGroupCostBasis(groupForm, inputCosts))}</strong>
               </div>
 
               <FormField label="Notes" fullWidth>
@@ -2806,7 +2824,7 @@ export default function HerdTracker() {
                   <button
                     className="secondaryButton compactButton"
                     type="button"
-                    onClick={() => markGroupReady(selectedGroup)}
+                    onClick={() => markGroupReady(selectedGroup).catch(() => false)}
                   >
                     <CalendarDays size={15} />
                     Ready for Butcher Board
@@ -3064,7 +3082,7 @@ export default function HerdTracker() {
         confirmLabel="Delete"
         confirmVariant="danger"
         cancelLabel="Cancel"
-        onConfirm={confirmDelete}
+        onConfirm={() => confirmDelete().catch(() => setDeleteTarget(null))}
         onCancel={() => setDeleteTarget(null)}
       />
 

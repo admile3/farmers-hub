@@ -16249,3 +16249,7 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
 @media(min-width:1351px) {
   .herdTrackerModule .farmhubWorkspaceActions:has(.herdJump) { display:none; }
 }
+
+.legacyImport { margin-bottom:16px; }
+.legacyImport button { margin:4px 8px 4px 0; }
+.cloudNotice { position:sticky; top:8px; z-index:10; background:#fff5df; color:#783e10; padding:12px; border-radius:12px; }

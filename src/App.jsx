@@ -1,3 +1,5 @@
+import { usePreferences } from "./WorkspacePreferences.jsx";
+import LegacyImport from "./components/LegacyImport.jsx";
 import { useEffect, useMemo, useState } from "react";
 import {
   Archive,
@@ -1048,15 +1050,12 @@ const navigationGroups = [
 ];
 
 function ModuleGroups({ pathname, uid }) {
-  const storageKey = "toolkitNav_" + (uid || "guest");
-  const [collapsed, setCollapsed] = useState(() =>
-    (localStorage.getItem(storageKey) || "").split("|").filter(Boolean)
-  );
+  const { values, setPreference } = usePreferences();
+  const collapsed = values.collapsed || [];
   function toggle(label) {
     const next = collapsed.includes(label)
       ? collapsed.filter(item => item !== label) : [...collapsed, label];
-    setCollapsed(next);
-    localStorage.setItem(storageKey, next.join("|"));
+    setPreference("collapsed", next);
   }
   return navigationGroups.map(([label, paths]) => {
     const expanded = !collapsed.includes(label);
@@ -1085,47 +1084,29 @@ function AppShell({ children }) {
 
   const location = useLocation();
   const [mobileModulesOpen, setMobileModulesOpen] = useState(false);
-  const [sidebarHidden, setSidebarHidden] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return window.localStorage.getItem("marketVendorSidebarHidden") === "true";
-  });
-
-  const densityKey = "toolkitDensity_" + (user?.uid || "guest");
-  const [deviceDensity, setDeviceDensity] = useState(() => localStorage.getItem(densityKey));
-  useEffect(() => {
-    const syncDensity = () => setDeviceDensity(localStorage.getItem(densityKey));
-    syncDensity();
-    window.addEventListener("toolkitDensityChanged", syncDensity);
-    return () => window.removeEventListener("toolkitDensityChanged", syncDensity);
-  }, [densityKey]);
-  const compact = (deviceDensity || accountProfile?.settings?.dashboardDensity) === "compact";
+  const { values, setPreference } = usePreferences();
+  const sidebarHidden = values.sidebarHidden === true;
+  const setSidebarHidden = hidden => setPreference("sidebarHidden", hidden);
+  const compact = values.density === "compact";
   const densityClass = compact ? "compactDensity" : "comfortableDensity";
 
   function toggleDensity() {
     const next = compact ? "comfortable" : "compact";
-    localStorage.setItem(densityKey, next);
-    setDeviceDensity(next);
+    setPreference("density", next);
   }
 
   const currentTitle = getCurrentModuleTitle(location.pathname);
   useEffect(() => {
     if (!user?.uid || !modules.some(item => item.path === location.pathname)) return;
-    const key = "toolkitRecent_" + user.uid;
-    const paths = (localStorage.getItem(key) || "").split(",").filter(Boolean);
-    localStorage.setItem(key, [...new Set([location.pathname, ...paths])].slice(0, 4).join(","));
+    const paths = values.recent || [];
+    if (paths[0] !== location.pathname) {
+      setPreference("recent", [...new Set([location.pathname, ...paths])].slice(0, 4));
+    }
   }, [user?.uid, location.pathname]);
 
   useEffect(() => {
     setMobileModulesOpen(false);
   }, [location.pathname]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    window.localStorage.setItem(
-      "marketVendorSidebarHidden",
-      sidebarHidden ? "true" : "false"
-    );
-  }, [sidebarHidden]);
 
   if (authLoading || accountLoading) {
     return (
@@ -1183,7 +1164,7 @@ function AppShell({ children }) {
           <div className="sidebarViewControls">
             <button type="button" className="appSidebarHideButton"
               aria-pressed={compact} onClick={toggleDensity}
-              title="Toggle compact spacing on this device">
+              title="Toggle compact spacing for your account">
               {compact && <span aria-hidden="true">✓</span>} Compact
             </button>
             <button
@@ -1242,7 +1223,11 @@ function AppShell({ children }) {
         </button>
       ) : null}
 
-      <main className="main modernMain">{children}</main>
+      <main className="main modernMain">
+        {user && accountProfile && ["/", "/account-settings", "/herd-tracker", "/butcherboard", "/baking-planner"].includes(location.pathname) &&
+          <LegacyImport GuardedLink={GuardedLink} user={user} path={location.pathname} />}
+        {children}
+      </main>
     </div>
   );
 }

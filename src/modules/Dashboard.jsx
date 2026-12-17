@@ -1,3 +1,4 @@
+import { usePreferences } from "../WorkspacePreferences.jsx";
 import MarketDay from "../components/MarketDay";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -225,10 +226,6 @@ const DEFAULT_DASHBOARD_STAT_KEYS = [
   "openTasks"
 ];
 
-function getDashboardStatStorageKey(userId) {
-  return userId ? `dashboardStatCards_${userId}` : "dashboardStatCards_guest";
-}
-
 function normalizeDashboardStatKeys(savedKeys, availableKeys, fallbackToDefaults = true) {
   const unique = Array.isArray(savedKeys)
     ? savedKeys.filter((key, index, array) => (
@@ -318,11 +315,9 @@ export default function Dashboard({
 
   const [showWelcomePricing, setShowWelcomePricing] = useState(true);
   const [search, setSearch] = useState("");
-  const pinKey = "toolkitPins_" + user?.uid;
-  const readPaths = key => (localStorage.getItem(key) || "").split(",").filter(Boolean);
-  const [pins, setPins] = useState(() => readPaths(pinKey));
-  useEffect(() => setPins(readPaths(pinKey)), [pinKey]);
-  const recent = user ? readPaths("toolkitRecent_" + user.uid) : [];
+  const { values, setPreference } = usePreferences();
+  const pins = values.pins || [];
+  const recent = values.recent || [];
   const shortcuts = [...new Set([...pins, ...recent, "/sales", "/orders", "/market-prep", "/pricing"])]
     .map(path => modules.find(item => item.path === path)).filter(Boolean).slice(0, 4);
   const matches = modules.filter(item =>
@@ -330,7 +325,10 @@ export default function Dashboard({
   );
   const [showGuide, setShowGuide] = useState(false);
   const [showStatPicker, setShowStatPicker] = useState(false);
-  const [selectedStatKeys, setSelectedStatKeys] = useState(DEFAULT_DASHBOARD_STAT_KEYS);
+  const selectedStatKeys = values.stats || DEFAULT_DASHBOARD_STAT_KEYS;
+  function setSelectedStatKeys(next) {
+    setPreference("stats", typeof next === "function" ? next(selectedStatKeys) : next);
+  }
   const [dashboardData, setDashboardData] = useState({
     spiceRecipes: [],
     bakingRecipes: [],
@@ -343,55 +341,6 @@ export default function Dashboard({
   const shouldShowWelcomePricing =
     !authLoading && !accountLoading && !user && showWelcomePricing;
 
-
-  useEffect(() => {
-    const availableKeys = [
-      "customers",
-      "trialDays",
-      "savedRecipes",
-      "upcomingPermits",
-      "openTasks",
-      "spiceRecipes",
-      "bakingRecipes",
-      "lists",
-      "permitRecords",
-      "recentActivity",
-      "bakingPlanner",
-      "butcherBoard",
-      "calendar",
-      "farmApothecary",
-      "flowerStudio",
-      "herdTracker",
-      "inventory",
-      "marketPrep",
-      "orders",
-      "plantingScheduler",
-      "preservedFoods",
-      "productsPricing",
-      "sales",
-      "thermalPrinter"
-    ];
-    const storageKey = getDashboardStatStorageKey(user?.uid || "guest");
-
-    try {
-      const saved = window.localStorage.getItem(storageKey);
-      const parsed = saved ? JSON.parse(saved) : null;
-      setSelectedStatKeys(normalizeDashboardStatKeys(parsed, availableKeys));
-    } catch (error) {
-      console.warn("Could not load dashboard stat card preferences:", error);
-      setSelectedStatKeys(normalizeDashboardStatKeys(DEFAULT_DASHBOARD_STAT_KEYS, availableKeys));
-    }
-  }, [user?.uid]);
-
-  useEffect(() => {
-    const storageKey = getDashboardStatStorageKey(user?.uid || "guest");
-
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(selectedStatKeys));
-    } catch (error) {
-      console.warn("Could not save dashboard stat card preferences:", error);
-    }
-  }, [selectedStatKeys, user?.uid]);
 
   useEffect(() => {
     async function loadDashboardData() {
@@ -901,7 +850,7 @@ export default function Dashboard({
                 <p className="eyebrow">Dashboard Stats</p>
                 <h3>Choose up to 5 stat cards</h3>
                 <p className="dashboardStatPickerHint">
-                  Pick the cards that match the modules you actually use. Your choices are saved on this device.
+                  Pick the cards that match the modules you actually use. Your choices are saved to your account.
                 </p>
               </div>
 
@@ -1136,8 +1085,7 @@ export default function Dashboard({
                   title="Pin up to four tools" onClick={() => {
                     const next = pins.includes(module.path)
                       ? pins.filter(path => path !== module.path) : [...pins, module.path];
-                    localStorage.setItem(pinKey, next.join(","));
-                    setPins(next);
+                    setPreference("pins", next);
                   }}>{pins.includes(module.path) ? "★" : "☆"}</button>}
               </div>
             );

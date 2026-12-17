@@ -33,7 +33,9 @@ export function AuthProvider({ children }) {
   const [accountLoading, setAccountLoading] = useState(false);
 
   useEffect(() => {
+    let generation = 0;
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      const request = ++generation;
       setUser(firebaseUser);
 
       if (!firebaseUser) {
@@ -48,11 +50,13 @@ export function AuthProvider({ children }) {
 
       try {
         const profile = await getOrCreateAccountProfile(firebaseUser);
+        if (request !== generation) return;
         const access = getAccessStatus(profile);
 
         setAccountProfile(profile);
         setAccessStatus(access);
       } catch (error) {
+        if (request !== generation) return;
         console.error("Could not load account profile:", error);
 
         setAccountProfile(null);
@@ -63,12 +67,14 @@ export function AuthProvider({ children }) {
           isExpired: false
         });
       } finally {
-        setAccountLoading(false);
-        setAuthLoading(false);
+        if (request === generation) {
+          setAccountLoading(false);
+          setAuthLoading(false);
+        }
       }
     });
 
-    return () => unsubscribe();
+    return () => { generation++; unsubscribe(); };
   }, []);
 
   async function loginWithGoogle() {
@@ -106,6 +112,7 @@ export function AuthProvider({ children }) {
 
     try {
       const profile = await getOrCreateAccountProfile(user);
+      if (auth.currentUser?.uid !== user.uid) return null;
       const access = getAccessStatus(profile);
 
       setAccountProfile(profile);
@@ -116,7 +123,7 @@ export function AuthProvider({ children }) {
       console.error("Could not refresh account profile:", error);
       return null;
     } finally {
-      setAccountLoading(false);
+      if (auth.currentUser?.uid === user.uid) setAccountLoading(false);
     }
   }
 

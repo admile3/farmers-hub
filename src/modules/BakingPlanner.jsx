@@ -24,7 +24,7 @@ import {
   Cloud,
   Package
 } from "lucide-react";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getDocFromServer, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../AuthContext.jsx";
 import { useUnsavedChanges } from "../UnsavedChangesContext.jsx";
@@ -583,19 +583,6 @@ function calculatePlanIngredientCost(plan, pantryItems, starterLabel, includeBuf
   };
 }
 
-
-function loadFromStorage(key, fallback) {
-  try {
-    const saved = localStorage.getItem(key);
-    return saved ? JSON.parse(saved) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function saveToStorage(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
-}
 
 function round(value, digits = 0) {
   const factor = Math.pow(10, digits);
@@ -1468,26 +1455,14 @@ export default function BakingPlanner() {
 
   const [activeTab, setActiveTab] = useState("recipes");
   const [cloudLoading, setCloudLoading] = useState(false);
-  const [cloudStatus, setCloudStatus] = useState("Local only");
+  const [cloudStatus, setCloudStatus] = useState("Waiting for Firebase");
 
-  const [recipes, setRecipes] = useState(() =>
-    loadFromStorage("bakingPlannerRecipes", []).map(normalizeRecipe)
-  );
-  const [settings, setSettings] = useState(() =>
-    loadFromStorage("bakingPlannerSettings", defaultSettings)
-  );
-  const [env, setEnv] = useState(() =>
-    loadFromStorage("bakingPlannerEnv", { tempF: 74, humidityPct: 52 })
-  );
-  const [productionDate, setProductionDate] = useState(() =>
-    loadFromStorage("bakingPlannerProductionDate", "")
-  );
-  const [productionItems, setProductionItems] = useState(() =>
-    loadFromStorage("bakingPlannerProductionItems", [])
-  );
-  const [pantryItems, setPantryItems] = useState(() =>
-    loadFromStorage("bakingPlannerPantryItems", []).map(normalizePantryItem)
-  );
+  const [recipes, setRecipes] = useState([]);
+  const [settings, setSettings] = useState(defaultSettings);
+  const [env, setEnv] = useState({ tempF: 74, humidityPct: 52 });
+  const [productionDate, setProductionDate] = useState("");
+  const [productionItems, setProductionItems] = useState([]);
+  const [pantryItems, setPantryItems] = useState([]);
   const [pantryDraft, setPantryDraft] = useState(blankPantryItem);
   const [quickRecipeIngredient, setQuickRecipeIngredient] = useState(blankPantryItem);
   const [showQuickRecipeIngredient, setShowQuickRecipeIngredient] = useState(false);
@@ -1496,9 +1471,7 @@ export default function BakingPlanner() {
     recipes[0]?.id || ""
   );
   const [lastSavedAt, setLastSavedAt] = useState("");
-  const [productionCompletions, setProductionCompletions] = useState(() =>
-    loadFromStorage("bakingPlannerProductionCompletions", [])
-  );
+  const [productionCompletions, setProductionCompletions] = useState([]);
   const [showProductionCompletionModal, setShowProductionCompletionModal] = useState(false);
   const [productionCompletionRows, setProductionCompletionRows] = useState([]);
   const [productionCompletionNotes, setProductionCompletionNotes] = useState("");
@@ -1533,7 +1506,7 @@ export default function BakingPlanner() {
     markUnsaved({
       source: "Baking Planner",
       onSave: async () => {
-        if (await latestSave.current() === false) throw new Error("Could not save baking data.");
+        return await latestSave.current();
       }
     });
   }
@@ -1541,8 +1514,7 @@ export default function BakingPlanner() {
   useEffect(() => {
     async function loadCloudData() {
       if (!user) {
-        setCloudStatus("Local only");
-        setHasLoadedCloudData(true);
+        setCloudStatus("Waiting for Firebase");
         return;
       }
 
@@ -1551,7 +1523,7 @@ export default function BakingPlanner() {
 
       try {
         const ref = doc(db, "users", user.uid, "bakingPlanner", "main");
-        const snapshot = await getDoc(ref);
+        const snapshot = await getDocFromServer(ref);
 
         if (snapshot.exists()) {
           const data = snapshot.data();
@@ -1576,10 +1548,8 @@ export default function BakingPlanner() {
 
           if (Array.isArray(data.productionCompletions)) {
             setProductionCompletions(data.productionCompletions);
-            saveToStorage("bakingPlannerProductionCompletions", data.productionCompletions);
           } else {
             setProductionCompletions([]);
-            saveToStorage("bakingPlannerProductionCompletions", []);
           }
 
           if (Array.isArray(data.pantryItems)) {
@@ -1597,12 +1567,12 @@ export default function BakingPlanner() {
           setPantryItems([]);
           setCloudStatus("No cloud save yet");
         }
+        setHasLoadedCloudData(true);
       } catch (error) {
         console.error(error);
         setCloudStatus("Cloud load failed");
       } finally {
         setCloudLoading(false);
-        setHasLoadedCloudData(true);
       }
     }
 
@@ -1787,7 +1757,6 @@ export default function BakingPlanner() {
         bakingPlannerMode: mode
       };
 
-      saveToStorage("bakingPlannerSettings", next);
       return next;
     });
   }
@@ -1800,7 +1769,6 @@ export default function BakingPlanner() {
     };
 
     setSettings(nextSettings);
-    saveToStorage("bakingPlannerSettings", nextSettings);
 
     if (!user) return;
 
@@ -2063,26 +2031,13 @@ export default function BakingPlanner() {
       };
     });
 
-    saveToStorage("bakingPlannerRecipes", normalizedRecipes);
-    saveToStorage("bakingPlannerSettings", settings);
-    saveToStorage("bakingPlannerEnv", env);
-    saveToStorage("bakingPlannerProductionDate", productionDate);
-    saveToStorage("bakingPlannerProductionItems", productionItems);
-    saveToStorage("bakingPlannerProductionCompletions", productionCompletions);
-    saveToStorage("bakingPlannerPantryItems", normalizedPantryItems);
 
     const savedTime = new Date().toLocaleTimeString("en-US", {
       hour: "numeric",
       minute: "2-digit"
     });
 
-    if (!user) {
-      setLastSavedAt(savedTime);
-      setSavedDraft(null);
-      setCloudStatus("Saved locally");
-      markSaved();
-      return;
-    }
+    if (!user || !hasLoadedCloudData) return false;
 
     setCloudLoading(true);
     setSavingDraft(true);
@@ -2756,8 +2711,6 @@ export default function BakingPlanner() {
 
       const nextCompletions = [completionRecord, ...productionCompletions].slice(0, 75);
 
-      setProductionCompletions(nextCompletions);
-      saveToStorage("bakingPlannerProductionCompletions", nextCompletions);
 
       if (user) {
         const ref = doc(db, "users", user.uid, "bakingPlanner", "main");
@@ -2772,6 +2725,7 @@ export default function BakingPlanner() {
         );
       }
 
+      setProductionCompletions(nextCompletions);
       setShowProductionCompletionModal(false);
       setProductionCompletionRows([]);
       setProductionCompletionNotes("");
@@ -2820,6 +2774,15 @@ export default function BakingPlanner() {
     [recipe.name, recipe.category].some(text =>
       String(text || "").toLowerCase().includes(recipeSearch.trim().toLowerCase())
     )
+  );
+
+  if (!hasLoadedCloudData) return (
+    <section className="workspacePanel" role="status">
+      {cloudStatus === "Cloud load failed" ? <>
+        <p>Could not load Baking Planner. Your Firebase data has not been changed.</p>
+        <button className="primaryButton" onClick={() => window.location.reload()}>Retry</button>
+      </> : "Loading Baking Planner…"}
+    </section>
   );
 
   return (

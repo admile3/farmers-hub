@@ -1,7 +1,3 @@
-const HERD_ANIMALS_STORAGE_KEY = "farmersHub_herdAnimals";
-const HERD_GROUPS_STORAGE_KEY = "farmersHub_herdGroups";
-const HERD_INPUT_COSTS_STORAGE_KEY = "farmersHub_herdInputCosts";
-
 export const HERD_STATUS_OPTIONS = [
   "Active",
   "Ready for Processing",
@@ -108,19 +104,6 @@ const createId = (prefix = "herd") => {
   }
 
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-};
-
-const readStorage = (key) => {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-};
-
-const writeStorage = (key, records) => {
-  localStorage.setItem(key, JSON.stringify(records));
 };
 
 const toNumber = (value) => {
@@ -292,247 +275,266 @@ const normalizeGroup = (group = {}) => ({
   updatedAt: group.updatedAt || getNow()
 });
 
-export const getHerdAnimals = () => {
-  return readStorage(HERD_ANIMALS_STORAGE_KEY).map(normalizeAnimal);
-};
+// Each change runs against a private snapshot. Only publish it after Firestore commits.
+export function createHerdDraft(source) {
+  const data = {
+    animals: source.animals.map(normalizeAnimal),
+    groups: source.groups.map(normalizeGroup),
+    costs: source.costs.map(normalizeInputCost)
+  };
+  const getHerdAnimals = () => data.animals;
+  const getHerdGroups = () => data.groups;
+  const getHerdInputCosts = () => data.costs;
 
-export const getHerdGroups = () => {
-  return readStorage(HERD_GROUPS_STORAGE_KEY).map(normalizeGroup);
-};
-
-export const getHerdInputCosts = () => {
-  return readStorage(HERD_INPUT_COSTS_STORAGE_KEY).map(normalizeInputCost);
-};
-
-export const saveHerdInputCost = (inputCost) => {
-  const inputCosts = getHerdInputCosts();
-  const normalizedInputCost = normalizeInputCost({
-    ...inputCost,
-    updatedAt: getNow()
-  });
-
-  const existingIndex = inputCosts.findIndex((item) => item.id === normalizedInputCost.id);
-
-  if (existingIndex >= 0) {
-    inputCosts[existingIndex] = normalizedInputCost;
-  } else {
-    inputCosts.unshift(normalizedInputCost);
-  }
-
-  writeStorage(HERD_INPUT_COSTS_STORAGE_KEY, inputCosts);
-  return normalizedInputCost;
-};
-
-export const deleteHerdInputCost = (inputCostId) => {
-  const inputCosts = getHerdInputCosts().filter((inputCost) => inputCost.id !== inputCostId);
-  writeStorage(HERD_INPUT_COSTS_STORAGE_KEY, inputCosts);
-  return inputCosts;
-};
-
-export const addHerdInputAllocation = (inputCostId, allocation) => {
-  const inputCosts = getHerdInputCosts();
-  const newAllocation = normalizeInputAllocation(allocation);
-
-  const updatedInputCosts = inputCosts.map((inputCost) => {
-    if (inputCost.id !== inputCostId) return inputCost;
-
-    return {
+  const saveHerdInputCost = (inputCost) => {
+    const inputCosts = getHerdInputCosts();
+    const normalizedInputCost = normalizeInputCost({
       ...inputCost,
-      allocations: [newAllocation, ...(inputCost.allocations || [])],
       updatedAt: getNow()
-    };
-  });
+    });
 
-  writeStorage(HERD_INPUT_COSTS_STORAGE_KEY, updatedInputCosts);
-  return updatedInputCosts.find((inputCost) => inputCost.id === inputCostId);
-};
+    const existingIndex = inputCosts.findIndex((item) => item.id === normalizedInputCost.id);
 
-export const removeHerdInputAllocation = (inputCostId, allocationId) => {
-  const inputCosts = getHerdInputCosts();
+    if (existingIndex >= 0) {
+      inputCosts[existingIndex] = normalizedInputCost;
+    } else {
+      inputCosts.unshift(normalizedInputCost);
+    }
 
-  const updatedInputCosts = inputCosts.map((inputCost) => {
-    if (inputCost.id !== inputCostId) return inputCost;
+    data.costs = inputCosts;
+    return normalizedInputCost;
+  };
 
-    return {
-      ...inputCost,
-      allocations: (inputCost.allocations || []).filter(
-        (allocation) => allocation.id !== allocationId
-      ),
-      updatedAt: getNow()
-    };
-  });
+  const deleteHerdInputCost = (inputCostId) => {
+    const inputCosts = getHerdInputCosts().filter((inputCost) => inputCost.id !== inputCostId);
+    data.costs = inputCosts;
+    return inputCosts;
+  };
 
-  writeStorage(HERD_INPUT_COSTS_STORAGE_KEY, updatedInputCosts);
-  return updatedInputCosts.find((inputCost) => inputCost.id === inputCostId);
-};
+  const addHerdInputAllocation = (inputCostId, allocation) => {
+    const inputCosts = getHerdInputCosts();
+    const newAllocation = normalizeInputAllocation(allocation);
 
-export const saveHerdAnimal = (animal) => {
-  const animals = getHerdAnimals();
-  const normalizedAnimal = normalizeAnimal({
-    ...animal,
-    updatedAt: getNow()
-  });
+    const updatedInputCosts = inputCosts.map((inputCost) => {
+      if (inputCost.id !== inputCostId) return inputCost;
 
-  const existingIndex = animals.findIndex((item) => item.id === normalizedAnimal.id);
+      return {
+        ...inputCost,
+        allocations: [newAllocation, ...(inputCost.allocations || [])],
+        updatedAt: getNow()
+      };
+    });
 
-  if (existingIndex >= 0) {
-    animals[existingIndex] = normalizedAnimal;
-  } else {
-    animals.unshift(normalizedAnimal);
-  }
+    data.costs = updatedInputCosts;
+    return updatedInputCosts.find((inputCost) => inputCost.id === inputCostId);
+  };
 
-  writeStorage(HERD_ANIMALS_STORAGE_KEY, animals);
-  return normalizedAnimal;
-};
+  const removeHerdInputAllocation = (inputCostId, allocationId) => {
+    const inputCosts = getHerdInputCosts();
 
-export const saveHerdGroup = (group) => {
-  const groups = getHerdGroups();
-  const normalizedGroup = normalizeGroup({
-    ...group,
-    updatedAt: getNow()
-  });
+    const updatedInputCosts = inputCosts.map((inputCost) => {
+      if (inputCost.id !== inputCostId) return inputCost;
 
-  const existingIndex = groups.findIndex((item) => item.id === normalizedGroup.id);
+      return {
+        ...inputCost,
+        allocations: (inputCost.allocations || []).filter(
+          (allocation) => allocation.id !== allocationId
+        ),
+        updatedAt: getNow()
+      };
+    });
 
-  if (existingIndex >= 0) {
-    groups[existingIndex] = normalizedGroup;
-  } else {
-    groups.unshift(normalizedGroup);
-  }
+    data.costs = updatedInputCosts;
+    return updatedInputCosts.find((inputCost) => inputCost.id === inputCostId);
+  };
 
-  writeStorage(HERD_GROUPS_STORAGE_KEY, groups);
-  return normalizedGroup;
-};
-
-export const deleteHerdAnimal = (animalId) => {
-  const animals = getHerdAnimals().filter((animal) => animal.id !== animalId);
-  writeStorage(HERD_ANIMALS_STORAGE_KEY, animals);
-  return animals;
-};
-
-export const deleteHerdGroup = (groupId) => {
-  const groups = getHerdGroups().filter((group) => group.id !== groupId);
-  writeStorage(HERD_GROUPS_STORAGE_KEY, groups);
-
-  const animals = getHerdAnimals().map((animal) => {
-    if (animal.groupId !== groupId) return animal;
-    return {
+  const saveHerdAnimal = (animal) => {
+    const animals = getHerdAnimals();
+    const normalizedAnimal = normalizeAnimal({
       ...animal,
-      groupId: "",
       updatedAt: getNow()
-    };
-  });
+    });
 
-  writeStorage(HERD_ANIMALS_STORAGE_KEY, animals);
-  return groups;
-};
+    const existingIndex = animals.findIndex((item) => item.id === normalizedAnimal.id);
 
-export const addHerdEvent = (animalId, event) => {
-  const animals = getHerdAnimals();
-  const newEvent = normalizeEvent(event);
-
-  const updatedAnimals = animals.map((animal) => {
-    if (animal.id !== animalId) return animal;
-
-    const nextAnimal = {
-      ...animal,
-      events: [newEvent, ...(animal.events || [])],
-      accumulatedCosts: toNumber(animal.accumulatedCosts) + toNumber(newEvent.cost),
-      updatedAt: getNow()
-    };
-
-    if (newEvent.type === "Weight Check" && newEvent.weight) {
-      nextAnimal.currentWeight = String(newEvent.weight);
-      nextAnimal.lastWeightDate = newEvent.date;
+    if (existingIndex >= 0) {
+      animals[existingIndex] = normalizedAnimal;
+    } else {
+      animals.unshift(normalizedAnimal);
     }
 
-    if (newEvent.withdrawalDate) {
-      nextAnimal.withdrawalDate = newEvent.withdrawalDate;
-    }
+    data.animals = animals;
+    return normalizedAnimal;
+  };
 
-    if (newEvent.type === "Sale") {
-      nextAnimal.status = "Sold Live";
-      nextAnimal.estimatedValue = toNumber(newEvent.salePrice);
-    }
-
-    return nextAnimal;
-  });
-
-  writeStorage(HERD_ANIMALS_STORAGE_KEY, updatedAnimals);
-  return updatedAnimals.find((animal) => animal.id === animalId);
-};
-
-export const addHerdGroupEvent = (groupId, event) => {
-  const groups = getHerdGroups();
-  const newEvent = normalizeEvent(event);
-
-  const updatedGroups = groups.map((group) => {
-    if (group.id !== groupId) return group;
-
-    const nextGroup = {
+  const saveHerdGroup = (group) => {
+    const groups = getHerdGroups();
+    const normalizedGroup = normalizeGroup({
       ...group,
-      events: [newEvent, ...(group.events || [])],
-      accumulatedCosts: toNumber(group.accumulatedCosts) + toNumber(newEvent.cost),
       updatedAt: getNow()
-    };
+    });
 
-    if (newEvent.withdrawalDate) {
-      nextGroup.withdrawalDate = newEvent.withdrawalDate;
+    const existingIndex = groups.findIndex((item) => item.id === normalizedGroup.id);
+
+    if (existingIndex >= 0) {
+      groups[existingIndex] = normalizedGroup;
+    } else {
+      groups.unshift(normalizedGroup);
     }
 
-    if (newEvent.type === "Sale") {
-      nextGroup.status = "Sold Live";
-      nextGroup.estimatedValue = toNumber(newEvent.salePrice);
-    }
+    data.groups = groups;
+    return normalizedGroup;
+  };
 
-    return nextGroup;
-  });
+  const deleteHerdAnimal = (animalId) => {
+    const animals = getHerdAnimals().filter((animal) => animal.id !== animalId);
+    data.animals = animals;
+    return animals;
+  };
 
-  writeStorage(HERD_GROUPS_STORAGE_KEY, updatedGroups);
-  return updatedGroups.find((group) => group.id === groupId);
-};
+  const deleteHerdGroup = (groupId) => {
+    const groups = getHerdGroups().filter((group) => group.id !== groupId);
+    data.groups = groups;
 
-export const removeHerdEvent = (animalId, eventId) => {
-  const animals = getHerdAnimals();
+    const animals = getHerdAnimals().map((animal) => {
+      if (animal.groupId !== groupId) return animal;
+      return {
+        ...animal,
+        groupId: "",
+        updatedAt: getNow()
+      };
+    });
 
-  const updatedAnimals = animals.map((animal) => {
-    if (animal.id !== animalId) return animal;
+    data.animals = animals;
+    return groups;
+  };
 
-    const removedEvent = (animal.events || []).find((event) => event.id === eventId);
-    const removedCost = toNumber(removedEvent?.cost);
+  const addHerdEvent = (animalId, event) => {
+    const animals = getHerdAnimals();
+    const newEvent = normalizeEvent(event);
 
-    return {
-      ...animal,
-      events: (animal.events || []).filter((event) => event.id !== eventId),
-      accumulatedCosts: Math.max(0, toNumber(animal.accumulatedCosts) - removedCost),
-      updatedAt: getNow()
-    };
-  });
+    const updatedAnimals = animals.map((animal) => {
+      if (animal.id !== animalId) return animal;
 
-  writeStorage(HERD_ANIMALS_STORAGE_KEY, updatedAnimals);
-  return updatedAnimals.find((animal) => animal.id === animalId);
-};
+      const nextAnimal = {
+        ...animal,
+        events: [newEvent, ...(animal.events || [])],
+        accumulatedCosts: toNumber(animal.accumulatedCosts) + toNumber(newEvent.cost),
+        updatedAt: getNow()
+      };
 
-export const removeHerdGroupEvent = (groupId, eventId) => {
-  const groups = getHerdGroups();
+      if (newEvent.type === "Weight Check" && newEvent.weight) {
+        nextAnimal.currentWeight = String(newEvent.weight);
+        nextAnimal.lastWeightDate = newEvent.date;
+      }
 
-  const updatedGroups = groups.map((group) => {
-    if (group.id !== groupId) return group;
+      if (newEvent.withdrawalDate) {
+        nextAnimal.withdrawalDate = newEvent.withdrawalDate;
+      }
 
-    const removedEvent = (group.events || []).find((event) => event.id === eventId);
-    const removedCost = toNumber(removedEvent?.cost);
+      if (newEvent.type === "Sale") {
+        nextAnimal.status = "Sold Live";
+        nextAnimal.estimatedValue = toNumber(newEvent.salePrice);
+      }
 
-    return {
-      ...group,
-      events: (group.events || []).filter((event) => event.id !== eventId),
-      accumulatedCosts: Math.max(0, toNumber(group.accumulatedCosts) - removedCost),
-      updatedAt: getNow()
-    };
-  });
+      return nextAnimal;
+    });
 
-  writeStorage(HERD_GROUPS_STORAGE_KEY, updatedGroups);
-  return updatedGroups.find((group) => group.id === groupId);
-};
+    data.animals = updatedAnimals;
+    return updatedAnimals.find((animal) => animal.id === animalId);
+  };
+
+  const addHerdGroupEvent = (groupId, event) => {
+    const groups = getHerdGroups();
+    const newEvent = normalizeEvent(event);
+
+    const updatedGroups = groups.map((group) => {
+      if (group.id !== groupId) return group;
+
+      const nextGroup = {
+        ...group,
+        events: [newEvent, ...(group.events || [])],
+        accumulatedCosts: toNumber(group.accumulatedCosts) + toNumber(newEvent.cost),
+        updatedAt: getNow()
+      };
+
+      if (newEvent.withdrawalDate) {
+        nextGroup.withdrawalDate = newEvent.withdrawalDate;
+      }
+
+      if (newEvent.type === "Sale") {
+        nextGroup.status = "Sold Live";
+        nextGroup.estimatedValue = toNumber(newEvent.salePrice);
+      }
+
+      return nextGroup;
+    });
+
+    data.groups = updatedGroups;
+    return updatedGroups.find((group) => group.id === groupId);
+  };
+
+  const removeHerdEvent = (animalId, eventId) => {
+    const animals = getHerdAnimals();
+
+    const updatedAnimals = animals.map((animal) => {
+      if (animal.id !== animalId) return animal;
+
+      const removedEvent = (animal.events || []).find((event) => event.id === eventId);
+      const removedCost = toNumber(removedEvent?.cost);
+
+      return {
+        ...animal,
+        events: (animal.events || []).filter((event) => event.id !== eventId),
+        accumulatedCosts: Math.max(0, toNumber(animal.accumulatedCosts) - removedCost),
+        updatedAt: getNow()
+      };
+    });
+
+    data.animals = updatedAnimals;
+    return updatedAnimals.find((animal) => animal.id === animalId);
+  };
+
+  const removeHerdGroupEvent = (groupId, eventId) => {
+    const groups = getHerdGroups();
+
+    const updatedGroups = groups.map((group) => {
+      if (group.id !== groupId) return group;
+
+      const removedEvent = (group.events || []).find((event) => event.id === eventId);
+      const removedCost = toNumber(removedEvent?.cost);
+
+      return {
+        ...group,
+        events: (group.events || []).filter((event) => event.id !== eventId),
+        accumulatedCosts: Math.max(0, toNumber(group.accumulatedCosts) - removedCost),
+        updatedAt: getNow()
+      };
+    });
+
+    data.groups = updatedGroups;
+    return updatedGroups.find((group) => group.id === groupId);
+  };
+
+  return {
+    data,
+    getHerdAnimals,
+    getHerdGroups,
+    getHerdInputCosts,
+    saveHerdInputCost,
+    deleteHerdInputCost,
+    addHerdInputAllocation,
+    removeHerdInputAllocation,
+    saveHerdAnimal,
+    saveHerdGroup,
+    deleteHerdAnimal,
+    deleteHerdGroup,
+    addHerdEvent,
+    addHerdGroupEvent,
+    removeHerdEvent,
+    removeHerdGroupEvent
+  };
+}
 
 export const calculateInputCostAllocatedAmount = (inputCost) => {
   return (inputCost?.allocations || []).reduce(
@@ -566,7 +568,7 @@ export const getInputCostAllocationStatus = (inputCost) => {
 export const calculateAllocatedCostForTarget = (
   targetType,
   targetId,
-  inputCosts = getHerdInputCosts()
+  inputCosts = []
 ) => {
   if (!targetType || !targetId) return 0;
 
@@ -586,7 +588,7 @@ export const calculateAllocatedCostForTarget = (
 export const getInputCostAllocationsForTarget = (
   targetType,
   targetId,
-  inputCosts = getHerdInputCosts()
+  inputCosts = []
 ) => {
   if (!targetType || !targetId) return [];
 
@@ -604,7 +606,7 @@ export const getInputCostAllocationsForTarget = (
   );
 };
 
-export const calculateAnimalCostBasis = (animal, inputCosts = getHerdInputCosts()) => {
+export const calculateAnimalCostBasis = (animal, inputCosts = []) => {
   return (
     toNumber(animal?.purchaseCost) +
     toNumber(animal?.accumulatedCosts) +
@@ -612,7 +614,7 @@ export const calculateAnimalCostBasis = (animal, inputCosts = getHerdInputCosts(
   );
 };
 
-export const calculateGroupCostBasis = (group, inputCosts = getHerdInputCosts()) => {
+export const calculateGroupCostBasis = (group, inputCosts = []) => {
   return (
     toNumber(group?.purchaseCost) +
     toNumber(group?.accumulatedCosts) +
@@ -620,21 +622,21 @@ export const calculateGroupCostBasis = (group, inputCosts = getHerdInputCosts())
   );
 };
 
-export const calculateGroupCostPerHead = (group, inputCosts = getHerdInputCosts()) => {
+export const calculateGroupCostPerHead = (group, inputCosts = []) => {
   const count = toNumber(group?.currentCount) || toNumber(group?.startingCount);
   if (!count) return 0;
 
   return calculateGroupCostBasis(group, inputCosts) / count;
 };
 
-export const calculateAnimalCostPerPound = (animal, inputCosts = getHerdInputCosts()) => {
+export const calculateAnimalCostPerPound = (animal, inputCosts = []) => {
   const weight = toNumber(animal?.currentWeight);
   if (!weight) return 0;
 
   return calculateAnimalCostBasis(animal, inputCosts) / weight;
 };
 
-export const calculateGroupCostPerPound = (group, inputCosts = getHerdInputCosts()) => {
+export const calculateGroupCostPerPound = (group, inputCosts = []) => {
   const weightEventTotal = (group?.events || []).reduce((sum, event) => {
     if (event.type !== "Weight Check" || !event.weight) return sum;
     return sum + toNumber(event.weight);
@@ -645,15 +647,15 @@ export const calculateGroupCostPerPound = (group, inputCosts = getHerdInputCosts
   return calculateGroupCostBasis(group, inputCosts) / weightEventTotal;
 };
 
-export const calculateAnimalProfit = (animal, inputCosts = getHerdInputCosts()) => {
+export const calculateAnimalProfit = (animal, inputCosts = []) => {
   return toNumber(animal?.estimatedValue) - calculateAnimalCostBasis(animal, inputCosts);
 };
 
-export const calculateGroupProfit = (group, inputCosts = getHerdInputCosts()) => {
+export const calculateGroupProfit = (group, inputCosts = []) => {
   return toNumber(group?.estimatedValue) - calculateGroupCostBasis(group, inputCosts);
 };
 
-export const calculateInputCostStats = (inputCosts = getHerdInputCosts()) => {
+export const calculateInputCostStats = (inputCosts = []) => {
   const totalInputCost = inputCosts.reduce(
     (sum, inputCost) => sum + toNumber(inputCost.totalCost),
     0
@@ -674,7 +676,7 @@ export const calculateInputCostStats = (inputCosts = getHerdInputCosts()) => {
   };
 };
 
-export const calculateHerdStats = (animals = [], groups = [], inputCosts = getHerdInputCosts()) => {
+export const calculateHerdStats = (animals = [], groups = [], inputCosts = []) => {
   const activeAnimals = animals.filter((animal) => animal.status === "Active");
   const readyAnimals = animals.filter((animal) => animal.status === "Ready for Processing");
   const activeGroups = groups.filter((group) => group.status === "Active");
@@ -708,7 +710,7 @@ export const getParentAnimalId = (animal, parentType) => {
   return "";
 };
 
-export const getAnimalOffspring = (animalId, animals = getHerdAnimals()) => {
+export const getAnimalOffspring = (animalId, animals = []) => {
   if (!animalId) return [];
 
   return animals.filter((animal) =>
@@ -717,7 +719,7 @@ export const getAnimalOffspring = (animalId, animals = getHerdAnimals()) => {
   );
 };
 
-export const getAnimalDescendantIds = (animalId, animals = getHerdAnimals()) => {
+export const getAnimalDescendantIds = (animalId, animals = []) => {
   const descendants = new Set();
   const queue = [animalId];
 
@@ -736,14 +738,14 @@ export const getAnimalDescendantIds = (animalId, animals = getHerdAnimals()) => 
   return Array.from(descendants);
 };
 
-export const wouldCreateCircularPedigree = (animals = getHerdAnimals(), animalId, proposedParentId) => {
+export const wouldCreateCircularPedigree = (animals = [], animalId, proposedParentId) => {
   if (!animalId || !proposedParentId) return false;
   if (animalId === proposedParentId) return true;
 
   return getAnimalDescendantIds(animalId, animals).includes(proposedParentId);
 };
 
-export const getPedigreeTree = (animalId, animals = getHerdAnimals(), generations = 3) => {
+export const getPedigreeTree = (animalId, animals = [], generations = 3) => {
   const animal = animals.find((item) => item.id === animalId);
   if (!animal || generations <= 0) return null;
 
@@ -754,12 +756,5 @@ export const getPedigreeTree = (animalId, animals = getHerdAnimals(), generation
     animal,
     dam: damId ? getPedigreeTree(damId, animals, generations - 1) : null,
     sire: sireId ? getPedigreeTree(sireId, animals, generations - 1) : null
-  };
-};
-
-export const getReadyForProcessingRecords = () => {
-  return {
-    animals: getHerdAnimals().filter((animal) => animal.status === "Ready for Processing"),
-    groups: getHerdGroups().filter((group) => group.status === "Ready for Processing")
   };
 };

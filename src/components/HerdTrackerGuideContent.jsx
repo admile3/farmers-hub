@@ -18,7 +18,7 @@ export default function HerdTrackerGuideContent() {
         <div>
           <h2>Herd Tracker Guide</h2>
           <p>
-            Herd records are stored in this browser. Use the same browser to open your Ready Queue in Butcher Board.
+            Your herd and Ready Queue are saved to your account. Sign in on another device and open Herd Tracker to see saved records.
           </p>
         </div>
       </section>

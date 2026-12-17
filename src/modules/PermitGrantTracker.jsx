@@ -348,16 +348,8 @@ export default function PermitGrantTracker() {
     });
 
     if (!user) {
-      setItems((current) => {
-        const exists = current.some((item) => item.id === cleanRecord.id);
-        return exists
-          ? current.map((item) => (item.id === cleanRecord.id ? cleanRecord : item))
-          : [...current, cleanRecord];
-      });
-      setStatusMessage("Record saved locally.");
-      closeModal({ discardChanges: false });
-      markSaved();
-      return true;
+      setStatusMessage("Sign in to save a record.");
+      return false;
     }
 
     setSaving(true);
@@ -429,8 +421,7 @@ export default function PermitGrantTracker() {
   async function removeItem(id) {
     if (!window.confirm("Delete this record permanently?")) return;
     if (!user) {
-      setItems((current) => current.filter((item) => item.id !== id));
-      setStatusMessage("Record deleted locally.");
+      setStatusMessage("Sign in to delete a record.");
       return;
     }
 

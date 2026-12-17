@@ -1,3 +1,5 @@
+import { herdStore } from "./herdCloud.js";
+import { importHerd } from "./legacyImport.js";
 import {
   collection,
   doc,
@@ -13,6 +15,7 @@ const BACKUP_COLLECTIONS = [
   "marketPrepPlans",
   "pricingCalculations",
   "permitGrantItems",
+  "bakingPlanner",
   "lists"
 ];
 
@@ -39,7 +42,7 @@ async function getListItems(userId, listId) {
 export async function exportHubData(userId, userEmail = "") {
   const backup = {
     app: "Market Vendor Toolkit",
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     exportedFrom: userEmail,
     data: {}
@@ -48,6 +51,8 @@ export async function exportHubData(userId, userEmail = "") {
   for (const collectionName of BACKUP_COLLECTIONS) {
     backup.data[collectionName] = await getCollectionData(userId, collectionName);
   }
+
+  backup.data.herd = await herdStore(userId).refresh();
 
   if (backup.data.lists?.length) {
     backup.data.listItems = {};
@@ -125,6 +130,8 @@ export async function importHubData(userId, backup) {
   if (!isToolkitBackup(backup)) {
     throw new Error("Invalid Market Vendor Toolkit backup file.");
   }
+
+  if (backup.data.herd) await importHerd(userId, backup.data.herd);
 
   for (const collectionName of BACKUP_COLLECTIONS) {
     await importCollectionData(userId, collectionName, backup.data[collectionName] || []);

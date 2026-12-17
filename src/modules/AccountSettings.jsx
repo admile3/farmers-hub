@@ -1,3 +1,4 @@
+import { usePreferences } from "../WorkspacePreferences.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CreditCard,
@@ -54,6 +55,7 @@ function getAccountInitial(user, displayName) {
 }
 
 export default function AccountSettings() {
+  const { values } = usePreferences();
   const {
     user,
     accountProfile,
@@ -125,7 +127,8 @@ export default function AccountSettings() {
     const nextDisplayName = accountProfile?.displayName || user?.displayName || "";
     const nextSettings = {
       ...defaultSettings,
-      ...(accountProfile?.settings || {})
+      ...(accountProfile?.settings || {}),
+      dashboardDensity: values.density
     };
 
     setDisplayName(nextDisplayName);
@@ -214,9 +217,6 @@ export default function AccountSettings() {
         settings
       });
 
-      // An explicit account preference replaces this device's sidebar override.
-      localStorage.removeItem("toolkitDensity_" + user.uid);
-      window.dispatchEvent(new Event("toolkitDensityChanged"));
       await refreshAccountProfile();
 
       setSavedSnapshot(
@@ -613,7 +613,7 @@ export default function AccountSettings() {
               </div>
 
               <p className="importExportText">
-                Download a JSON backup of your saved Hub data for this account.
+                Download a JSON backup including herd records, baking plans and any recovered planner copies.
               </p>
 
               <button
@@ -680,6 +680,8 @@ export default function AccountSettings() {
               </div>
 
               <div className="backupSummaryGrid">
+                <div><span>Herd records</span><strong>{["animals", "groups", "costs"].reduce((n,k) => n + (importData.data.herd?.[k]?.length || 0), 0)}</strong></div>
+                <div><span>Baking plans and copies</span><strong>{getCount("bakingPlanner")}</strong></div>
                 <div>
                   <span>Spice Ingredients</span>
                   <strong>{getCount("spiceIngredients")}</strong>
