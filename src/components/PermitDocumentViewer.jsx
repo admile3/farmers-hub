@@ -15,23 +15,35 @@ export default function PermitDocumentViewer({ uid, item, onClose }) {
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
     let url;
     const timer = setTimeout(() => {
       active = false;
+      controller.abort();
       setError("Opening the document took too long. Check your connection and try again.");
-    }, 20000);
-    loadPermitFile(uid, item).then(blob => {
+    }, 35000);
+    loadPermitFile(uid, item, controller.signal).then(blob => {
       if (!active) return;
       url = URL.createObjectURL(blob);
       setFile({ url, pdf: blob.type === "application/pdf" });
     }).catch(err => {
-      if (active) setError(err.code === "storage/object-not-found"
+      if (!active) return;
+      if (["storage/unauthorized", "storage/unauthenticated"].includes(err.code)) {
+        setError("Firebase denied access. Sign in again with the account that saved this document.");
+        return;
+      }
+      if (err.code === "storage/quota-exceeded") {
+        setError("Storage is temporarily limiting requests. Try again later.");
+        return;
+      }
+      setError(err.code === "storage/object-not-found"
         ? "This file is missing from storage. Refresh the record to check for updates."
         : "Could not open the document. Check your connection and account access.");
     }).finally(() => clearTimeout(timer));
     return () => {
       active = false;
+      controller.abort();
       clearTimeout(timer);
       if (url) URL.revokeObjectURL(url);
     };

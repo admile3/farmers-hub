@@ -8,9 +8,9 @@ import {
   serverTimestamp,
   setDoc
 } from "firebase/firestore";
-import { deleteObject, getBlob, ref, uploadBytes } from "firebase/storage";
+import { deleteObject, ref, uploadBytes } from "firebase/storage";
 import { inspectPermitFile, permitFilePath } from "../lib/permitFiles.js";
-import { db, storage } from "../firebase";
+import { auth, db, storage } from "../firebase";
 
 function permitGrantCollection(userId) {
   return collection(db, "users", userId, "permitGrantItems");
@@ -66,9 +66,41 @@ async function removeFile(uid, id, key) {
   }
 }
 
-export async function loadPermitFile(uid, item) {
+async function fetchAttachment(url, headers, signal) {
+  const response = await fetch(url, { headers, signal, cache: "no-store", redirect: "error" });
+  if (!response.ok) {
+    const error = new Error("Document request failed");
+    error.code = ({ 401: "storage/unauthenticated", 403: "storage/unauthorized",
+      404: "storage/object-not-found", 429: "storage/quota-exceeded" })[response.status];
+    throw error;
+  }
+  return response.blob();
+}
+
+export async function loadPermitFile(uid, item, signal) {
   const path = permitFilePath(uid, item.id, item.documentKey);
-  const blob = await getBlob(ref(storage, path));
+  const user = auth.currentUser;
+  if (!user || user.uid !== uid) throw new Error("Sign in again");
+  const headers = { Authorization: "Firebase " + await user.getIdToken() };
+  const bucket = ref(storage, path).bucket;
+  const url = "https://firebasestorage.googleapis.com/v0/b/" + encodeURIComponent(bucket)
+    + "/o/" + encodeURIComponent(path) + "?alt=media";
+  let blob;
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  signal.throwIfAborted();
+  signal.addEventListener("abort", cancel);
+  const timer = setTimeout(cancel, 6000);
+  try {
+    blob = await fetchAttachment(url, headers, controller.signal);
+  } catch (err) {
+    if (signal.aborted || String(err.code).startsWith("storage/")) throw err;
+    const params = new URLSearchParams({ uid, id: item.id, key: item.documentKey });
+    blob = await fetchAttachment("/api/permit-document?" + params, headers, signal);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
+  }
   const { type } = await inspectPermitFile(new File([blob], item.documentKey));
   return blob.slice(0, blob.size, type);
 }

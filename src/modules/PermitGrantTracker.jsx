@@ -384,7 +384,7 @@ export default function PermitGrantTracker() {
           : [...current, savedRecord];
       });
 
-      setStatusMessage(cleaned ? "Record saved." : "Saved, but the previous file could not be deleted from storage.");
+      setStatusMessage(cleaned ? (pendingFile ? "Document uploaded and record saved." : "Record saved.") : "Saved, but the previous file could not be deleted from storage.");
       closeModal({ discardChanges: false });
       await loadItems();
       markSaved();
@@ -1051,7 +1051,9 @@ export default function PermitGrantTracker() {
                 <small>PDF, JPG, PNG or WebP up to 10 MB. The original file uploads when you save.</small>
                 {editingRecord.pendingFile ? (
                   <div className="permitFileLinks">
-                    <span>{editingRecord.pendingFile.name} · Pending upload</span>
+                    <span role="status">{editingRecord.pendingFile.name} · {saving
+                      ? "Uploading and saving…"
+                      : "Selected. Click Save Changes to upload."}</span>
                     <button type="button" onClick={() => {
                       updateEditingRecord("pendingFile", null);
                       setFileError("");
