@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
+import { useEffect, useRef, useMemo, useState } from "react";
 import {
   Beaker,
   BookOpen,
@@ -259,14 +260,47 @@ export default function PreservedFoods() {
     setStatusType(type);
   }
 
-  function markPreservedDirty() {
-    markUnsaved({
-      source: "Preserved Foods",
-      onSave: async () => {
-        markSaved();
-        return true;
-      }
-    });
+  const [view, setView] = useState("Recipes");
+  const [originalRecipe, setOriginalRecipe] = useState(emptyRecipe);
+  const [originalIngredient, setOriginalIngredient] = useState(emptyIngredient);
+  const [saving, setSaving] = useState(false);
+  const pendingSave = useRef(null);
+  const ingredientDirty = JSON.stringify(ingredientForm) !== JSON.stringify(originalIngredient);
+  // Number inputs return strings even when the stored value is numeric.
+  const draftKey = draft => JSON.stringify(draft, (_, value) =>
+    typeof value === "number" ? String(value) : value);
+  const recipeDirty = draftKey(recipeForm) !== draftKey(originalRecipe);
+  // Selecting a recipe and quantity alone is a calculation, not a production log.
+  const batchDirty = Boolean(batchForm.productionDate || batchForm.lotNumber || batchForm.notes ||
+    batchForm.ph || batchForm.bestByDate);
+  const dirty = ingredientDirty || recipeDirty || batchDirty;
+
+  function openView(next) {
+    setView(next);
+    window.scrollTo(0, 0);
+  }
+
+  useEffect(() => {
+    pendingSave.current = async () => {
+      if (saving) return false;
+      if (ingredientDirty && !await saveIngredient()) return false;
+      if (recipeDirty && !await saveRecipe()) return false;
+      if (batchDirty && !await saveBatch()) return false;
+      return true;
+    };
+  });
+
+  useEffect(() => {
+    if (dirty) markUnsaved({ source: "Preserved Foods", onSave: () => pendingSave.current() });
+    else if (hasUnsavedChanges) markSaved();
+  }, [dirty, hasUnsavedChanges, markSaved, markUnsaved]);
+
+  function newRecipe() {
+    if (recipeDirty && !window.confirm("Discard the unsaved recipe?")) return;
+    setEditingRecipeId(null);
+    setOriginalRecipe(emptyRecipe);
+    setRecipeForm(emptyRecipe);
+    openView("Recipe Builder");
   }
 
   async function loadData() {
@@ -344,7 +378,8 @@ export default function PreservedFoods() {
       return (
         recipe.name?.toLowerCase().includes(query) ||
         recipe.type?.toLowerCase().includes(query) ||
-        recipe.description?.toLowerCase().includes(query)
+        recipe.description?.toLowerCase().includes(query) ||
+        recipe.ingredients?.some(line => line.ingredientName?.toLowerCase().includes(query))
       );
     });
   }, [recipes, searchTerm]);
@@ -430,8 +465,6 @@ export default function PreservedFoods() {
   }, [ingredients, spiceIngredients, recipes, batches]);
 
   function updateIngredientField(field, value) {
-    markPreservedDirty();
-
     setIngredientForm((current) => ({
       ...current,
       [field]: value
@@ -439,8 +472,6 @@ export default function PreservedFoods() {
   }
 
   function updateRecipeField(field, value) {
-    markPreservedDirty();
-
     setRecipeForm((current) => ({
       ...current,
       [field]: value
@@ -466,6 +497,8 @@ export default function PreservedFoods() {
 
   async function saveIngredient(event) {
     event?.preventDefault?.();
+    if (saving) return false;
+    if (!event) openView("Pantry");
 
     if (!user) return;
 
@@ -483,6 +516,7 @@ export default function PreservedFoods() {
       return;
     }
 
+    setSaving(true);
     try {
       if (editingIngredientId) {
         await updatePreservedIngredient(
@@ -496,32 +530,40 @@ export default function PreservedFoods() {
         showStatus("Ingredient saved.");
       }
 
+      setOriginalIngredient(emptyIngredient);
       setIngredientForm(emptyIngredient);
       setEditingIngredientId(null);
-      markSaved();
       await loadData();
+      return true;
     } catch (error) {
       console.error(error);
       showStatus("Could not save ingredient.", "error");
+    } finally {
+      setSaving(false);
     }
   }
 
   function editIngredient(ingredient) {
+    if (ingredientDirty && !window.confirm("Replace your unsaved ingredient?")) return;
     setEditingIngredientId(ingredient.id);
-    setIngredientForm({
+    const draft = {
       name: ingredient.name || "",
       category: ingredient.category || "Other",
       supplier: ingredient.supplier || "",
       cost: cleanCurrency(ingredient.cost),
       costUnit: ingredient.costUnit || "each",
       notes: ingredient.notes || ""
-    });
+    };
+    setOriginalIngredient(draft);
+    setIngredientForm(draft);
+    openView("Pantry");
   }
 
   async function removeIngredient(ingredientId) {
     if (!user) return;
 
     try {
+      if (!window.confirm("Delete this ingredient?")) return;
       await deletePreservedIngredient(user.uid, ingredientId);
       showStatus("Ingredient deleted.");
       await loadData();
@@ -532,8 +574,6 @@ export default function PreservedFoods() {
   }
 
   function addRecipeIngredient() {
-    markPreservedDirty();
-
     setRecipeForm((current) => ({
       ...current,
       ingredients: [
@@ -544,8 +584,6 @@ export default function PreservedFoods() {
   }
 
   function updateRecipeIngredient(index, field, value) {
-    markPreservedDirty();
-
     setRecipeForm((current) => {
       const nextIngredients = [...(current.ingredients || [])];
       const nextLine = {
@@ -572,8 +610,6 @@ export default function PreservedFoods() {
   }
 
   function removeRecipeIngredient(index) {
-    markPreservedDirty();
-
     setRecipeForm((current) => ({
       ...current,
       ingredients: (current.ingredients || []).filter(
@@ -583,8 +619,6 @@ export default function PreservedFoods() {
   }
 
   function addPackage() {
-    markPreservedDirty();
-
     setRecipeForm((current) => ({
       ...current,
       packages: [...(current.packages || []), createBlankPackage()]
@@ -592,8 +626,6 @@ export default function PreservedFoods() {
   }
 
   function updatePackage(index, field, value) {
-    markPreservedDirty();
-
     setRecipeForm((current) => {
       const nextPackages = [...(current.packages || [])];
 
@@ -610,8 +642,6 @@ export default function PreservedFoods() {
   }
 
   function removePackage(index) {
-    markPreservedDirty();
-
     setRecipeForm((current) => ({
       ...current,
       packages: (current.packages || []).filter(
@@ -622,6 +652,8 @@ export default function PreservedFoods() {
 
   async function saveRecipe(event) {
     event?.preventDefault?.();
+    if (saving) return false;
+    if (!event) openView("Recipe Builder");
 
     if (!user) return;
 
@@ -661,6 +693,11 @@ export default function PreservedFoods() {
         }))
     };
 
+    if (cleanRecipe.ingredients.length !== recipeForm.ingredients.length ||
+        cleanRecipe.packages.length !== recipeForm.packages.length) {
+      showStatus("Complete or remove unfinished ingredient and package rows.", "error");
+      return false;
+    }
     if (!cleanRecipe.name) {
       showStatus("Recipe name is required.", "error");
       return;
@@ -676,6 +713,7 @@ export default function PreservedFoods() {
       return;
     }
 
+    setSaving(true);
     try {
       if (editingRecipeId) {
         await updatePreservedRecipe(user.uid, editingRecipeId, cleanRecipe);
@@ -685,20 +723,26 @@ export default function PreservedFoods() {
         showStatus("Recipe saved.");
       }
 
+      setOriginalRecipe(emptyRecipe);
       setRecipeForm(emptyRecipe);
       setEditingRecipeId(null);
       setExpandedRecipeId(null);
-      markSaved();
+      setSearchTerm("");
+      openView("Recipes");
       await loadData();
+      return true;
     } catch (error) {
       console.error(error);
       showStatus("Could not save recipe.", "error");
+    } finally {
+      setSaving(false);
     }
   }
 
   function editRecipe(recipe) {
+    if (recipeDirty && !window.confirm("Replace your unsaved recipe?")) return;
     setEditingRecipeId(recipe.id);
-    setRecipeForm({
+    const draft = {
       name: recipe.name || "",
       type: recipe.type || "Pickles",
       description: recipe.description || "",
@@ -710,13 +754,17 @@ export default function PreservedFoods() {
       processMethod: recipe.processMethod || "Water Bath",
       ingredients: recipe.ingredients || [],
       packages: recipe.packages || []
-    });
+    };
+    setOriginalRecipe(draft);
+    setRecipeForm(draft);
+    openView("Recipe Builder");
   }
 
   async function removeRecipe(recipeId) {
     if (!user) return;
 
     try {
+      if (!window.confirm("Delete this recipe?")) return;
       await deletePreservedRecipe(user.uid, recipeId);
       showStatus("Recipe deleted.");
       if (expandedRecipeId === recipeId) setExpandedRecipeId(null);
@@ -729,13 +777,15 @@ export default function PreservedFoods() {
 
   async function saveBatch(event) {
     event?.preventDefault?.();
+    if (saving) return false;
+    if (!event) openView("Batches");
 
     if (!user || !selectedRecipe || !selectedPackage) {
       showStatus("Select a recipe and package before saving a batch.", "error");
       return;
     }
 
-    if (!batchForm.productionDate || !batchForm.jarCount) {
+    if (!batchForm.productionDate || toNumber(batchForm.jarCount) <= 0 || !Number.isInteger(toNumber(batchForm.jarCount))) {
       showStatus("Production date and jar count are required.", "error");
       return;
     }
@@ -759,14 +809,18 @@ export default function PreservedFoods() {
       estimatedCostPerJar: batchCostPerJar
     };
 
+    setSaving(true);
     try {
       await createPreservedBatch(user.uid, cleanBatch);
       showStatus("Batch logged.");
       setBatchForm(emptyBatch);
       await loadData();
+      return true;
     } catch (error) {
       console.error(error);
       showStatus("Could not save batch.", "error");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -774,6 +828,7 @@ export default function PreservedFoods() {
     if (!user) return;
 
     try {
+      if (!window.confirm("Delete this batch?")) return;
       await deletePreservedBatch(user.uid, batchId);
       showStatus("Batch deleted.");
       await loadData();
@@ -873,9 +928,9 @@ export default function PreservedFoods() {
       ) : null}
 
       <ModuleHero
-        eyebrow="Preserved Foods"
-        title="Plan preserved products from recipe to finished inventory."
-        description="Build recipes, calculate brines, log production batches, track pH and processing details, and add finished jars into inventory."
+        eyebrow="Production"
+        title="Preserved Foods"
+        description="Build recipes, calculate brine and track finished batches."
         accent="preserved"
         icon={FlaskConical}
         actions={[
@@ -884,11 +939,16 @@ export default function PreservedFoods() {
             icon: HelpCircle,
             variant: "secondary",
             onClick: () => setShowGuide(true)
-          }
+          },
+          { label: "New Recipe", icon: Plus, onClick: newRecipe, disabled: saving }
         ]}
       />
 
-      <section className="hubStatGrid preservedFoodsStatGrid">
+      <ModuleShortcuts label="Preserved Foods sections" items={[
+        ["Recipes", BookOpen], ["Pantry", Library], ["Recipe Builder", Beaker], ["Batches", ClipboardCheck]
+      ].map(([label, icon]) => ({ label, icon, pressed: view === label, onClick: () => openView(label) }))} />
+
+      <section className="hubStatGrid catalogStats">
         <StatCard
           icon={Beaker}
           label="Ingredients"
@@ -926,35 +986,9 @@ export default function PreservedFoods() {
         />
       </section>
 
-      <section className="toolGrid compactToolGrid">
-        <a className="toolCard compactToolCard clickableToolCard" href="#preserved-pantry">
-          <Library size={20} />
-          <h3>Ingredient Pantry</h3>
-          <p>Save preserved-specific ingredients, jars, lids, labels, costs, suppliers, and notes.</p>
-        </a>
-
-        <a className="toolCard compactToolCard clickableToolCard" href="#preserved-recipes">
-          <FlaskConical size={20} />
-          <h3>Recipe Builder</h3>
-          <p>Create preserved food formulas using this pantry and shared Spice Kitchen ingredients.</p>
-        </a>
-
-        <a className="toolCard compactToolCard clickableToolCard" href="#preserved-brine">
-          <Calculator size={20} />
-          <h3>Brine Calculator</h3>
-          <p>Calculate brine, vinegar, water, salt, sugar, yield, and cost.</p>
-        </a>
-
-        <a className="toolCard compactToolCard clickableToolCard" href="#preserved-library">
-          <BookOpen size={20} />
-          <h3>Recipe Library</h3>
-          <p>Review, expand, edit, and manage saved preserved food recipes.</p>
-        </a>
-      </section>
-
-      <section className="preservedFoodsLayout">
+      <section className="preservedFoodsLayout" inert={saving}>
         <div className="preservedFoodsLeftStack">
-          <section className="workspacePanel compactPanel scrollAnchor" id="preserved-pantry">
+          <section className="workspacePanel compactPanel scrollAnchor" hidden={view !== "Pantry"} id="preserved-pantry">
             <div className="workspaceHeader compactPanelHeader">
               <div>
                 <p className="eyebrow">Pantry</p>
@@ -1029,9 +1063,9 @@ export default function PreservedFoods() {
               </label>
 
               <div className="formActions fullSpan">
-                <button className="primaryButton compactPrimary" type="submit">
+                <button className={`primaryButton compactPrimary ${ingredientDirty ? "dirtySaveButton" : ""}`} type="submit">
                   <Save size={15} />
-                  {editingIngredientId ? "Update Ingredient" : "Save Ingredient"}
+                  {ingredientDirty ? "Save Changes" : editingIngredientId ? "Update Ingredient" : "Save Ingredient"}
                 </button>
 
                 {editingIngredientId ? (
@@ -1039,6 +1073,8 @@ export default function PreservedFoods() {
                     className="secondaryButton compactButton"
                     type="button"
                     onClick={() => {
+                      if (ingredientDirty && !window.confirm("Discard changes?")) return;
+                      setOriginalIngredient(emptyIngredient);
                       setEditingIngredientId(null);
                       setIngredientForm(emptyIngredient);
                     }}
@@ -1064,7 +1100,7 @@ export default function PreservedFoods() {
                     </div>
 
                     <div className="itemActions">
-                      <button type="button" onClick={() => editIngredient(ingredient)}>
+                      <button type="button" aria-label={"Edit " + ingredient.name} onClick={() => editIngredient(ingredient)}>
                         <Edit3 size={14} />
                       </button>
                       <button type="button" onClick={() => removeIngredient(ingredient.id)}>
@@ -1079,11 +1115,12 @@ export default function PreservedFoods() {
             </div>
           </section>
 
-          <section className="workspacePanel compactPanel scrollAnchor" id="preserved-brine">
+          <section className="workspacePanel compactPanel scrollAnchor" hidden={view !== "Batches"} id="preserved-brine">
             <div className="workspaceHeader compactPanelHeader">
               <div>
                 <p className="eyebrow">Calculator</p>
                 <h3>Brine Calculator</h3>
+                <a href="#preserved-batches">View batch log</a>
               </div>
 
               <button
@@ -1134,6 +1171,7 @@ export default function PreservedFoods() {
                 <input
                   type="number"
                   step="1"
+                  min="1"
                   value={batchForm.jarCount}
                   onChange={(event) => updateBatchField("jarCount", event.target.value)}
                   placeholder="24"
@@ -1249,7 +1287,7 @@ export default function PreservedFoods() {
               </div>
 
               <div className="formActions fullSpan">
-                <button className="primaryButton compactPrimary" type="submit">
+                <button className={`primaryButton compactPrimary ${batchDirty ? "dirtySaveButton" : ""}`} type="submit">
                   <Save size={15} />
                   Save Batch Log
                 </button>
@@ -1259,7 +1297,7 @@ export default function PreservedFoods() {
         </div>
 
         <div className="preservedFoodsRightStack">
-          <section className="workspacePanel compactPanel scrollAnchor" id="preserved-recipes">
+          <section className="workspacePanel compactPanel scrollAnchor" hidden={view !== "Recipe Builder"} id="preserved-recipes">
             <div className="workspaceHeader compactPanelHeader">
               <div>
                 <p className="eyebrow">Builder</p>
@@ -1387,69 +1425,81 @@ export default function PreservedFoods() {
 
                 {(recipeForm.ingredients || []).map((line, index) => (
                   <div className="preservedRecipeLine" key={`${line.ingredientId}-${index}`}>
-                    <select
-                      value={line.ingredientId}
-                      onChange={(event) =>
-                        updateRecipeIngredient(index, "ingredientId", event.target.value)
-                      }
-                    >
-                      <option value="">Choose ingredient...</option>
+                    <label>
+                      <span>Ingredient</span>
+                      <select
+                        value={line.ingredientId}
+                        onChange={(event) =>
+                          updateRecipeIngredient(index, "ingredientId", event.target.value)
+                        }
+                      >
+                        <option value="">Choose ingredient...</option>
 
-                      <optgroup label="Preserved Foods Pantry">
-                        {availableRecipeIngredients
-                          .filter(
-                            (ingredient) =>
-                              ingredient.pantrySource === "Preserved Foods"
-                          )
-                          .map((ingredient) => (
-                            <option key={ingredient.optionId} value={ingredient.optionId}>
-                              {ingredient.name}
-                            </option>
-                          ))}
-                      </optgroup>
+                        <optgroup label="Preserved Foods Pantry">
+                          {availableRecipeIngredients
+                            .filter(
+                              (ingredient) =>
+                                ingredient.pantrySource === "Preserved Foods"
+                            )
+                            .map((ingredient) => (
+                              <option key={ingredient.optionId} value={ingredient.optionId}>
+                                {ingredient.name}
+                              </option>
+                            ))}
+                        </optgroup>
 
-                      <optgroup label="Spice Kitchen Ingredients">
-                        {availableRecipeIngredients
-                          .filter(
-                            (ingredient) =>
-                              ingredient.pantrySource === "Spice Kitchen"
-                          )
-                          .map((ingredient) => (
-                            <option key={ingredient.optionId} value={ingredient.optionId}>
-                              {ingredient.name}
-                            </option>
-                          ))}
-                      </optgroup>
-                    </select>
+                        <optgroup label="Spice Kitchen Ingredients">
+                          {availableRecipeIngredients
+                            .filter(
+                              (ingredient) =>
+                                ingredient.pantrySource === "Spice Kitchen"
+                            )
+                            .map((ingredient) => (
+                              <option key={ingredient.optionId} value={ingredient.optionId}>
+                                {ingredient.name}
+                              </option>
+                            ))}
+                        </optgroup>
+                      </select>
+                    </label>
 
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={line.amount}
-                      onChange={(event) =>
-                        updateRecipeIngredient(index, "amount", event.target.value)
-                      }
-                      placeholder="0"
-                    />
+                    <label>
+                      <span>Amount</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={line.amount}
+                        onChange={(event) =>
+                          updateRecipeIngredient(index, "amount", event.target.value)
+                        }
+                        placeholder="0"
+                      />
+                    </label>
 
-                    <select
-                      value={line.unit}
-                      onChange={(event) =>
-                        updateRecipeIngredient(index, "unit", event.target.value)
-                      }
-                    >
-                      {["oz", "lb", "g", "each", "jar"].map((unit) => (
-                        <option key={unit}>{unit}</option>
-                      ))}
-                    </select>
+                    <label>
+                      <span>Unit</span>
+                      <select
+                        value={line.unit}
+                        onChange={(event) =>
+                          updateRecipeIngredient(index, "unit", event.target.value)
+                        }
+                      >
+                        {["oz", "lb", "g", "each", "jar"].map((unit) => (
+                          <option key={unit}>{unit}</option>
+                        ))}
+                      </select>
+                    </label>
 
-                    <input
-                      value={line.role}
-                      onChange={(event) =>
-                        updateRecipeIngredient(index, "role", event.target.value)
-                      }
-                      placeholder="Produce, brine, spice..."
-                    />
+                    <label>
+                      <span>Role</span>
+                      <input
+                        value={line.role}
+                        onChange={(event) =>
+                          updateRecipeIngredient(index, "role", event.target.value)
+                        }
+                        placeholder="Produce, brine, spice..."
+                      />
+                    </label>
 
                     <button
                       className="iconButton"
@@ -1496,43 +1546,58 @@ export default function PreservedFoods() {
 
                 {(recipeForm.packages || []).map((item, index) => (
                   <div className="preservedPackageLine" key={item.id || index}>
-                    <input
-                      value={item.name}
-                      onChange={(event) => updatePackage(index, "name", event.target.value)}
-                      placeholder="16 oz jar"
-                    />
+                    <label>
+                      <span>Name</span>
+                      <input
+                        value={item.name}
+                        onChange={(event) => updatePackage(index, "name", event.target.value)}
+                        placeholder="16 oz jar"
+                      />
+                    </label>
 
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={item.jarSizeOz}
-                      onChange={(event) => updatePackage(index, "jarSizeOz", event.target.value)}
-                      placeholder="16"
-                    />
+                    <label>
+                      <span>Jar size (oz)</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={item.jarSizeOz}
+                        onChange={(event) => updatePackage(index, "jarSizeOz", event.target.value)}
+                        placeholder="16"
+                      />
+                    </label>
 
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={item.retailPrice}
-                      onChange={(event) => updatePackage(index, "retailPrice", event.target.value)}
-                      placeholder="0.00"
-                    />
+                    <label>
+                      <span>Retail</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={item.retailPrice}
+                        onChange={(event) => updatePackage(index, "retailPrice", event.target.value)}
+                        placeholder="0.00"
+                      />
+                    </label>
 
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={item.wholesalePrice}
-                      onChange={(event) => updatePackage(index, "wholesalePrice", event.target.value)}
-                      placeholder="0.00"
-                    />
+                    <label>
+                      <span>Wholesale</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={item.wholesalePrice}
+                        onChange={(event) => updatePackage(index, "wholesalePrice", event.target.value)}
+                        placeholder="0.00"
+                      />
+                    </label>
 
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={item.packagingCost}
-                      onChange={(event) => updatePackage(index, "packagingCost", event.target.value)}
-                      placeholder="0.00"
-                    />
+                    <label>
+                      <span>Packaging cost</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={item.packagingCost}
+                        onChange={(event) => updatePackage(index, "packagingCost", event.target.value)}
+                        placeholder="0.00"
+                      />
+                    </label>
 
                     <button
                       className="iconButton"
@@ -1569,12 +1634,12 @@ export default function PreservedFoods() {
               <div className="formActions fullSpan">
                 <button
                   className={`primaryButton compactPrimary ${
-                    hasUnsavedChanges ? "dirtySaveButton" : ""
+                    recipeDirty ? "dirtySaveButton" : ""
                   }`}
                   type="submit"
                 >
                   <Save size={15} />
-                  {editingRecipeId ? "Update Recipe" : "Save Recipe"}
+                  {recipeDirty ? "Save Changes" : editingRecipeId ? "Update Recipe" : "Save Recipe"}
                 </button>
 
                 {editingRecipeId ? (
@@ -1582,6 +1647,8 @@ export default function PreservedFoods() {
                     className="secondaryButton compactButton"
                     type="button"
                     onClick={() => {
+                      if (recipeDirty && !window.confirm("Discard changes?")) return;
+                      setOriginalRecipe(emptyRecipe);
                       setEditingRecipeId(null);
                       setRecipeForm(emptyRecipe);
                     }}
@@ -1595,7 +1662,7 @@ export default function PreservedFoods() {
 
           <section
             className="workspacePanel compactPanel scrollAnchor spiceLibraryPanel"
-            id="preserved-library"
+            hidden={view !== "Recipes"} id="preserved-library"
           >
             <div className="workspaceHeader compactPanelHeader">
               <div>
@@ -1609,7 +1676,7 @@ export default function PreservedFoods() {
                   <input
                     value={searchTerm}
                     onChange={(event) => setSearchTerm(event.target.value)}
-                    placeholder="Search recipes..."
+                    aria-label="Search recipes" placeholder="Recipe, type or ingredient"
                   />
                 </div>
               </div>
@@ -1679,7 +1746,7 @@ export default function PreservedFoods() {
                             )}
                           </button>
 
-                          <button type="button" onClick={() => editRecipe(recipe)}>
+                          <button type="button" aria-label={"Edit " + recipe.name} onClick={() => editRecipe(recipe)}>
                             <Edit3 size={14} />
                           </button>
 
@@ -1801,7 +1868,7 @@ export default function PreservedFoods() {
         </div>
       </section>
 
-      <section className="workspacePanel compactPanel scrollAnchor preservedBatchLogPanel" id="preserved-batches">
+      <section className="workspacePanel compactPanel scrollAnchor preservedBatchLogPanel" hidden={view !== "Batches"} id="preserved-batches">
         <div className="workspaceHeader compactPanelHeader">
           <div>
             <p className="eyebrow">Batch Records</p>
