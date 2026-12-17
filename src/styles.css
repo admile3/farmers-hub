@@ -15998,3 +15998,28 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
   .bakePrintSheet tr { break-inside:avoid; }
   .bakingPlannerShared .bakePrintSheet .section-head p { font-size:9pt !important; }
 }
+
+/* The save button shares the toolbar row but sticks within the entire page. */
+@media screen {
+  .bakingPlannerShared { overflow-x:clip; }
+  .bakingPlannerShared .page { grid-template-columns:minmax(0,1fr) auto auto; column-gap:8px; }
+  .bakingPlannerShared .page > :not(.bakeTools) { grid-column:1/-1; }
+  .bakingPlannerShared .bakeTools { display:contents; }
+  .bakingPlannerShared .bakeTools > * { align-self:center; }
+  .bakingPlannerShared .bakeSave.dirtySaveButton {
+    position:sticky;
+    top:12px;
+    z-index:20;
+    white-space:nowrap;
+  }
+  .bakingPlannerShared .bakeSave.dirtySaveButton:hover { background:#92400e !important; }
+  .bakingPlannerShared :is(input,textarea,select) { scroll-margin-top:126px; }
+}
+@media screen and (max-width:1050px) {
+  .bakingPlannerShared .bakeSave.dirtySaveButton { top:72px; }
+}
+@media screen and (max-width:620px) {
+  .bakingPlannerShared .page { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .bakingPlannerShared .bakeTools > span { grid-column:1/-1; }
+  .bakingPlannerShared .bakeTools button { width:100%; padding-inline:6px; justify-content:center; }
+}

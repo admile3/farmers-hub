@@ -1514,7 +1514,22 @@ export default function BakingPlanner() {
   const latestSave = React.useRef(null);
   React.useLayoutEffect(() => { latestSave.current = savePlannerData; });
 
+  // Capture only fields saved by the planner, excluding search and navigation.
+  const draft = useMemo(() => JSON.stringify([
+    settings, recipes, env, pantryItems, productionItems, productionDate
+  ]), [settings, recipes, env, pantryItems, productionItems, productionDate]);
+  const [savedDraft, setSavedDraft] = useState(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+
+  useEffect(() => {
+    if (!savingDraft && hasUnsavedChanges && savedDraft === draft) {
+      markSaved();
+      setSavedDraft(null);
+    }
+  }, [draft, savedDraft, savingDraft, hasUnsavedChanges, markSaved]);
+
   function markBakingDirty() {
+    if (!hasUnsavedChanges) setSavedDraft(draft);
     markUnsaved({
       source: "Baking Planner",
       onSave: async () => {
@@ -2061,15 +2076,16 @@ export default function BakingPlanner() {
       minute: "2-digit"
     });
 
-    setLastSavedAt(savedTime);
-
     if (!user) {
+      setLastSavedAt(savedTime);
+      setSavedDraft(null);
       setCloudStatus("Saved locally");
       markSaved();
       return;
     }
 
     setCloudLoading(true);
+    setSavingDraft(true);
     setCloudStatus("Saving to cloud...");
 
     try {
@@ -2090,13 +2106,16 @@ export default function BakingPlanner() {
         { merge: true }
       );
 
+      setLastSavedAt(savedTime);
       setCloudStatus(`Cloud saved at ${savedTime}`);
-      markSaved();
+      // New edits during the request must stay pending.
+      setSavedDraft(draft);
     } catch (error) {
       console.error(error);
       setCloudStatus("Cloud save failed");
       return false;
     } finally {
+      setSavingDraft(false);
       setCloudLoading(false);
     }
   }
@@ -2756,7 +2775,6 @@ export default function BakingPlanner() {
       setShowProductionCompletionModal(false);
       setProductionCompletionRows([]);
       setProductionCompletionNotes("");
-      markSaved();
       setCloudStatus(
         addToInventory
           ? "Production completed and inventory updated"
@@ -3152,8 +3170,12 @@ export default function BakingPlanner() {
           <button type="button" className="secondaryButton compactButton" aria-pressed={activeTab === "settings"} onClick={() => setActiveTab("settings")}>
             <Settings size={15}/> Settings
           </button>
-          <button type="button" className="primaryButton compactPrimary" disabled={cloudLoading || !hasLoadedCloudData}
-            onClick={savePlannerData}><Save size={15}/> {hasUnsavedChanges ? "Save Changes" : "Save"}</button>
+          <button type="button"
+            className={`primaryButton compactPrimary bakeSave${hasUnsavedChanges ? " dirtySaveButton" : ""}`}
+            disabled={cloudLoading || !hasLoadedCloudData}
+            onClick={savePlannerData}>
+            <Save size={15} /> {savingDraft ? "Saving…" : hasUnsavedChanges ? "Save Changes" : "Save"}
+          </button>
         </div>
 
         {activeTab === "planner" && (
