@@ -904,12 +904,6 @@ export default function PricingCalculator() {
       return;
     }
 
-    const maxSize = 5 * 1024 * 1024;
-    if (file.size > maxSize) {
-      setStatusMessage("Image must be 5 MB or smaller.");
-      return;
-    }
-
     const productId = form.id || selectedProductId || makeId();
 
     setUploadingImage(true);
@@ -918,8 +912,7 @@ export default function PricingCalculator() {
       const uploadResult = await uploadProductImage({
         userId: user.uid,
         productId,
-        file,
-        previousPath: form.imagePath || ""
+        file
       });
 
       const updatedForm = {
@@ -1019,7 +1012,7 @@ export default function PricingCalculator() {
       markProductsDirty();
     } catch (error) {
       console.error(error);
-      setStatusMessage("Could not upload product image.");
+      setStatusMessage(error.message?.startsWith("Choose ") ? error.message : "Could not upload product image.");
     } finally {
       setUploadingImage(false);
     }
