@@ -16253,3 +16253,22 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
 .legacyImport { margin-bottom:16px; }
 .legacyImport button { margin:4px 8px 4px 0; }
 .cloudNotice { position:sticky; top:8px; z-index:10; background:#fff5df; color:#783e10; padding:12px; border-radius:12px; }
+
+.permitGrantModule .permitUpload {
+  display:grid; gap:10px; padding:14px; border:1px solid var(--border);
+  border-radius:14px; background:var(--surface-soft,#fafaf6); min-width:0;
+}
+.permitGrantModule .permitUpload small { color:var(--muted); font-weight:400; }
+.permitGrantModule .permitUpload [role="alert"] { color:#9c341b; }
+.permitGrantModule .permitUpload label.secondaryButton {
+  display:inline-flex; position:relative; align-items:center; justify-self:start;
+  flex-direction:row; cursor:pointer; overflow:hidden;
+}
+.permitGrantModule .permitUpload label:focus-within { outline:2px solid #52784c; }
+.permitGrantModule .permitUpload input[type=file] { position:absolute; inset:0; opacity:0; width:100%; cursor:pointer; }
+.permitGrantModule .permitFileLinks { display:grid; gap:7px; min-width:0; overflow-wrap:anywhere; }
+.permitGrantModule .permitFileLinks :is(button,a) {
+  padding:0; border:0; background:none; text-align:left; color:#36592e; font:inherit;
+  font-weight:700; text-decoration:underline; text-underline-offset:3px; cursor:pointer; overflow-wrap:anywhere;
+}
+.permitGrantModule .permitFileLinks svg { vertical-align:middle; margin-right:5px; }

@@ -24,6 +24,8 @@ import PermitGrantGuideContent from "../components/PermitGrantGuideContent.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
 import StatCard from "../components/StatCard.jsx";
 import {
+  commitPermit,
+  downloadPermitFile,
   deletePermitGrantItem,
   getPermitGrantItems,
   savePermitGrantItem
@@ -69,6 +71,7 @@ const blankRecord = {
   reminderUnit: "days",
   fee: "",
   link: "",
+  documentKey: "",
   documentName: "",
   documentUrl: "",
   notes: ""
@@ -191,16 +194,40 @@ export default function PermitGrantTracker() {
   const [recordFilter, setRecordFilter] = useState("All Records");
   const [showGuide, setShowGuide] = useState(false);
 
+  const [fileError, setFileError] = useState("");
+  const [downloading, setDownloading] = useState("");
+  async function download(item) {
+    setFileError("");
+    setDownloading(item.id);
+    try {
+      await downloadPermitFile(user.uid, item);
+    } catch {
+      const message = "Could not download the file. Check your connection and document access.";
+      if (isModalOpen) setFileError(message);
+      else setStatusMessage(message);
+    } finally {
+      setDownloading("");
+    }
+  }
+
+  function documentActions(item) {
+    const link = safeLink(item.documentUrl);
+    return <span className="permitFileLinks">
+      {item.documentKey && <button type="button" disabled={!!downloading}
+        onClick={() => download(item)} aria-label={"Download " + item.documentName}>
+        <FileText size={14} />{downloading === item.id ? "Downloading…" : item.documentName || "Download file"}
+      </button>}
+      {link && <a href={link} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Open document link</a>}
+      {!item.documentKey && !link && <span className="permitMissingDoc">
+        {item.documentName ? item.documentName + " (name only)" : "Missing document"}
+      </span>}
+    </span>;
+  }
+
   function markPermitGrantDirty(draft) {
     markUnsaved({
       source: "Permit & Grant Tracker",
-      onSave: async () => {
-        const saved = await saveRecord(draft);
-
-        if (!saved) {
-          throw new Error("Permit or grant record could not be saved.");
-        }
-      }
+      onSave: () => saveRecord(draft)
     });
   }
 
@@ -244,7 +271,7 @@ export default function PermitGrantTracker() {
       (sum, item) => {
         const dueStatus = getDueStatus(item);
         const isActive = ["Approved", "Complete"].includes(item.status);
-        const isMissingDocs = !item.documentName && !item.documentUrl;
+        const isMissingDocs = !item.documentKey && !safeLink(item.documentUrl);
         const isGrant = item.type === "Grant";
         const isUpcomingGrant =
           isGrant &&
@@ -294,7 +321,7 @@ export default function PermitGrantTracker() {
         recordFilter === "All Records" ||
         (recordFilter === "Due soon" && dueStatus.inWindow) ||
         (recordFilter === "Overdue" && dueStatus.days !== null && dueStatus.days < 0) ||
-        (recordFilter === "Missing docs" && !item.documentName && !item.documentUrl);
+        (recordFilter === "Missing docs" && !item.documentKey && !safeLink(item.documentUrl));
 
       return matchesSearch && matchesType && matchesStatus && matchesRecord;
     }).sort((a, b) => (getRelevantDate(a) || "9999").localeCompare(getRelevantDate(b) || "9999"));
@@ -314,6 +341,9 @@ export default function PermitGrantTracker() {
   }
 
   function closeModal({ discardChanges = true } = {}) {
+    if (discardChanges && saving) return;
+    if (discardChanges && hasUnsavedChanges && !window.confirm("Discard your changes to this record?")) return;
+    setFileError("");
     setIsModalOpen(false);
     setEditingRecord(blankRecord);
 
@@ -323,23 +353,24 @@ export default function PermitGrantTracker() {
   }
 
   function updateEditingRecord(field, value) {
-    const draft = { ...editingRecord, [field]: value };
+    const draft = { ...editingRecord, ...(typeof field === "string" ? { [field]: value } : field) };
     setEditingRecord(draft);
     markPermitGrantDirty(draft);
   }
 
   async function saveRecord(record = editingRecord) {
     if (!record.name.trim()) {
-      setStatusMessage("Record name is required.");
+      setFileError("Record name is required.");
       return false;
     }
 
     if ([record.link, record.documentUrl].some(value => value?.trim() && !safeLink(value))) {
-      setStatusMessage("Enter a full link beginning with https:// or http://.");
+      setFileError("Enter a full link beginning with https:// or http://.");
       return false;
     }
+    const { pendingFile, ...fields } = record;
     const cleanRecord = normalizeRecord({
-      ...record,
+      ...fields,
       documentUrl: record.documentUrl?.trim() || "",
       name: record.name.trim(),
       agency: record.agency.trim(),
@@ -355,8 +386,9 @@ export default function PermitGrantTracker() {
     setSaving(true);
 
     try {
-      const savedId = await savePermitGrantItem(user.uid, cleanRecord);
-      const savedRecord = { ...cleanRecord, id: savedId };
+      setFileError("");
+      const previous = items.find(item => item.id === cleanRecord.id);
+      const { savedRecord, cleaned } = await commitPermit(user.uid, cleanRecord, previous, pendingFile);
 
       setItems((current) => {
         const exists = current.some((item) => item.id === savedRecord.id);
@@ -365,14 +397,17 @@ export default function PermitGrantTracker() {
           : [...current, savedRecord];
       });
 
-      setStatusMessage("Record saved.");
+      setStatusMessage(cleaned ? "Record saved." : "Saved, but the previous file could not be deleted from storage.");
       closeModal({ discardChanges: false });
       await loadItems();
       markSaved();
       return true;
     } catch (error) {
       console.error(error);
-      setStatusMessage("Could not save record.");
+      const message = error.message || "";
+      setFileError(/^(Choose a PDF|The file contents|Record changed)/.test(message)
+        ? message : error.code === "storage/quota-exceeded" ? "Storage quota exceeded. Your document was not saved."
+        : "Could not save this record. Check your connection and Firebase access, then retry.");
       return false;
     } finally {
       setSaving(false);
@@ -419,19 +454,20 @@ export default function PermitGrantTracker() {
   }
 
   async function removeItem(id) {
-    if (!window.confirm("Delete this record permanently?")) return;
+    const attached = items.find(item => item.id === id)?.documentKey;
+    if (!window.confirm(attached ? "Delete this record and its uploaded document permanently?" : "Delete this record permanently?")) return;
     if (!user) {
       setStatusMessage("Sign in to delete a record.");
       return;
     }
 
     try {
-      await deletePermitGrantItem(user.uid, id);
-      setStatusMessage("Record deleted.");
+      const cleaned = await deletePermitGrantItem(user.uid, id, attached || "");
+      setStatusMessage(cleaned ? "Record deleted." : "Record deleted, but the file could not be removed from storage.");
       await loadItems();
     } catch (error) {
       console.error(error);
-      setStatusMessage("Could not delete record.");
+      setStatusMessage(error.message?.startsWith("Record changed") ? error.message : "Could not delete record.");
     }
   }
 
@@ -460,7 +496,7 @@ export default function PermitGrantTracker() {
   return (
     <div className="modulePage permitGrantModule">
       {statusMessage ? (
-        <div className="floatingStatus success">
+        <div role="status" className={`floatingStatus ${/could not|couldn’t|changed elsewhere/i.test(statusMessage) ? "error" : "success"}`}>
           <span>ⓘ</span>
           <span>{statusMessage}</span>
           <button type="button" onClick={() => setStatusMessage("")}>
@@ -681,23 +717,7 @@ export default function PermitGrantTracker() {
                     ) : null}
 
                     <div className="permitCardDocumentRow">
-                      {item.documentName || item.documentUrl ? (
-                        <span className="permitDocument">
-                          <FileText size={14} />
-                          {safeLink(item.documentUrl) ? (
-                            <a href={safeLink(item.documentUrl)} target="_blank" rel="noreferrer">
-                              {item.documentName || "Open Document"}
-                            </a>
-                          ) : (
-                            <span>{item.documentName}</span>
-                          )}
-                        </span>
-                      ) : (
-                        <span className="permitMissingDoc">
-                          <Upload size={14} />
-                          Missing document
-                        </span>
-                      )}
+                      {documentActions(item)}
                     </div>
 
                     <div className="permitCardActions">
@@ -805,23 +825,7 @@ export default function PermitGrantTracker() {
                       </span>
 
                       <span>
-                        {item.documentName || item.documentUrl ? (
-                          <span className="permitDocument">
-                            <FileText size={14} />
-                            {safeLink(item.documentUrl) ? (
-                              <a href={safeLink(item.documentUrl)} target="_blank" rel="noreferrer">
-                                {item.documentName || "Open Document"}
-                              </a>
-                            ) : (
-                              <span>{item.documentName}</span>
-                            )}
-                          </span>
-                        ) : (
-                          <span className="permitMissingDoc">
-                            <Upload size={14} />
-                            Missing
-                          </span>
-                        )}
+                        {documentActions(item)}
                       </span>
 
                       <span className="permitActions">
@@ -864,7 +868,7 @@ export default function PermitGrantTracker() {
 
       {isModalOpen ? (
         <div className="permitModalOverlay" role="dialog" aria-modal="true">
-          <div className="permitModal">
+          <div className="permitModal" inert={saving || undefined} aria-busy={saving}>
             <div className="permitModalHeader">
               <h3>
                 {items.some((item) => item.id === editingRecord.id)
@@ -1054,20 +1058,38 @@ export default function PermitGrantTracker() {
                 <input type="url" pattern="https?://.+" title="Use a full http or https link" placeholder="https://…" value={editingRecord.documentUrl || ""}
                   onChange={event => updateEditingRecord("documentUrl", event.target.value)} />
               </label>
-              <label className="permitFull">
-                Document reference
-                <input type="file" onChange={event => {
-                  const file = event.target.files?.[0];
-                  if (file) updateEditingRecord("documentName", file.name);
-                }} />
-                <small>Only the filename is saved. Add a link above to open the document later.</small>
-                {editingRecord.documentName ? (
-                  <span className="permitSelectedFile">
-                    {editingRecord.documentName}
-                    <button type="button" onClick={() => updateEditingRecord("documentName", "")}>Clear name</button>
-                  </span>
+              <div className="permitFull permitUpload">
+                <strong>Document attachment</strong>
+                <small>PDF, JPG, PNG or WebP up to 10 MB. The original file uploads when you save.</small>
+                {editingRecord.pendingFile ? (
+                  <div className="permitFileLinks">
+                    <span>{editingRecord.pendingFile.name} · Pending upload</span>
+                    <button type="button" onClick={() => {
+                      updateEditingRecord("pendingFile", null);
+                      setFileError("");
+                    }}>Undo selection</button>
+                  </div>
+                ) : editingRecord.documentName || editingRecord.documentKey ? (
+                  <div className="permitFileLinks">
+                    {editingRecord.documentKey ? documentActions({ ...editingRecord, documentUrl: "" })
+                      : <span>{editingRecord.documentName} (name only)</span>}
+                    <button type="button" onClick={() => updateEditingRecord({ documentKey: "", documentName: "" })}>
+                      {editingRecord.documentKey ? "Remove attachment" : "Clear name"}
+                    </button>
+                  </div>
                 ) : null}
-              </label>
+                <label className="secondaryButton compactButton">
+                  <Upload size={15} /> {editingRecord.documentKey || editingRecord.pendingFile ? "Replace file" : "Choose file"}
+                  <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={event => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (!file) return;
+                    setFileError("");
+                    updateEditingRecord("pendingFile", file);
+                  }} />
+                </label>
+                {fileError && <span role="alert">{fileError}</span>}
+              </div>
 
               <div className="permitModalActions permitFull">
                 <button
@@ -1086,7 +1108,7 @@ export default function PermitGrantTracker() {
                   disabled={saving}
                 >
                   <Save size={15} />
-                  {saving ? "Saving..." : hasUnsavedChanges ? "Save Changes" : "Save Record"}
+                  {saving ? (editingRecord.pendingFile ? "Uploading…" : "Saving…") : hasUnsavedChanges ? "Save Changes" : "Save Record"}
                 </button>
               </div>
             </form>

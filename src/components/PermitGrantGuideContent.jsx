@@ -141,10 +141,9 @@ export default function PermitGrantGuideContent() {
       <section className="moduleGuideSection">
         <div className="moduleGuideStepText">
           <span className="moduleGuideStepNumber">Step 4</span>
-          <h3>Save document references and links.</h3>
+          <h3>Attach a document or add a link.</h3>
           <p>
-            Add a document link to reopen a file stored online. Selecting a local file saves only its name
-            for reference.
+            Choose a PDF or image up to 10 MB and save the record. Select the filename to download it. Older entries marked “name only” need a file or link. Replacing or removing a file takes effect when you save.
           </p>
         </div>
 
