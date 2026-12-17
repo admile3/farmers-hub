@@ -1,3 +1,4 @@
+import PermitDocumentViewer from "../components/PermitDocumentViewer";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { getDueStatus, getRelevantDate, reminderAmount } from "../lib/permitDeadlines.js";
 import { useEffect, useMemo, useState } from "react";
@@ -25,7 +26,6 @@ import ModuleHero from "../components/ModuleHero.jsx";
 import StatCard from "../components/StatCard.jsx";
 import {
   commitPermit,
-  downloadPermitFile,
   deletePermitGrantItem,
   getPermitGrantItems,
   savePermitGrantItem
@@ -195,27 +195,14 @@ export default function PermitGrantTracker() {
   const [showGuide, setShowGuide] = useState(false);
 
   const [fileError, setFileError] = useState("");
-  const [downloading, setDownloading] = useState("");
-  async function download(item) {
-    setFileError("");
-    setDownloading(item.id);
-    try {
-      await downloadPermitFile(user.uid, item);
-    } catch {
-      const message = "Could not download the file. Check your connection and document access.";
-      if (isModalOpen) setFileError(message);
-      else setStatusMessage(message);
-    } finally {
-      setDownloading("");
-    }
-  }
+  const [preview, setPreview] = useState(null);
 
   function documentActions(item) {
     const link = safeLink(item.documentUrl);
     return <span className="permitFileLinks">
-      {item.documentKey && <button type="button" disabled={!!downloading}
-        onClick={() => download(item)} aria-label={"Download " + item.documentName}>
-        <FileText size={14} />{downloading === item.id ? "Downloading…" : item.documentName || "Download file"}
+      {item.documentKey && <button type="button"
+        onClick={() => setPreview(item)} aria-label={"View " + item.documentName}>
+        <FileText size={14} />{item.documentName || "View file"}
       </button>}
       {link && <a href={link} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Open document link</a>}
       {!item.documentKey && !link && <span className="permitMissingDoc">
@@ -495,6 +482,7 @@ export default function PermitGrantTracker() {
 
   return (
     <div className="modulePage permitGrantModule">
+      {preview && <PermitDocumentViewer key={user.uid} uid={user.uid} item={preview} onClose={() => setPreview(null)} />}
       {statusMessage ? (
         <div role="status" className={`floatingStatus ${/could not|couldn’t|changed elsewhere/i.test(statusMessage) ? "error" : "success"}`}>
           <span>ⓘ</span>

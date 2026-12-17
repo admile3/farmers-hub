@@ -9,7 +9,7 @@ import {
   setDoc
 } from "firebase/firestore";
 import { deleteObject, getBlob, ref, uploadBytes } from "firebase/storage";
-import { inspectPermitFile, maxPermitBytes, permitFilePath } from "../lib/permitFiles.js";
+import { inspectPermitFile, permitFilePath } from "../lib/permitFiles.js";
 import { db, storage } from "../firebase";
 
 function permitGrantCollection(userId) {
@@ -66,16 +66,11 @@ async function removeFile(uid, id, key) {
   }
 }
 
-export async function downloadPermitFile(uid, item) {
+export async function loadPermitFile(uid, item) {
   const path = permitFilePath(uid, item.id, item.documentKey);
-  const blob = await getBlob(ref(storage, path), maxPermitBytes);
-  const anchor = document.createElement("a");
-  anchor.href = URL.createObjectURL(blob);
-  anchor.download = item.documentName || "permit." + item.documentKey.split(".").pop();
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(anchor.href), 60000);
+  const blob = await getBlob(ref(storage, path));
+  const { type } = await inspectPermitFile(new File([blob], item.documentKey));
+  return blob.slice(0, blob.size, type);
 }
 
 // Replace the reference only after upload. Never remove the old object before commit.

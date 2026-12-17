@@ -143,7 +143,7 @@ export default function PermitGrantGuideContent() {
           <span className="moduleGuideStepNumber">Step 4</span>
           <h3>Attach a document or add a link.</h3>
           <p>
-            Choose a PDF or image up to 10 MB and save the record. Select the filename to download it. Older entries marked “name only” need a file or link. Replacing or removing a file takes effect when you save.
+            Choose a PDF or image up to 10 MB and save the record. Select the filename to preview it, then choose Download if you want a copy. Older entries marked “name only” need a file or link. Replacing or removing a file takes effect when you save.
           </p>
         </div>
 
