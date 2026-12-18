@@ -15959,3 +15959,10 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
 .modernSidebar .sidebarAccountActions .sidebarAccountButton + .sidebarAccountButton { border-left: 1px solid #dce4d4 !important; }
 .modernSidebar .sidebarAccountActions .sidebarAccountButton:hover { background: #e3edd9; }
 .sidebarAccountActions .sidebarAccountButton:focus-visible { outline: 2px solid #36572d; outline-offset: -3px; }
+
+.thermalTest { display: grid; gap: 10px; padding: 14px; background: #f4f8ef; border: 1px solid #d6e4ca; border-radius: 14px; grid-template-columns: minmax(0,1fr); }
+.thermalTest label { display: grid; gap: 6px; min-width: 0; }
+.thermalTest select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.thermalTest .secondaryButton, .thermalPreview .thermalPreviewTest { background: #e2ecd9; color: #294d20; border-color: #aac299; min-height: 42px; }
+.thermalPreview .thermalPreviewTest { display: flex; margin: 0 auto 14px; }
+.thermalPrintNote [role=alert] { color: #943717; }

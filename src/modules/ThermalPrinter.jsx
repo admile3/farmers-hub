@@ -1,3 +1,4 @@
+import { connectionSupport, printerError, testJob } from "../lib/printer.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
@@ -201,25 +202,7 @@ async function prepareUsbPrinterDevice(device) {
     );
   }
 
-  try {
-    await device.claimInterface(target.interfaceNumber);
-  } catch (error) {
-    const message = String(error?.message || error || "").toLowerCase();
-
-    if (message.includes("busy")) {
-      throw new Error(
-        "The printer interface is busy. Close other printer utilities, driver windows, and other browser tabs, then try again."
-      );
-    }
-
-    if (message.includes("access") || message.includes("permission") || message.includes("security")) {
-      throw new Error(
-        "Browser access was denied by the operating system. On many Windows thermal printers, the installed printer driver owns the USB interface, so Direct Print cannot claim it. Use Universal Print, or test Direct Print with a printer/interface that exposes WebUSB access."
-      );
-    }
-
-    throw error;
-  }
+  await device.claimInterface(target.interfaceNumber);
 
   if (target.alternateSetting) {
     await device.selectAlternateInterface(
@@ -231,40 +214,6 @@ async function prepareUsbPrinterDevice(device) {
   return target;
 }
 
-function getUsbConnectionErrorMessage(error) {
-  const message = String(error?.message || error || "");
-  const lower = message.toLowerCase();
-
-  if (lower.includes("no device selected") || lower.includes("cancel")) {
-    return "No USB printer was selected.";
-  }
-
-  if (lower.includes("access") || lower.includes("permission") || lower.includes("security")) {
-    return "USB access was denied. Try Chrome or Edge on HTTPS, close other printer apps, unplug and reconnect the printer, then use Universal Print if the OS printer driver is blocking Direct Print.";
-  }
-
-  return message || "USB printer connection failed.";
-}
-
-function getBluetoothConnectionErrorMessage(error) {
-  const message = String(error?.message || error || "");
-  const lower = message.toLowerCase();
-
-  if (lower.includes("cancel") || lower.includes("no device selected")) {
-    return "No Bluetooth printer was selected.";
-  }
-
-  if (lower.includes("bluetooth adapter not available")) {
-    return "Bluetooth is not available on this device or browser.";
-  }
-
-  if (lower.includes("gatt") || lower.includes("characteristic")) {
-    return "The printer connected, but the browser could not find a writable BLE service. Many thermal printers use classic Bluetooth, which browser apps cannot access. Use USB Direct Print or Universal Print.";
-  }
-
-  return message || "Bluetooth printer connection failed.";
-}
-
 async function sendUsbJob({ device, jobBytes }) {
   const target = await prepareUsbPrinterDevice(device);
 
@@ -272,7 +221,8 @@ async function sendUsbJob({ device, jobBytes }) {
     const chunkSize = 16384;
     for (let index = 0; index < jobBytes.length; index += chunkSize) {
       const chunk = jobBytes.slice(index, index + chunkSize);
-      await device.transferOut(target.endpointNumber, chunk);
+      const result = await device.transferOut(target.endpointNumber, chunk);
+      if (result.status !== "ok" || result.bytesWritten !== chunk.length) throw new Error("Partial USB transfer");
     }
   } finally {
     try {
@@ -291,7 +241,13 @@ async function sendBluetoothJob({ characteristic, jobBytes }) {
   const chunkSize = 180;
   for (let index = 0; index < jobBytes.length; index += chunkSize) {
     const chunk = jobBytes.slice(index, index + chunkSize);
-    await characteristic.writeValueWithoutResponse(chunk);
+    if (characteristic.properties.writeWithoutResponse && characteristic.writeValueWithoutResponse) {
+      await characteristic.writeValueWithoutResponse(chunk);
+    } else if (characteristic.properties.write && characteristic.writeValueWithResponse) {
+      await characteristic.writeValueWithResponse(chunk);
+    } else {
+      await characteristic.writeValue(chunk);
+    }
   }
 }
 
@@ -326,23 +282,49 @@ export default function ThermalPrinter() {
     [labels]
   );
 
-  const webUsbSupported = typeof navigator !== "undefined" && "usb" in navigator;
-  const webBluetoothSupported =
-    typeof navigator !== "undefined" && "bluetooth" in navigator;
-  const directPrintSupported = directMethod === "usb" ? webUsbSupported : webBluetoothSupported;
+  const [connectionError, setConnectionError] = useState("");
+  const [connecting, setConnecting] = useState(false);
+  const [testId, setTestId] = useState("");
+  const testDesign = labels.find(item => item.id === testId) || labels[0];
+  const pendingPrint = useRef(null);
+  const support = method => connectionSupport(method, navigator, window.isSecureContext, document.featurePolicy);
+  const webUsbSupported = !support("usb");
+  const webBluetoothSupported = !support("bluetooth");
+  const unavailable = support(directMethod);
+
+  function switchMode(mode, method = directMethod) {
+    setPrintMode(mode);
+    setDirectMethod(method);
+    setConnectionError("");
+    setStatusMessage("");
+  }
+
+  async function connect(action) {
+    setConnectionError("");
+    setStatusMessage("");
+    // A canceled device change must not leave the previous printer armed.
+    if (directMethod === "usb") setUsbDevice(null);
+    else {
+      setBluetoothCharacteristic(null);
+      setBluetoothDevice(null);
+    }
+    setConnecting(true);
+    try { await action(); }
+    finally { setConnecting(false); }
+  }
 
   const currentLabels = useRef([]);
   const settingsRef = useRef(null);
   const preview = useRef(null);
   const [selected, setSelected] = useState(0);
-  const [printPages, setPrintPages] = useState(false);
+  const [printPages, setPrintPages] = useState(null);
   const width = toPositiveNumber(labelWidth, DEFAULT_LABEL_WIDTH);
   const height = toPositiveNumber(labelHeight, DEFAULT_LABEL_HEIGHT);
   const size = `${width} × ${height} in`;
   const direct = printMode === "direct";
   const connected = Boolean(directMethod === "usb" ? usbDevice : bluetoothCharacteristic);
   const invalidSize = !(Number(labelWidth) >= 0.5 && Number(labelHeight) >= 0.5);
-  const ready = labels.length > 0 && labels.every(label => label.quantity > 0) && !printing && !invalidSize &&
+  const ready = labels.length > 0 && labels.every(label => label.quantity > 0) && !printing && !connecting && !invalidSize &&
     (!direct || (connected && Number(threshold) >= 1 && Number(threshold) <= 254));
   const active = labels[selected];
 
@@ -358,9 +340,13 @@ export default function ThermalPrinter() {
 
   useEffect(() => {
     const before = () => {
-      if (currentLabels.current.length) flushSync(() => setPrintPages(true));
+      const job = pendingPrint.current ?? currentLabels.current;
+      if (job.length) flushSync(() => setPrintPages(job));
     };
-    const after = () => setPrintPages(false);
+    const after = () => {
+      pendingPrint.current = null;
+      setPrintPages(null);
+    };
     window.addEventListener("beforeprint", before);
     window.addEventListener("afterprint", after);
     return () => {
@@ -518,7 +504,7 @@ export default function ThermalPrinter() {
       showStatus(`USB printer ready: ${device.productName || "USB device"}.`);
     } catch (error) {
       console.error(error);
-      showStatus(getUsbConnectionErrorMessage(error), "error");
+      setConnectionError(printerError("usb", error));
     }
   }
 
@@ -530,6 +516,10 @@ export default function ThermalPrinter() {
 
     try {
       const devices = await navigator.usb.getDevices();
+      if (devices.length > 1) {
+        setConnectionError("Multiple USB devices are approved. Use Connect USB Printer to choose a printer.");
+        return;
+      }
       const device = devices[0];
 
       if (!device) {
@@ -549,7 +539,7 @@ export default function ThermalPrinter() {
       showStatus(`USB printer restored: ${device.productName || "USB device"}.`);
     } catch (error) {
       console.error(error);
-      showStatus(getUsbConnectionErrorMessage(error), "error");
+      setConnectionError(printerError("usb", error));
     }
   }
 
@@ -569,8 +559,12 @@ export default function ThermalPrinter() {
         ]
       });
 
+      if (!device.gatt) throw new Error("Missing GATT");
       const server = await device.gatt.connect();
-      const services = await server.getPrimaryServices();
+      const services = await server.getPrimaryServices().catch(error => {
+        if (error.name === "NotFoundError") return [];
+        throw error;
+      });
 
       let writableCharacteristic = null;
 
@@ -586,6 +580,7 @@ export default function ThermalPrinter() {
       }
 
       if (!writableCharacteristic) {
+        device.gatt.disconnect?.();
         throw new Error("No writable Bluetooth characteristic found.");
       }
 
@@ -594,27 +589,29 @@ export default function ThermalPrinter() {
       showStatus(`Bluetooth printer selected: ${device.name || "Bluetooth device"}.`);
     } catch (error) {
       console.error(error);
-      showStatus(getBluetoothConnectionErrorMessage(error), "error");
+      setConnectionError(printerError("bluetooth", error));
     }
   }
 
-  async function handleUniversalPrint() {
+  async function handleUniversalPrint(job) {
     setPrinting(true);
     try {
-      await Promise.all(labels.map(({ url }) => {
+      await Promise.all(job.map(({ url }) => {
         const image = new Image();
         image.src = url;
         return image.decode();
       }));
+      pendingPrint.current = job;
       window.print();
     } catch {
+      pendingPrint.current = null;
       showStatus("Could not prepare the labels. Check each PNG in Preview.", "error");
     } finally {
       setPrinting(false);
     }
   }
 
-  async function handleDirectPrint() {
+  async function handleDirectPrint(job, testing) {
     if (!labels.length) {
       showStatus("Upload at least one PNG before printing.", "error");
       return;
@@ -634,7 +631,7 @@ export default function ThermalPrinter() {
 
     try {
       const jobBytes = await buildTsplJob({
-        labels,
+        labels: job,
         labelWidth,
         labelHeight,
         dpi,
@@ -654,28 +651,31 @@ export default function ThermalPrinter() {
         });
       }
 
-      showStatus(`Sent ${totalLabels} labels through ${directMethod === "usb" ? "WebUSB" : "Web Bluetooth"}.`);
+      showStatus(`Sent ${testing ? "one test label" : totalLabels + " labels"} through ${directMethod === "usb" ? "WebUSB" : "Web Bluetooth"}.`);
     } catch (error) {
-      console.error(error);
-      showStatus(
-        directMethod === "usb"
-          ? getUsbConnectionErrorMessage(error)
-          : getBluetoothConnectionErrorMessage(error),
-        "error"
-      );
+      setConnectionError(printerError(directMethod, error) + " Check the printer before retrying to avoid duplicates.");
     } finally {
       setPrinting(false);
     }
   }
 
-  function handlePrint() {
-    if (!ready) return;
-    if (printMode === "universal") {
-      handleUniversalPrint();
-      return;
-    }
+  function printJob(job, testing) {
+    if (!ready || !job.length) return;
+    setConnectionError("");
+    setStatusMessage("");
+    if (direct) handleDirectPrint(job, testing);
+    else handleUniversalPrint(job);
+  }
 
-    handleDirectPrint();
+  function handlePrint() {
+    printJob(labels, false);
+  }
+
+  function printTest(design) {
+    if (!ready || !design) return;
+    preview.current.close();
+    setTestId(design.id);
+    printJob(testJob(labels, design.id), true);
   }
 
   function handleDrop(event) {
@@ -729,7 +729,7 @@ export default function ThermalPrinter() {
           event.target.value = "";
         }} />
 
-      <section className="thermalPrinterLayout" inert={printing || undefined}>
+      <section className="thermalPrinterLayout" inert={printing || connecting || undefined}>
         <WorkspacePanel eyebrow="Batch" title="Print queue" className="thermalBatchPanel"
           actions={labels.length ? [
             { label: "Reset quantities", icon: RotateCcw, variant: "secondary", onClick: resetQuantities },
@@ -778,8 +778,8 @@ export default function ThermalPrinter() {
         <div ref={settingsRef} tabIndex={-1} className="thermalSetup">
           <WorkspacePanel eyebrow="Printer" title="Print settings" className="thermalSettingsPanel">
             <div className="thermalTabs" role="group" aria-label="Print mode">
-              <button aria-pressed={!direct} onClick={() => setPrintMode("universal")}><Printer size={16}/> Universal</button>
-              <button aria-pressed={direct} onClick={() => setPrintMode("direct")}><PlugZap size={16}/> Direct</button>
+              <button aria-pressed={!direct} onClick={() => switchMode("universal")}><Printer size={16}/> Universal</button>
+              <button aria-pressed={direct} onClick={() => switchMode("direct")}><PlugZap size={16}/> Direct</button>
             </div>
             {direct ? (
             <div className="thermalDirectConnectPanel">
@@ -787,7 +787,7 @@ export default function ThermalPrinter() {
                 <button
                   aria-pressed={directMethod === "usb"}
                   type="button"
-                  onClick={() => setDirectMethod("usb")}
+                  onClick={() => switchMode("direct", "usb")}
                 >
                   <Usb size={15} />
                   WebUSB
@@ -795,7 +795,7 @@ export default function ThermalPrinter() {
                 <button
                   aria-pressed={directMethod === "bluetooth"}
                   type="button"
-                  onClick={() => setDirectMethod("bluetooth")}
+                  onClick={() => switchMode("direct", "bluetooth")}
                 >
                   <Bluetooth size={15} />
                   Web Bluetooth
@@ -803,22 +803,22 @@ export default function ThermalPrinter() {
               </div>
 
               <div className="thermalPrintNote">
-                <strong>{connectedPrinterLabel}</strong>
-                <span>
-                  {connected ? "Connected and ready." : directMethod === "usb"
-                    ? webUsbSupported
-                      ? "Connect a USB printer and approve browser access."
-                      : "WebUSB is not supported in this browser."
-                    : webBluetoothSupported
-                      ? "Bluetooth must be BLE compatible. Classic Bluetooth printers may not appear."
-                      : "Web Bluetooth is not supported in this browser."}
-                </span>
+                <strong>{directMethod === "usb" ? "USB" : "Bluetooth"} · {connected ? connectedPrinterLabel :
+                  unavailable ? "Unavailable" : connecting ? "Connecting…" : "Browser supported"}</strong>
+                <span>{unavailable || (connected ? "Connected. Check one label before sending the batch." :
+                  directMethod === "usb" ? "Choose a TSPL printer plugged into this device."
+                    : "Requires Bluetooth Low Energy (BLE) and a compatible TSPL print service.")}</span>
+                {connectionError && <span role="alert">{connectionError}</span>}
+                {(unavailable || connectionError) &&
+                  <button className="secondaryButton" onClick={() => switchMode("universal")}>
+                    <Printer size={16}/> Use Universal Print
+                  </button>}
               </div>
 
               <button
                 className="secondaryButton compactButton fullButton"
                 type="button"
-                disabled={!directPrintSupported} onClick={directMethod === "usb" ? connectUsbPrinter : connectBluetoothPrinter}
+                disabled={!!unavailable} onClick={() => connect(directMethod === "usb" ? connectUsbPrinter : connectBluetoothPrinter)}
               >
                 {directMethod === "usb" ? <Usb size={16} /> : <Bluetooth size={16} />}
                 Connect {directMethod === "usb" ? "USB" : "Bluetooth"} Printer
@@ -828,13 +828,13 @@ export default function ThermalPrinter() {
                 <button
                   className="secondaryButton compactButton fullButton"
                   type="button"
-                  onClick={restoreUsbPrinter}
+                  onClick={() => connect(restoreUsbPrinter)}
                 >
                   <Usb size={16} />
                   Restore Approved USB Printer
                 </button>
               ) : null}
-              <p>Experimental · Requires a compatible TSPL printer. Use Universal if the connection is unavailable.</p>
+              <p>Direct printing is experimental. Check your model’s command language before printing.</p>
             </div>
           ) : <p>Use your browser’s print dialog. Choose the matching paper size, 100% scale and no margins.</p>}
 
@@ -931,6 +931,19 @@ export default function ThermalPrinter() {
           {invalidSize && <p role="alert">Enter a width and height of at least 0.5 inches.</p>}
           {direct && !(Number(threshold) >= 1 && Number(threshold) <= 254) &&
             <p role="alert">Enter a threshold between 1 and 254.</p>}
+          <div className="thermalTest">
+            <label>Test design
+              <select value={testDesign?.id || ""} disabled={!labels.length}
+                onChange={event => setTestId(event.target.value)}>
+                {!labels.length && <option value="">Upload a PNG first</option>}
+                {labels.map((label, index) => <option key={label.id} value={label.id}>{index + 1}. {label.name}</option>)}
+              </select>
+            </label>
+            <button className="secondaryButton fullButton" disabled={!ready} onClick={() => printTest(testDesign)}>
+              <Printer size={16}/> Print one test label
+            </button>
+            <p>Batch quantities stay unchanged.{!direct && " Set copies to 1 in the print dialog."}</p>
+          </div>
           <button className="primaryButton fullButton" onClick={handlePrint} disabled={!ready}>
             <Printer size={16} />{printing ? "Printing…" : totalLabels ? `Print ${totalLabels} label${totalLabels === 1 ? "" : "s"}` : "Print batch"}
           </button>
@@ -946,6 +959,9 @@ export default function ThermalPrinter() {
             <img src={active.url} alt={active.name} style={{ objectFit: fitMode }} />
           </div>
           <p>{size} · Qty {active.quantity} · {fitMode === "cover" ? "Fill and crop" : "Fit entire image"}</p>
+          <button className="secondaryButton thermalPreviewTest" disabled={!ready} onClick={() => printTest(active)}>
+            <Printer size={16}/> Print one test label
+          </button>
           <footer>
             <button className="secondaryButton" disabled={!selected} onClick={() => setSelected(selected - 1)}>Previous</button>
             <strong>{selected + 1} of {labels.length}</strong>
@@ -956,7 +972,7 @@ export default function ThermalPrinter() {
 
       {createPortal(<div className="thermalPrintRoot" aria-hidden="true">
         <style>{`@page thermalLabel { size: ${width}in ${height}in; margin: 0; }`}</style>
-        {printPages && labels.flatMap(label => Array.from({ length: label.quantity }, (_, index) => (
+        {printPages && printPages.flatMap(label => Array.from({ length: label.quantity }, (_, index) => (
           <div className="thermalPrintPage" key={label.id + "-" + index}
             style={{ width: width + "in", height: height + "in" }}>
             <img src={label.url} alt="" style={{ objectFit: fitMode }} />

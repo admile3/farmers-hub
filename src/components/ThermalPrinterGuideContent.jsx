@@ -202,7 +202,7 @@ export default function ThermalPrinterGuideContent() {
       <div className="moduleGuideTip">
         <Printer size={18} />
         <p>
-          Tip: start with Universal Print first. Use Direct Print only when your
+          Choose a Test design and select Print one test label to check alignment. The full batch keeps its original quantities. In Universal mode, set copies to 1. Use Direct Print only when your
           browser and printer support WebUSB or Web Bluetooth TSPL printing.
         </p>
       </div>
