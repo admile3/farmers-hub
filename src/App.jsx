@@ -1,3 +1,4 @@
+import LandingPage from "./components/LandingPage.jsx";
 import ToolPreview from "./components/ToolPreview.jsx";
 import { usePreferences } from "./WorkspacePreferences.jsx";
 import LegacyImport from "./components/LegacyImport.jsx";
@@ -488,10 +489,10 @@ function getCurrentModuleTitle(pathname) {
   return modules.find((module) => module.path === pathname)?.title || "Market Vendor Toolkit";
 }
 
-function TrialSignupBox() {
+function TrialSignupBox({ initialMode = "create" }) {
   const { loginWithGoogle, createAccountWithEmail, loginWithEmail } = useAuth();
 
-  const [authMode, setAuthMode] = useState("create");
+  const [authMode, setAuthMode] = useState(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -1419,7 +1420,7 @@ function Subscribe() {
   );
 }
 
-function DashboardRoute() {
+function DashboardRoute({ welcome = false }) {
   const { user, authLoading, accountLoading, accountProfile } = useAuth();
 
   if (authLoading || accountLoading) {
@@ -1433,6 +1434,7 @@ function DashboardRoute() {
     );
   }
 
+  if (!user || welcome) return <LandingPage signedIn={!!user} tools={modules} plans={pricingPlans} AuthBox={TrialSignupBox} />;
   if (user && accountProfile && !accountProfile.onboardingComplete) {
     return <Navigate to="/onboarding" replace />;
   }
@@ -1485,6 +1487,7 @@ export default function App() {
 
       <Routes>
         <Route path="/" element={<DashboardRoute />} />
+        <Route path="/welcome" element={<DashboardRoute welcome />} />
 
         <Route path="/onboarding" element={<OnboardingRoute />} />
 
