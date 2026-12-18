@@ -1,5 +1,5 @@
 import Walkthrough, { useWalkthrough } from "../components/Walkthrough.jsx";
-import { bakingGuide, bakingStep } from "../lib/bakingWalkthrough.js";
+import { guideForMode, bakingStep } from "../lib/bakingWalkthrough.js";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
@@ -1499,7 +1499,7 @@ export default function BakingPlanner({ preview = false }) {
   const [productionCompletionRows, setProductionCompletionRows] = useState([]);
   const [productionCompletionNotes, setProductionCompletionNotes] = useState("");
   const [savingProductionCompletion, setSavingProductionCompletion] = useState(false);
-  const flow = useWalkthrough(bakingGuide, preview);
+  const flow = useWalkthrough(guideForMode(settings.bakingPlannerMode), preview);
   const plannerRoot = React.useRef(null);
   function switchTab(tab) {
     flow.pause();
@@ -2290,6 +2290,8 @@ export default function BakingPlanner({ preview = false }) {
         r.id === selectedRecipe.id
           ? {
               ...r,
+              ...(!isAdvancedMode && field === "autolyseMin" && Number(value) > 0 && r.mixingMethod === "straight"
+                ? { mixingMethod: "autolyse" } : {}),
               process: {
                 ...normalizeRecipe(r).process,
                 [field]: Number(value) || 0
@@ -2842,11 +2844,22 @@ export default function BakingPlanner({ preview = false }) {
       ) : null}
 
       {settings.bakingPlannerMode && <Walkthrough
+        setup={<fieldset className="walkMode">
+          <legend>Choose your baking mode</legend>
+          {["basic", "advanced"].map(mode => (
+            <button key={mode} type="button" aria-pressed={settings.bakingPlannerMode === mode}
+              onClick={() => { if (mode !== settings.bakingPlannerMode) setBakingPlannerMode(mode); }}>
+              {mode === "basic" ? "Basic" : "Advanced"}
+            </button>
+          ))}
+          <small>{isAdvancedMode ? "Includes mixing methods and split water additions (bassinage)." : "Covers recipes, folds, rests and bake times with fewer settings."}
+            {!preview && " Save Changes keeps your mode."}</small>
+        </fieldset>}
         flow={flow} root={plannerRoot} view={activeTab} changeView={setActiveTab}
         dirty={hasUnsavedChanges} suspended={showProductionCompletionModal || !!activePantryEditItem}
         reference={<BakingPlannerGuideContent />}
         step={flow.id && bakingStep(flow.id, {
-          recipe: selectedRecipe, hasRecipes: recipes.length > 0, hasUnits: totals.units > 0,
+          advanced: isAdvancedMode, recipe: selectedRecipe, hasRecipes: recipes.length > 0, hasUnits: totals.units > 0,
           weights: getRecipeIngredientMode(selectedRecipe) === "weight", preview,
           unmatched: selectedRecipeCostPreview?.unmatchedRows?.map(row => row.name) || []
         })}
@@ -3614,7 +3627,7 @@ export default function BakingPlanner({ preview = false }) {
 
                   {isAdvancedMode ? (
                     <>
-                      <label className="field">
+                      <label data-walk="method" className="field">
                         <span>Mixing Method</span>
                         <select
                           className="text-field"
@@ -3630,7 +3643,7 @@ export default function BakingPlanner({ preview = false }) {
                         </select>
                       </label>
 
-                      <label className="field">
+                      <label data-walk="split" className="field">
                         <span>Use Bassinage</span>
                         <select
                           className="text-field"

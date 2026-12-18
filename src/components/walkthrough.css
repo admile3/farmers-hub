@@ -42,3 +42,9 @@ body:has(.walkMenu[open]) { overflow:hidden; }
   .walkMenu header { padding:13px; }
 }
 @media print { .walkCoach,.walkRing,.walkMenu { display:none!important; } }
+.walkMode { margin:0; padding:0; border:0; min-width:0; }
+.walkMode legend { font-weight:800; margin-bottom:8px; }
+.walkMode button { width:49%; padding:10px; background:#eef3e8; color:#294122; font:inherit; font-weight:700; border:1px solid #becfb2; border-radius:12px; cursor:pointer; }
+.walkMode button + button { margin-left:2%; }
+.walkMode button[aria-pressed=true] { background:#35542b; color:white; border-color:#35542b; }
+.walkMode small { display:block; margin:8px 0; line-height:1.45; color:#52634b; }

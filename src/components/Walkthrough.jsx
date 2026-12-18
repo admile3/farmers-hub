@@ -47,7 +47,7 @@ export function useWalkthrough(guide, preview = false) {
     resumeTitle: resumable && guide.steps[saved.id].title };
 }
 
-function GuideMenu({ flow, reference, dirty }) {
+function GuideMenu({ flow, reference, dirty, setup }) {
   const { menu, setMenu, guide, start, resume, resumeTitle } = flow;
   const dialog = useRef(null);
   const [query, setQuery] = useState("");
@@ -72,6 +72,7 @@ function GuideMenu({ flow, reference, dirty }) {
         {menu === "home" && <>
           <p>{flow.preview ? "Try the controls with sample data. Changes and tour progress stay in this demo." :
             "Work in your own planner. Your place in the guide is remembered separately from your edits."}</p>
+          {setup}
           {resume && <button className="walkChoice resume" onClick={resume}><Compass/><span>Resume walkthrough<small>{resumeTitle}</small></span><ArrowRight/></button>}
           <button className="walkChoice" onClick={() => start()}><Compass/><span>{resume ? "Restart guided tour" : "Take a guided tour"}<small>{guide.tour.length} steps · Explore the whole workflow</small></span><ArrowRight/></button>
           <button className="walkChoice" onClick={() => setMenu("tasks")}><ListChecks/><span>Show me how to…<small>Get help with a specific task</small></span><ArrowRight/></button>
@@ -178,8 +179,8 @@ function Coach({ flow, step, root, view, changeView }) {
   </>;
 }
 
-export default function Walkthrough({ flow, step, root, view, changeView, reference, dirty, suspended }) {
+export default function Walkthrough({ flow, step, root, view, changeView, reference, dirty, suspended, setup }) {
   if (suspended) return null;
-  return createPortal(flow.menu ? <GuideMenu flow={flow} reference={reference} dirty={dirty}/> :
+  return createPortal(flow.menu ? <GuideMenu setup={setup} flow={flow} reference={reference} dirty={dirty}/> :
     flow.id ? <Coach key={flow.id} flow={flow} step={step} root={root} view={view} changeView={changeView}/> : null, document.body);
 }

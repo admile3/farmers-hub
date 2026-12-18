@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bakingGuide, bakingStep } from "../src/lib/bakingWalkthrough.js";
+import { bakingGuide, bakingStep, guideForMode } from "../src/lib/bakingWalkthrough.js";
 
 test("tour and task checkpoints resolve to unique, described steps", () => {
   const { tasks, tour, steps } = bakingGuide;
@@ -40,4 +40,24 @@ test("recipe creation covers added ingredients and the full timing sequence", ()
     assert.equal(bakingStep(id, {}).target, "library");
   assert.match(bakingStep("extras", { recipe: true, weights: true }).text, /50 g per finished unit/);
   assert.match(bakingStep("extras", { recipe: true }).text, /Percent to 10/);
+});
+
+test("only Advanced guides show mixing method and split water controls", () => {
+  for (const mode of ["basic", "advanced"]) {
+    const guide = guideForMode(mode);
+    for (const key of ["method", "split"]) {
+      assert.equal(guide.tour.includes(key), mode === "advanced");
+      assert.equal(guide.tasks.find(([label]) => label === "Create a recipe").includes(key), mode === "advanced");
+      assert.equal(Boolean(guide.steps[key]), mode === "advanced");
+    }
+    assert.ok(guide.tour.includes("folds"));
+  }
+});
+
+test("rest guidance follows the active method and split water uses the recipe units", () => {
+  const recipe = { mixingMethod: "straight" };
+  assert.match(bakingStep("mix", { recipe }).text, /Autolyse/);
+  assert.match(bakingStep("mix", { recipe, advanced: true }).text, /skips/);
+  assert.match(bakingStep("split", { recipe, advanced: true, weights: true }).text, /325 g/);
+  assert.equal(bakingStep("method", { advanced: true }).target, "library");
 });

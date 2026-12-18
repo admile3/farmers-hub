@@ -45,7 +45,7 @@ export const bakingGuide = {
     },
     mix: {
       view: "recipes", target: "timing", title: "Process Timing · Rest and mix",
-      text: "Enter the initial rest in Autolyse / Rest or Method Rest. Use 0 if you skip it. Set Mix to your mixing time and Bulk to the length of bulk fermentation. For example, enter 240 minutes for a four-hour bulk that includes your folds."
+      text: "Enter the initial rest in Autolyse / Rest. Use 0 if you skip it. Set Mix to your mixing time and Bulk to the length of bulk fermentation. For example, enter 240 minutes for a four-hour bulk that includes your folds."
     },
     folds: {
       view: "recipes", target: "timing", title: "Schedule stretch and folds",
@@ -97,13 +97,45 @@ export const bakingGuide = {
   }
 };
 
-export function bakingStep(id, { recipe, hasRecipes, hasUnits, preview, unmatched, weights }) {
-  const step = bakingGuide.steps[id];
+const advancedSteps = {
+  method: {
+    view: "recipes", target: "name", title: "Choose a mixing method",
+    text: "Choose Straight Mix to mix everything without an initial rest. For a rest before mixing, choose Autolyse for flour and water, Fermentolyse to include starter, or Saltolyse to include salt. Set the rest length in Process Timing later."
+  },
+  split: {
+    view: "recipes", target: "name", title: "Hold back water with bassinage",
+    text: "Leave Use Bassinage on No for a single addition. To add water gradually, choose Yes. For 70% hydration, enter 65 for Initial Hydration and 5 for Bassinage Water. Both percentages use flour weight."
+  }
+};
+
+export function guideForMode(mode) {
+  if (mode !== "advanced") return bakingGuide;
+  const expand = ids => ids.flatMap(id => id === "formula" ? [id, "method", "split"] : [id]);
+  return {
+    ...bakingGuide,
+    tour: expand(bakingGuide.tour),
+    tasks: bakingGuide.tasks.map(expand),
+    steps: { ...bakingGuide.steps, ...advancedSteps }
+  };
+}
+
+export function bakingStep(id, { advanced, recipe, hasRecipes, hasUnits, preview, unmatched, weights }) {
+  const step = guideForMode(advanced ? "advanced" : "basic").steps[id];
   if (preview && id === "pantry") return { ...step, text: step.text + " Changes in this sample are temporary." };
-  if (recipeSteps.includes(id) && !recipe)
+  if ((recipeSteps.includes(id) || advancedSteps[id]) && !recipe)
     return { ...step, target: "library", text: "Choose a recipe or select New Recipe in the library first. This step will follow you into the editor." };
   if (id === "scale" && !hasRecipes)
     return { ...step, view: "recipes", target: "library", text: "Choose New Recipe first. We’ll open Bake Plan once you’ve created a recipe." };
+  if (id === "mix") {
+    const rest = !advanced ? "Enter minutes in Autolyse / Rest, or 0 to skip it."
+      : recipe.mixingMethod === "straight" ? "Straight Mix skips the initial rest. Leave Autolyse / Rest at 0."
+      : "Enter your Method Rest in minutes.";
+    return { ...step, text: rest + " Set Mix to the mixing time. Bulk includes your folds. Enter 240 for a four-hour bulk fermentation." };
+  }
+  if (id === "formula" && recipe.useBassinage)
+    return { ...step, text: advanced ? "This recipe splits water between two additions. Leave the base amount unchanged. You’ll review both amounts after choosing a mixing method." : "This recipe uses Advanced split water. Leave the base amount unchanged to preserve it. Choose Advanced in Guide to edit the split." };
+  if (id === "split" && weights)
+    return { ...step, text: "Leave Use Bassinage on No for one addition. To split 350 g of water per unit, choose Yes, enter 325 g for Initial Water and 25 g for Bassinage Water." };
   if (id === "extras") {
     const amount = weights ? "Set Weight to 50 for 50 g per finished unit." : "Set Percent to 10 for 50 g of berries per 500 g of flour.";
     return { ...step, text: addIngredient + " " + amount };
