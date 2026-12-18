@@ -28,7 +28,7 @@ import {
 
 import { useAuth } from "../AuthContext.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import SalesGuideContent from "../components/SalesGuideContent.jsx";
 import StatCard from "../components/StatCard.jsx";
 import { getProducts } from "../services/productService.js";
@@ -871,14 +871,16 @@ export default function Sales() {
   if (!user) {
     return (
       <div className="salesModule modulePage">
-        <ModuleGuideModal
+        <ModuleWalkthrough
+        result={statusMessage}
+        reveal={(tab) => tab === "line-items" || tab === "daily-total" ? openEntry(tab) : setView(tab)}
           isOpen={showGuide}
           moduleKey="sales"
           title="How to Use Sales"
           onClose={() => setShowGuide(false)}
         >
           <SalesGuideContent />
-        </ModuleGuideModal>
+        </ModuleWalkthrough>
 
         <ModuleHero
           eyebrow="Sales"
@@ -900,14 +902,16 @@ export default function Sales() {
 
   return (
     <div className="salesModule modulePage">
-      <ModuleGuideModal
+      <ModuleWalkthrough
+        result={statusMessage}
+        reveal={(tab) => tab === "line-items" || tab === "daily-total" ? openEntry(tab) : setView(tab)}
         isOpen={showGuide}
         moduleKey="sales"
         title="How to Use Sales"
         onClose={() => setShowGuide(false)}
       >
         <SalesGuideContent />
-      </ModuleGuideModal>
+      </ModuleWalkthrough>
 
       {statusMessage ? (
         <div className="floatingStatus" role="status">

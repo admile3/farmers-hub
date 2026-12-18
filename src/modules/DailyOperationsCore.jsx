@@ -1,6 +1,6 @@
 import DailyOperationsTag from "../components/DailyOperationsTag.jsx";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import DailyOperationsReorder from "./DailyOperationsReorder.jsx";
 import { localDateKey, taskRunsToday } from "../lib/routines";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -89,7 +89,10 @@ export default function DailyOperations() {
         {label:"Guide", icon:CircleHelp, variant:"secondary", onClick:()=>setGuide(true)},
         {label:"New Routine", icon:Plus, onClick:newRoutine}
       ]}/>
-    <ModuleGuideModal isOpen={guide} moduleKey="dailyOperations" title="How to Use Daily Operations" icon={ClipboardCheck} onClose={()=>setGuide(false)}>
+    <ModuleWalkthrough
+        result={toast?.title}
+        reveal={setView}
+        isOpen={guide} moduleKey="dailyOperations" title="How to Use Daily Operations" icon={ClipboardCheck} onClose={()=>setGuide(false)}>
       <h3>Today</h3>
       <p>Select the circle beside a task to complete it. Enter a reading when prompted. Open History to review readings or remove an incorrect entry.</p>
       <h3>Scan Task</h3>
@@ -98,7 +101,7 @@ export default function DailyOperations() {
       <p>Choose New Routine to set a schedule and due time. Choose Barcode (Code 128) for a compatible 1D scanner or QR code for a 2D scanner. You can edit this choice and reprint a tag at any time. Use Stations &amp; Tags under Routines to group tasks by location and print tags.</p>
       <h3>Reorder</h3>
       <p>Set up supplies under Manage Tags. Scan an item when stock runs low and mark it ordered once purchased.</p>
-    </ModuleGuideModal>
+    </ModuleWalkthrough>
     <ModuleShortcuts label="Daily Operations views" items={[
       ["today","Today",ClipboardCheck], ["scan","Scan Task",Barcode],
       ["routines","Routines",Settings2], ["reorder","Reorder",ShoppingCart]

@@ -25,7 +25,7 @@ import EmptyState from "../components/EmptyState.jsx";
 import FilterBar from "../components/FilterBar.jsx";
 import FormField from "../components/FormField.jsx";
 import ButcherBoardGuideContent from "../components/ButcherBoardGuideContent.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
 import RecordList from "../components/RecordList.jsx";
 import StatCard from "../components/StatCard.jsx";
@@ -1694,14 +1694,16 @@ export default function ButcherBoard() {
         onClose={() => setToast(null)}
       />
 
-      <ModuleGuideModal
+      <ModuleWalkthrough
+        result={toast?.title}
+        reveal={setView}
         isOpen={showGuide}
         moduleKey="livestock"
         title="How to Use Butcher Board"
         onClose={() => setShowGuide(false)}
       >
         <ButcherBoardGuideContent />
-      </ModuleGuideModal>
+      </ModuleWalkthrough>
     </div>
   );
 }

@@ -29,7 +29,7 @@ import EmptyState from "../components/EmptyState.jsx";
 import FilterBar from "../components/FilterBar.jsx";
 import FormField from "../components/FormField.jsx";
 import InventoryGuideContent from "../components/InventoryGuideContent.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
 import StatusPill from "../components/StatusPill.jsx";
 import Toast from "../components/Toast.jsx";
@@ -1490,14 +1490,15 @@ export default function Inventory() {
         onClose={() => setToast(null)}
       />
 
-      <ModuleGuideModal
+      <ModuleWalkthrough
+        result={toast?.message}
         isOpen={showGuide}
         moduleKey="inventory"
         title="How to Use Inventory"
         onClose={() => setShowGuide(false)}
       >
         <InventoryGuideContent />
-      </ModuleGuideModal>
+      </ModuleWalkthrough>
     </div>
   );
 }

@@ -81,10 +81,10 @@ function GuideMenu({ flow, reference, dirty, setup }) {
         {menu === "tasks" && guide.tasks.map(([task,...steps]) =>
           <button className="walkChoice" key={task} onClick={() => start(task)}><span>{task}<small>{steps.length} {steps.length === 1 ? "step" : "steps"}</small></span><ArrowRight/></button>)}
         {menu === "reference" && <>
-          <input type="search" placeholder="Search topics, e.g. hydration" aria-label="Search reference" value={query} onChange={e => setQuery(e.target.value)}/>
+          <input type="search" placeholder="Search guide topics" aria-label="Search reference" value={query} onChange={e => setQuery(e.target.value)}/>
           {results.map(s => <details key={s.title}><summary>{s.title}</summary><p>{s.text}</p></details>)}
           {!results.length && <p>No matching topics. Try a shorter search.</p>}
-          {reference && !query && <details><summary>Illustrated handbook</summary>{reference}</details>}
+          {reference && !query && <details><summary>Full handbook</summary>{reference}</details>}
         </>}
         {menu === "end" && <>
           <p>{flow.preview ? "Your changes are temporary in this sample." : dirty ? "You have unsaved changes. Use Save Changes in the planner to keep them." : "You can revisit any step from Guide whenever you need it."}</p>
@@ -106,7 +106,7 @@ function Coach({ flow, step, root, view, changeView }) {
   const target = step.target || id;
   useLayoutEffect(() => {
     if (view !== step.view) { changeView(step.view); return; }
-    const el = root.current.querySelector('[data-walk="' + target + '"]');
+    const el = step.element || root.current?.querySelector('[data-walk="' + target + '"]');
     if (!el) return;
     const panel = card.current;
     const border = ring.current;
@@ -149,7 +149,7 @@ function Coach({ flow, step, root, view, changeView }) {
       window.removeEventListener("resize",draw);
       if (root.current) root.current.style.removeProperty("padding-bottom");
     };
-  }, [view, step.view, id, target, position, changeView, root]);
+  }, [view, step.view, step.element, id, target, position, changeView, root]);
   useEffect(() => {
     const escape = e => { if (e.key === "Escape" && !e.defaultPrevented) flow.pause(); };
     window.addEventListener("keydown", escape);

@@ -22,7 +22,7 @@ import {
 
 import { useAuth } from "../AuthContext.jsx";
 import { useUnsavedChanges } from "../UnsavedChangesContext.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
 import FlowerStudioGuideContent from "../components/FlowerStudioGuideContent.jsx";
 import StatCard from "../components/StatCard.jsx";
@@ -2643,14 +2643,16 @@ Square composition. No hands, no people, no extra props, no watermarks.`);
         </div>
       ) : null}
 
-      <ModuleGuideModal
+      <ModuleWalkthrough
+        result={statusMessage}
+        reveal={setView}
         isOpen={showGuide}
         moduleKey="flowerStudio"
         title="Flower Studio Guide"
         onClose={() => setShowGuide(false)}
       >
         <FlowerStudioGuideContent />
-      </ModuleGuideModal>
+      </ModuleWalkthrough>
     </div>
   );
 }

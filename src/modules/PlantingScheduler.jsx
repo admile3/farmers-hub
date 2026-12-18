@@ -23,7 +23,7 @@ import ModuleHero from "../components/ModuleHero.jsx";
 import ActionMenu from "../components/ActionMenu.jsx";
 import EmptyState from "../components/EmptyState.jsx";
 import FilterBar from "../components/FilterBar.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import PlantingSchedulerGuideContent from "../components/PlantingSchedulerGuideContent.jsx";
 import RecordList from "../components/RecordList.jsx";
 import StatCard from "../components/StatCard.jsx";
@@ -751,14 +751,16 @@ export default function PlantingScheduler() {
   }
 
   const guideModal = (
-    <ModuleGuideModal
+    <ModuleWalkthrough
+        result={statusMessage}
+        reveal={setView}
       isOpen={showGuide}
       moduleKey="plantingScheduler"
       title="How to Use Planting Scheduler"
       onClose={() => setShowGuide(false)}
     >
       <PlantingSchedulerGuideContent />
-    </ModuleGuideModal>
+    </ModuleWalkthrough>
   );
 
   if (!user) {

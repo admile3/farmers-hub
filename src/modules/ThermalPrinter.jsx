@@ -21,7 +21,7 @@ import {
 import ModuleHero from "../components/ModuleHero.jsx";
 import { createPortal, flushSync } from "react-dom";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import StatCard from "../components/StatCard.jsx";
 import WorkspacePanel from "../components/WorkspacePanel.jsx";
 import ThermalPrinterGuideContent from "../components/ThermalPrinterGuideContent.jsx";
@@ -980,14 +980,15 @@ export default function ThermalPrinter() {
         )))}
       </div>, document.body)}
 
-      <ModuleGuideModal
+      <ModuleWalkthrough
+        result={labels.length ? "Labels loaded" : ""}
         isOpen={showGuide}
         moduleKey="thermalPrinter"
         title="Thermal Printer Guide"
         onClose={() => setShowGuide(false)}
       >
         <ThermalPrinterGuideContent />
-      </ModuleGuideModal>
+      </ModuleWalkthrough>
     </div>
   );
 }

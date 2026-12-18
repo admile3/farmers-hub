@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "../AuthContext.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import CustomersGuideContent from "../components/CustomersGuideContent.jsx";
 import StatCard from "../components/StatCard.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
@@ -273,14 +273,15 @@ export default function Customers() {
 
   return (
     <div className="customersModule modulePage">
-      <ModuleGuideModal
+      <ModuleWalkthrough
+        result={statusMessage}
         isOpen={showGuide}
         moduleKey="customers"
         title="How to Use Customers"
         onClose={() => setShowGuide(false)}
       >
         <CustomersGuideContent />
-      </ModuleGuideModal>
+      </ModuleWalkthrough>
 
       {statusMessage ? (
         <div className="floatingStatus" role="status">

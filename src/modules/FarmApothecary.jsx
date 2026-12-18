@@ -22,7 +22,7 @@ import {
 import { useAuth } from "../AuthContext.jsx";
 import { useUnsavedChanges } from "../UnsavedChangesContext.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import FarmApothecaryGuideContent from "../components/FarmApothecaryGuideContent.jsx";
 import StatCard from "../components/StatCard.jsx";
 import { addQuantityToMatchedInventoryItem } from "../services/inventoryService.js";
@@ -1661,14 +1661,16 @@ export default function FarmApothecary() {
         </button>
       ) : null}
 
-      <ModuleGuideModal
+      <ModuleWalkthrough
+        result={statusMessage}
+        reveal={setView}
         isOpen={showGuide}
         moduleKey="farm-apothecary"
         title="How to Use Farm Apothecary"
         onClose={() => setShowGuide(false)}
       >
         <FarmApothecaryGuideContent />
-      </ModuleGuideModal>
+      </ModuleWalkthrough>
     </div>
   );
 }

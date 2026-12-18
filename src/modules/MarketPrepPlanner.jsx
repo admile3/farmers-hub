@@ -28,7 +28,7 @@ import { useAuth } from "../AuthContext.jsx";
 import { useUnsavedChanges } from "../UnsavedChangesContext.jsx";
 
 import ModuleHero from "../components/ModuleHero.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import MarketPrepGuideContent from "../components/MarketPrepGuideContent.jsx";
 import {
   deleteMarketPrepPlan,
@@ -1382,14 +1382,15 @@ export default function MarketPrepPlanner() {
         </section>
       </section>
 
-      <ModuleGuideModal
+      <ModuleWalkthrough
+        result={statusMessage}
         isOpen={showGuide}
         moduleKey="marketPrep"
         title="How to Use Market Prep Planner"
         onClose={() => setShowGuide(false)}
       >
         <MarketPrepGuideContent />
-      </ModuleGuideModal>
+      </ModuleWalkthrough>
 
     </div>
   );

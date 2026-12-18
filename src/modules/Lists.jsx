@@ -21,7 +21,7 @@ import { useAuth } from "../AuthContext.jsx";
 import { useUnsavedChanges } from "../UnsavedChangesContext.jsx";
 import ListsGuideContent from "../components/ListsGuideContent.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import StatCard from "../components/StatCard.jsx";
 import {
   addListItem,
@@ -422,6 +422,15 @@ export default function Lists() {
   if (selectedList) {
     return (
       <div className="listsModule modulePage listsSharedModule">
+      <ModuleWalkthrough key="listsGuide"
+        result={statusMessage}
+        isOpen={isGuideOpen}
+        moduleKey="lists"
+        title="Lists Guide"
+        onClose={() => setIsGuideOpen(false)}
+      >
+        <ListsGuideContent />
+      </ModuleWalkthrough>
         {statusMessage ? (
           <div className="floatingStatus success">
             <span>ⓘ</span>
@@ -434,6 +443,7 @@ export default function Lists() {
         ) : null}
 
         <section className="listDetailHeader">
+          <button type="button" className="secondaryButton compactButton" onClick={() => setIsGuideOpen(true)}>Guide</button>
           <button
             className="secondaryButton compactButton"
             type="button"
@@ -558,6 +568,15 @@ export default function Lists() {
 
   return (
     <div className="listsModule modulePage listsSharedModule">
+      <ModuleWalkthrough key="listsGuide"
+        result={statusMessage}
+        isOpen={isGuideOpen}
+        moduleKey="lists"
+        title="Lists Guide"
+        onClose={() => setIsGuideOpen(false)}
+      >
+        <ListsGuideContent />
+      </ModuleWalkthrough>
       {statusMessage ? (
         <div className="floatingStatus success">
           <span>ⓘ</span>
@@ -792,14 +811,7 @@ export default function Lists() {
         </div>
       ) : null}
 
-      <ModuleGuideModal
-        isOpen={isGuideOpen}
-        moduleKey="lists"
-        title="Lists Guide"
-        onClose={() => setIsGuideOpen(false)}
-      >
-        <ListsGuideContent />
-      </ModuleGuideModal>
+
     </div>
   );
 }

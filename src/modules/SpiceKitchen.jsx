@@ -27,7 +27,7 @@ import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import EmptyState from "../components/EmptyState.jsx";
 import FilterBar from "../components/FilterBar.jsx";
 import FormField from "../components/FormField.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
 import RecordList from "../components/RecordList.jsx";
 import SpiceKitchenGuideContent from "../components/SpiceKitchenGuideContent.jsx";
@@ -2087,14 +2087,16 @@ export default function SpiceKitchen() {
         </button>
       ) : null}
 
-      <ModuleGuideModal
+      <ModuleWalkthrough
+        result={statusMessage}
+        reveal={setView}
         isOpen={showGuide}
         moduleKey="spiceKitchen"
         title="How to Use Spice Kitchen"
         onClose={() => setShowGuide(false)}
       >
         <SpiceKitchenGuideContent />
-      </ModuleGuideModal>
+      </ModuleWalkthrough>
     </div>
   );
 }

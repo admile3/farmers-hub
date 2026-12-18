@@ -20,7 +20,7 @@ import {
 
 import { useAuth } from "../AuthContext.jsx";
 import { useUnsavedChanges } from "../UnsavedChangesContext.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import PreservedFoodsGuideContent from "../components/PreservedFoodsGuideContent.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
 import StatCard from "../components/StatCard.jsx";
@@ -1902,14 +1902,16 @@ export default function PreservedFoods() {
         </div>
       </section>
 
-      <ModuleGuideModal
+      <ModuleWalkthrough
+        result={statusMessage}
+        reveal={setView}
         isOpen={showGuide}
         moduleKey="preservedFoods"
         title="Preserved Foods Guide"
         onClose={() => setShowGuide(false)}
       >
         <PreservedFoodsGuideContent />
-      </ModuleGuideModal>
+      </ModuleWalkthrough>
     </div>
   );
 }

@@ -24,7 +24,7 @@ import EmptyState from "../components/EmptyState.jsx";
 import FilterBar from "../components/FilterBar.jsx";
 import FormField from "../components/FormField.jsx";
 import HerdTrackerGuideContent from "../components/HerdTrackerGuideContent.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
 import RecordList from "../components/RecordList.jsx";
 import SaveButton from "../components/SaveButton.jsx";
@@ -3094,14 +3094,15 @@ export default function HerdTracker() {
         onClose={() => setToast(null)}
       />
 
-      <ModuleGuideModal
+      <ModuleWalkthrough
+        result={animalSaved || groupSaved ? "Herd record saved" : ""}
         isOpen={showGuide}
         moduleKey="herd-tracker"
         title="How to Use Herd Tracker"
         onClose={() => setShowGuide(false)}
       >
         <HerdTrackerGuideContent />
-      </ModuleGuideModal>
+      </ModuleWalkthrough>
     </div>
   );
 }

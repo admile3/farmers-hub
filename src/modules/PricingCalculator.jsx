@@ -48,7 +48,7 @@ import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import EmptyState from "../components/EmptyState.jsx";
 import FilterBar from "../components/FilterBar.jsx";
 import FormField from "../components/FormField.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
 import PricingGuideContent from "../components/PricingGuideContent.jsx";
 import RecordList from "../components/RecordList.jsx";
@@ -1805,14 +1805,15 @@ export default function PricingCalculator() {
         onClose={() => setStatusMessage("")}
       />
 
-      <ModuleGuideModal
+      <ModuleWalkthrough
+        result={statusMessage}
         isOpen={showGuide}
         moduleKey="pricing"
         title="How to Use Products & Pricing"
         onClose={() => setShowGuide(false)}
       >
         <PricingGuideContent />
-      </ModuleGuideModal>
+      </ModuleWalkthrough>
     </div>
   );
 }

@@ -22,7 +22,7 @@ import { useAuth } from "../AuthContext.jsx";
 import { db } from "../firebase";
 import CalendarGuideContent from "../components/CalendarGuideContent.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import WorkspacePanel from "../components/WorkspacePanel.jsx";
 import StatCard from "../components/StatCard.jsx";
 import {
@@ -1641,14 +1641,15 @@ export default function Calendar() {
         </div>
       ) : null}
 
-      <ModuleGuideModal
+      <ModuleWalkthrough
+        result={statusMessage}
         isOpen={isGuideOpen}
         moduleKey="calendar"
         title="Calendar Guide"
         onClose={() => setIsGuideOpen(false)}
       >
         <CalendarGuideContent />
-      </ModuleGuideModal>
+      </ModuleWalkthrough>
     </div>
   );
 }

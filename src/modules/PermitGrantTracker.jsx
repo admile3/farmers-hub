@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../AuthContext.jsx";
 import { useUnsavedChanges } from "../UnsavedChangesContext.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import PermitGrantGuideContent from "../components/PermitGrantGuideContent.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
 import StatCard from "../components/StatCard.jsx";
@@ -847,14 +847,15 @@ export default function PermitGrantTracker() {
       </section>
 
 
-      <ModuleGuideModal
+      <ModuleWalkthrough
+        result={statusMessage}
         isOpen={showGuide}
         moduleKey="permitGrant"
         title="How to Use Permits & Grants"
         onClose={() => setShowGuide(false)}
       >
         <PermitGrantGuideContent />
-      </ModuleGuideModal>
+      </ModuleWalkthrough>
 
       {isModalOpen ? (
         <div className="permitModalOverlay" role="dialog" aria-modal="true">

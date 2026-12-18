@@ -26,7 +26,7 @@ import { useAuth } from "../AuthContext.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import FormField from "../components/FormField.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
-import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
+import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
 import OrdersGuideContent from "../components/OrdersGuideContent.jsx";
 import SaveButton from "../components/SaveButton.jsx";
 import StatusPill from "../components/StatusPill.jsx";
@@ -931,14 +931,15 @@ export default function Orders() {
   if (!user) {
     return (
       <div className="ordersModule modulePage">
-        <ModuleGuideModal
+        <ModuleWalkthrough
+        result={toast?.title}
           isOpen={showGuide}
           moduleKey="orders"
           title="How to Use Orders"
           onClose={() => setShowGuide(false)}
         >
           <OrdersGuideContent />
-        </ModuleGuideModal>
+        </ModuleWalkthrough>
 
         <ModuleHero
           eyebrow="Orders"
@@ -960,14 +961,15 @@ export default function Orders() {
 
   return (
     <div className="ordersModule modulePage">
-      <ModuleGuideModal
+      <ModuleWalkthrough
+        result={toast?.title}
         isOpen={showGuide}
         moduleKey="orders"
         title="How to Use Orders"
         onClose={() => setShowGuide(false)}
       >
         <OrdersGuideContent />
-      </ModuleGuideModal>
+      </ModuleWalkthrough>
 
       <ModuleHero
         eyebrow="Fulfillment"
