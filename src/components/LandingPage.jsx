@@ -5,7 +5,8 @@ import "./landing.css";
 
 const tour = [
   ["inventory", "Inventory", "Know what to make next.", "Six jars of honey left? Set a reorder point and see when stock runs low. Check the cost, wholesale value and retail value of everything on your shelves before you restock."],
-  ["orders", "Orders", "Keep pickups separate from walk-up sales.", "See who ordered what, when it’s due and how much they owe. Mark orders ready as you pack so you know which bags to set aside at the booth."]
+  ["orders", "Orders", "Keep pickups separate from walk-up sales.", "See who ordered what, when it’s due and how much they owe. Mark orders ready as you pack so you know which bags to set aside at the booth."],
+  ["sales", "Sales", "See your Square sales in one place.", "Take payments in Square, then connect your account and choose a date range. Import completed payments as daily totals to compare market days, review fees and see what you earned after fees.", "sales-3"]
 ];
 
 export default function LandingPage({ signedIn, tools, plans, AuthBox }) {
@@ -27,8 +28,9 @@ export default function LandingPage({ signedIn, tools, plans, AuthBox }) {
     <button className="lpStart" onClick={() => setPanel({mode:"create"})}>Start my free trial <ArrowRight size={18}/></button>;
 
   function shot(id, label) {
+    const [width, height] = id === "dashboard" ? [1660, 620] : id === "sales-3" ? [1280, 900] : [1340, 820];
     return <button className="lpShot" onClick={() => setPanel({id,label})} aria-label={"Enlarge " + label}>
-      <img width={id === "dashboard" ? 1660 : 1340} height={id === "dashboard" ? 620 : 820} loading={id === "dashboard" ? "eager" : "lazy"} src={"/tour/"+id+".webp"} alt={label}/>
+      <img width={width} height={height} loading={id === "dashboard" ? "eager" : "lazy"} src={"/tour/"+id+".webp"} alt={label}/>
       <Maximize2 size={34}/>
     </button>;
   }
@@ -56,8 +58,8 @@ export default function LandingPage({ signedIn, tools, plans, AuthBox }) {
           [Store,"At the booth","Record individual sales or enter a daily total. Export your sales report for your books."]].map(([Icon,title,text]) =>
           <article key={title}><Icon size={32}/><h3>{title}</h3><p>{text}</p></article>)}
       </div>
-      {tour.map(([id,label,title,text]) => <div className="lpFeature" key={id}>
-        {shot(id,label+" with sample market data")}
+      {tour.map(([id,label,title,text,image = id]) => <div className="lpFeature" key={id} id={id}>
+        {shot(image,label+" with sample market data")}
         <div><b>{label}</b><h2>{title}</h2><p>{text}</p>
           <Link to={"/welcome/"+id}>Explore {label} <ArrowRight size={17}/></Link>
         </div>

@@ -50,7 +50,7 @@ export const tours = {
   sales: [
     [0,"Ring up a sale","Enter items, quantities and the payment method while you’re at the booth."],
     [1,"Enter a daily total","Record a market day in one entry when you already have a register total."],
-    [3,"Review sales trends","Compare sales across dates and export the figures for your books."]],
+    [3,"Review sales trends","Connect Square and import daily totals for a date range. Compare sales trends and export the figures for your books."]],
   "spice-kitchen": [
     [0,"Find a blend","Search your library by spice or recipe and compare cost per ounce."],
     [1,"Price ingredients","Track package sizes and costs for the spices you buy."],

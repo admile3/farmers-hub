@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Eye, Maximize2, X, RotateCcw } from "lucide-react";
+import { ArrowLeft, Eye, Maximize2, X, RotateCcw } from "lucide-react";
 import BakingPlanner from "../modules/BakingPlanner.jsx";
 import { tours } from "./toolTours.js";
 
@@ -37,6 +37,9 @@ export default function ToolPreview({ tool, paid, signedIn, Link, available = fa
   const [reset, setReset] = useState(0);
   return (
     <div className="modulePage toolPreview">
+      <div className="tourHome">
+        <Link className="secondaryButton" to="/welcome"><ArrowLeft size={17} aria-hidden="true"/> Return to Home</Link>
+      </div>
       {tool.key === "baking" ? <>
         <div className="workspacePanel tourBanner">
           <div><strong>Try a sample bake</strong> · Change a loaf quantity and check the dough total or Production Sheet. Saving and printing are off.</div>
