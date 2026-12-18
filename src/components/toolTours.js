@@ -48,9 +48,9 @@ export const tours = {
     [0,"Compare products","Find items with missing prices or products selling below cost."],
     [8,"Check a price","Factor ingredients, packaging and labor into retail and wholesale margins."]],
   sales: [
-    [0,"Ring up a sale","Enter items, quantities and the payment method while you’re at the booth."],
+    [0,"Record a sale","Record products, quantities and payment methods. Add a buyer’s name to find their purchases later."],
     [1,"Enter a daily total","Record a market day in one entry when you already have a register total."],
-    [3,"Review sales trends","Connect Square and import daily totals for a date range. Compare sales trends and export the figures for your books."]],
+    [3,"Review sales trends","Compare market days and export reports with no Square account required. If you use Square, you can also import daily totals."]],
   "spice-kitchen": [
     [0,"Find a blend","Search your library by spice or recipe and compare cost per ounce."],
     [1,"Price ingredients","Track package sizes and costs for the spices you buy."],

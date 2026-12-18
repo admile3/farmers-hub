@@ -6,7 +6,7 @@ import "./landing.css";
 const tour = [
   ["inventory", "Inventory", "Know what to make next.", "Six jars of honey left? Set a reorder point and see when stock runs low. Check the cost, wholesale value and retail value of everything on your shelves before you restock."],
   ["orders", "Orders", "Keep pickups separate from walk-up sales.", "See who ordered what, when it’s due and how much they owe. Mark orders ready as you pack so you know which bags to set aside at the booth."],
-  ["sales", "Sales", "See your Square sales in one place.", "Take payments in Square, then connect your account and choose a date range. Import completed payments as daily totals to compare market days, review fees and see what you earned after fees.", "sales-3"]
+  ["sales", "Sales", "Track sales your way.", "Record what you sold and who bought it, or enter one total at the end of the day. Compare market days and export reports without a Square account. Already use Square? Connect it to import daily totals for the dates you choose.", "sales-3"]
 ];
 
 export default function LandingPage({ signedIn, tools, plans, AuthBox }) {
