@@ -18,24 +18,24 @@ function guide(id, title, chapters) {
 export const moduleGuides = {
   pricing: guide("pricing", "Products & Pricing", [
     ["Price a product",
-      ["start", hero, "Start your product", "Choose Add Product to enter something you sell. If you already have a draft open, choose Next to continue with it.", undefined, {
-        confirmation: "Product Details opened. Enter your product name, then choose Next to set your unit and prices.",
+      ["start", hero, "Start your product", "Choose the “Add Product” button to enter something you sell. If you already have a draft open, select “Next” to continue with it.", undefined, {
+        confirmation: "Product Details opened. Enter your product name, then select “Next” to set your unit and prices.",
         completedSelector: ".pricingProductDetailsPanel"
       }],
-      ["name", ".pricingProductDetailsGrid", "Describe what you sell", "Enter your product name and category. Use Unit Label for the amount a customer buys at one price, such as a bunch, jar, pound or dozen. Enter your retail price for that unit and a wholesale price if you offer one."],
+      ["name", ".pricingProductDetailsGrid", "Describe what you sell", "Enter your product name and category. Use the “Unit Label” field for the amount a customer buys at one price, such as a bunch, jar, pound or dozen. Enter your retail price for that unit and a wholesale price if you offer one."],
       ["cost", ".pricingProductDetailsGrid ~ .pricingProductDetailsGrid", "Calculate your unit cost", "Enter what you spend on ingredients or materials and how many selling units that produces. For a single item, enter 1. Add packaging per unit, labor and overhead if you know them. You can come back to costs later."],
       ["margin", ".priceReview", "Check your margins", "Compare unit cost with the prices you entered. Each margin shows the share of that selling price left after costs. If a figure is missing, check your prices and costs or continue to save your product."],
-      ["save", ".pricingProductDetailsPanel > .formActions:last-child", "Save your product", "Choose Save Product to add this item to your directory. Wait for confirmation before leaving."]],
+      ["save", ".pricingProductDetailsPanel > .formActions:last-child", "Save your product", "Choose the “Save Product” button to add this item to your directory. Wait for confirmation before leaving."]],
     ["Find missing prices",
-      ["filter", tabs, "Find products to review", "Choose Needs pricing to find incomplete entries, or Below cost to spot losses. All products clears the shortcut filter."],
-      ["directory", ".pricingDirectoryPanel", "Review your directory", "Search by product name and select a product to edit it. Refresh reloads the directory. Check existing entries before adding another copy."]]
+      ["filter", tabs, "Find products to review", "Select the “Needs pricing” button to find products missing a unit cost or retail price. Select “Below cost” to see products priced below their unit cost. Select “All products” to clear the pricing filter."],
+      ["directory", ".pricingDirectoryPanel", "Review your directory", "Search by product name and select a product to edit it. Select the “Refresh” button to reload the directory. Check existing entries before adding another copy."]]
   ]),
   inventory: guide("inventory", "Inventory", [
     ["Count stock",
-      ["add", hero, "Record a stock count", "Choose Add Item. Link an existing product when possible. Enter the amount on hand, unit and location. For example, record 12 jars in the pantry. Add a reorder point and par level, then save the item."],
+      ["add", hero, "Record a stock count", "Choose the “Add Item” button. Link an existing product when possible. Enter the amount on hand, unit and location. For example, record 12 jars in the pantry. Add a reorder point and par level, then save the item."],
       ["count", ".stockDirectory", "Adjust on hand", "Find the item and use minus or plus beside On Hand for a real count change. Open the item for larger corrections. If you have 3 jars left and par is 12, plan for 9 more."]],
     ["Check stock and value",
-      ["alerts", tabs, "Prioritize restocking", "Review Low Stock and Out of Stock first. Use/Sell Soon and Expired help you review dated items separately. Check the actual dates before deciding what to do."],
+      ["alerts", tabs, "Prioritize restocking", "Select the “Low Stock” or “Out of Stock” button to check what needs restocking. Select “Use/Sell Soon” or “Expired” to review dated items. Check the actual dates before deciding what to do."],
       ["value", totals, "Compare stock values", "Cost reflects money tied up in stock. Wholesale and retail estimate the same stock at different prices. Check missing prices before relying on totals."]]
   ]),
   sales: guide("sales", "Sales", [
@@ -47,58 +47,58 @@ export const moduleGuides = {
       ["daily", ".salesEntryPanel", "Record a market day", "Use one daily total for sales you have not entered individually. Choose the date and market, then enter the amount and adjustments. Exclude sales already imported from Square.", "daily-total"]],
     ["Review and export revenue",
       ["log", ".salesDirectoryPanel", "Check the sales log", "Filter by date or sale type. Find the transaction before entering it again. Open a record to correct it if needed.", "log"],
-      ["reports", ".salesChartPanel", "Review your reports", "Compare the reported totals with your market records. Choose a reporting period, then use Export Excel for the underlying rows.", "reports"],
+      ["reports", ".salesChartPanel", "Review your reports", "Compare the reported totals with your market records. Choose a reporting period, then select the “Export Excel” button for the underlying rows.", "reports"],
       ["square", ".salesSquarePanel", "Optional Square sync", "Connect Square only if you want to bring in Square sales. Review the date range and check for overlap with manual totals. Payments still happen in Square.", "reports"]]
   ]),
   orders: guide("orders", "Orders", [
     ["Enter a pickup order",
-      ["create", hero, "Create a customer order", "Choose New Order. Select the customer, set a pickup date and add each product with quantity and price. Check any payment already received before saving."],
+      ["create", hero, "Create a customer order", "Choose the “New Order” button. Select the customer, set a pickup date and add each product with quantity and price. Check any payment already received before saving."],
       ["review", ".orderDirectory", "Check what is owed", "Find the saved order. Verify pickup details and balance before preparing it. Open the order when you need to record payment or update fulfillment."]],
     ["Plan fulfillment",
-      ["queue", tabs, "Work through pickups", "Review Overdue and Due today before packing. Ready shows orders waiting for handoff. Mark an order complete only after fulfillment."]]
+      ["queue", tabs, "Work through pickups", "Select the “Overdue” and “Due today” buttons to review pickups before packing. Select “Ready” to see orders awaiting handoff. Mark an order complete only after fulfillment."]]
   ]),
   customers: guide("customers", "Customers", [
     ["Save a contact",
       ["find", ".contactDirectory", "Check for an existing contact", "Search for the customer before adding them. Open an existing contact to update their details and review order history."],
-      ["create", hero, "Add a customer", "Choose Add Customer. Enter their name and preferred contact details. Note what they buy and set a follow-up date if you promised to check in. Save the contact."]],
+      ["create", hero, "Add a customer", "Choose the “Add Customer” button. Enter their name and preferred contact details. Note what they buy and set a follow-up date if you promised to check in. Save the contact."]],
     ["Plan follow-ups",
-      ["follow", tabs, "Build a call list", "Choose Follow-ups for reminders or Open orders for pending purchases. Wholesale narrows the directory to business buyers. Return to All customers to reset."]]
+      ["follow", tabs, "Build a call list", "Select the “Follow-ups” button to see reminders or “Open orders” to see customers with pending purchases. Select “Wholesale” for business buyers or “All customers” to clear this filter."]]
   ]),
   marketPrep: guide("marketPrep", "Market Prep Planner", [
     ["Plan a market day",
       ["setup", ".marketPrepTopGrid", "Set the market and date", "Name the market and set its date. Check pickups and saved plans before deciding how many units to take."],
       ["forecast", ".marketPrepForecastGrid", "Forecast quantities", "Select a product and add it to the forecast. Compare expected sales with available stock and reserved pickups. Repeat for each product."],
-      ["save", hero, "Save the plan", "Choose Save Plan to keep this market day. Start a New Plan only after saving your work."]],
+      ["save", hero, "Save the plan", "Choose the “Save Plan” button to keep this market day. Start a New Plan only after saving your work."]],
     ["Pack for the market",
       ["pack", ".marketPrepPrintPackList", "Prepare your pack list", "Review quantities by product. Check off packed items as you load them. Use Print for a paper copy to take to market."]]
   ]),
   lists: guide("lists", "Lists", [
     ["Build a reusable checklist",
-      ["new", ".farmhubModuleHeroActions, .listAddItemPanel", "Create a list", "Choose New List. Give it a reusable name such as Saturday market setup. Save it, then open it to add one item per task, such as pack tablecloths."],
+      ["new", ".farmhubModuleHeroActions, .listAddItemPanel", "Create a list", "Choose the “New List” button. Give it a reusable name such as Saturday market setup. Save it, then open it to add one item per task, such as pack tablecloths."],
       ["items", ".listAddItemPanel, .listsGrid", "Add checklist items", "Open a saved list, then enter an item and add it. Repeat for each task. If the directory is empty, create a list first."],
       ["find", ".listsFilterBar, .listDetailHeader", "Find a checklist", "Search for the list by name. Open its card below to add items and check them off. Use Back to Lists to return."]],
     ["Review open work",
-      ["filter", ".moduleShortcuts, .listDetailHeader", "Check progress", "Use Unfinished to focus on remaining work. Empty finds lists that still need items. Completed helps you review finished checklists."]]
+      ["filter", ".moduleShortcuts, .listDetailHeader", "Check progress", "Select the “Unfinished” button to see remaining work. Select “Empty” for lists that need items or “Completed” for finished checklists."]]
   ]),
   calendar: guide("calendar", "Calendar", [
     ["Schedule an event",
       ["date", ".calendarMainPanel", "Pick a day", "Move to the right month or week and select a date. Check existing commitments before adding a market or delivery."],
-      ["add", hero, "Add an event", "Choose Add Event. Give the event a recognizable title, confirm the date and time, then save. Check the calendar for an existing linked event first."]],
+      ["add", hero, "Add an event", "Choose the “Add Event” button. Give the event a recognizable title, confirm the date and time, then save. Check the calendar for an existing linked event first."]],
     ["Review your week",
-      ["week", tabs, "Choose a time span", "Switch to Week to compare production days and markets. Use Day for a closer look or Today to return to the current date."],
+      ["week", tabs, "Choose a time span", "Select the “Week” button to compare production days and markets. Select “Day” for a closer look or “Today” to return to the current date."],
       ["agenda", ".calendarSideStack", "Review the agenda", "Check the selected day and upcoming events. Open an event to see its details. For linked work, update the source record where needed."]]
   ]),
   permitGrant: guide("permitGrant", "Permit & Grant Tracker", [
     ["Track a renewal",
-      ["add", hero, "Enter a permit or grant", "Choose Add Record. Enter the organization, status and applicable dates. For an annual permit, set the renewal date and a reminder, for example 30 days ahead."],
+      ["add", hero, "Enter a permit or grant", "Choose the “Add Record” button. Enter the organization, status and applicable dates. For an annual permit, set the renewal date and a reminder, for example 30 days ahead."],
       ["docs", ".permitRecordsPanel", "Keep the document handy", "Edit a record to attach a PDF or image. Save changes to upload it. Once saved, open the document from its row to verify the file."]],
     ["Find deadlines",
-      ["due", tabs, "Check deadlines", "Review Overdue and Due soon. Use Missing docs to find records that still need supporting paperwork."],
+      ["due", tabs, "Check deadlines", "Select the “Overdue” or “Due soon” button to review deadlines. Select “Missing docs” to find records that need paperwork."],
       ["search", ".permitFilterPanel", "Narrow the records", "Search by agency or name and combine type and status filters. Clear filters if an expected record is missing."]]
   ]),
   dailyOperations: guide("dailyOperations", "Daily Operations", [
     ["Schedule a routine",
-      ["new", hero, "Create a routine", "Choose New Routine. Name a real task, set its repeat schedule and decide whether a reading is required. Choose a barcode for a linear scanner or QR for a compatible camera. Save the routine."],
+      ["new", hero, "Create a routine", "Choose the “New Routine” button. Name a real task, set its repeat schedule and decide whether a reading is required. Choose a barcode for a linear scanner or QR for a compatible camera. Save the routine."],
       ["tag", panel, "Prepare a task tag", "Find your routine and open its tag. Check the task name and code before printing. Put the tag where the task is performed.", "routines"]],
     ["Verify daily work",
       ["scan", panel, "Scan a task", "Use the scanner field for a task or station code. Review the match before confirming anything. Only record work that has been done.", "scan"],
@@ -106,8 +106,8 @@ export const moduleGuides = {
   ]),
   flowerStudio: guide("flowerStudio", "Flower Studio", [
     ["Stock the Flower Garden",
-      ["garden", ".flowerStudioLeftStack", "Add a flower", "Choose Flowers and Add New Flower. Enter a stem name, color, cost per stem and available count. Save it. Zone Library can help you find other varieties.", "Flower Garden"],
-      ["container", ".flowerStudioLeftStack", "Price the container", "Choose Containers and record a wrapper or vase with its cost. Include this even for a simple wrapped bouquet.", "Flower Garden"]],
+      ["garden", ".flowerStudioLeftStack", "Add a flower", "Select the “Flowers” tab, then the “Add New Flower” button. Enter a stem name, color, cost per stem and available count. Save it. Zone Library can help you find other varieties.", "Flower Garden"],
+      ["container", ".flowerStudioLeftStack", "Price the container", "Select the “Containers” tab and record a wrapper or vase with its cost. Include this even for a simple wrapped bouquet.", "Flower Garden"]],
     ["Price and produce a bouquet",
       ["build", "#flower-builder", "Build a bouquet", "Name the arrangement, choose a container and add each flower with stems per bouquet. Check cost against your retail price and save the arrangement.", "Build & Price"],
       ["library", ".flowerStudioRightStack .workspacePanel", "Review arrangements", "Look for the saved recipe. Check its photo, stem lines, packaging and selling price before planning a batch.", "Arrangements"],
@@ -148,11 +148,11 @@ export const moduleGuides = {
   ]),
   "herd-tracker": guide("herd", "Herd Tracker", [
     ["Register livestock",
-      ["choose", tabs, "Choose a tracking method", "Choose Animals to keep individual histories or Groups & Lots for a flock or cohort. Save any current edits before changing views."],
+      ["choose", tabs, "Choose a tracking method", "Select the “Animals” button for individual histories or “Groups & Lots” for a flock or cohort. Save any current edits before changing views."],
       ["record", panel, "Identify an animal or group", "In Animals or Groups & Lots, choose the add action. Enter a unique tag or lot name, species and location. Check the head count for groups before saving."]],
     ["Track costs and readiness",
-      ["costs", tabs, "Review input costs", "Choose Input Costs for feed and other shared expenses. Record the purchase once and allocate it to the animals or groups that used it."],
-      ["ready", tabs, "Review the Ready Queue", "Choose Ready Queue to check which records are marked ready for processing. Confirm the tag or lot before continuing to Butcher Board."]]
+      ["costs", tabs, "Review input costs", "Choose the “Input Costs” button for feed and other shared expenses. Record the purchase once and allocate it to the animals or groups that used it."],
+      ["ready", tabs, "Review the Ready Queue", "Choose the “Ready Queue” button to check which records are marked ready for processing. Confirm the tag or lot before continuing to Butcher Board."]]
   ]),
   livestock: guide("butcher", "Butcher Board", [
     ["Plan a processing batch",
@@ -165,11 +165,11 @@ export const moduleGuides = {
   thermalPrinter: guide("thermal", "Thermal Printer", [
     ["Prepare a label queue",
       ["queue", ".thermalBatchPanel", "Load PNG labels", "Browse for PNG files or drop them into the queue. Set copies for each design and arrange the print order. Check the total before printing."],
-      ["preview", tabs, "Inspect the preview", "Choose Preview after loading a label. Check that text, edges and barcodes are visible. Close the preview to continue."]],
+      ["preview", tabs, "Inspect the preview", "Choose the “Preview” button after loading a label. Check that text, edges and barcodes are visible. Close the preview to continue."]],
     ["Test before printing",
-      ["size", ".thermalSettingsPanel", "Match the label stock", "Set the width and height to match the roll. Choose Universal to use the system print dialog. Direct requires a compatible connection and browser."],
-      ["test", ".thermalSettingsPanel", "Print one test label", "Load the correct roll and choose Print one test label. Check orientation, margins and barcode readability on the printed label. Adjust and retest if necessary."],
-      ["batch", tabs, "Release the batch", "After the test passes, choose Print batch only when you are ready to print the whole queue. Check the printer and paper size again if a print dialog opens."]]
+      ["size", ".thermalSettingsPanel", "Match the label stock", "Set the width and height to match the roll. Choose the “Universal” button to use the system print dialog. Direct requires a compatible connection and browser."],
+      ["test", ".thermalSettingsPanel", "Print one test label", "Load the correct roll and choose the “Print one test label” button. Check orientation, margins and barcode readability on the printed label. Adjust and retest if necessary."],
+      ["batch", tabs, "Release the batch", "After the test passes, choose the “Print batch” button only when you are ready to print the whole queue. Check the printer and paper size again if a print dialog opens."]]
   ])
 };
 

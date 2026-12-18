@@ -1,4 +1,4 @@
-const addIngredient = "For blueberries already in your pantry, choose Add Pantry Ingredient and select Blueberries in the new row. Otherwise use Quick Add, enter the name, package size, unit and cost, then choose Add to Pantry and Recipe.";
+const addIngredient = "For blueberries already in your pantry, choose the “Add Pantry Ingredient” button and select Blueberries in the new row. Otherwise use Quick Add, enter the name, package size, unit and cost, then choose the “Add to Pantry and Recipe” button.";
 const timingSteps = ["mix", "folds", "proof", "bake"];
 const recipeSteps = ["name", "formula", "extras", ...timingSteps, "cost"];
 
@@ -22,12 +22,12 @@ export const bakingGuide = {
   steps: {
     pantry: {
       view: "pantry", title: "Price your first ingredient",
-      text: "Enter an ingredient, package size, unit and price. For example, enter Bread Flour, 5 lb and $6. Choose Add to Pantry.",
+      text: "Enter an ingredient, package size, unit and price. For example, enter Bread Flour, 5 lb and $6. Choose the “Add to Pantry” button.",
       success: "Ingredient added to your draft."
     },
     library: {
       view: "recipes", title: "Choose a recipe",
-      text: "Select New Recipe to start a formula, or pick one from the library. Use Duplicate in the editor if you want to experiment with an existing recipe.",
+      text: "Select the “New Recipe” button to start a formula, or pick one from the library. Use Duplicate in the editor if you want to experiment with an existing recipe.",
       success: "Recipe selected. Next, check its name and yield."
     },
     name: {
@@ -78,7 +78,7 @@ export const bakingGuide = {
     },
     sheet: {
       view: "sheet", title: "Prepare the production sheet",
-      text: "Set the bake date, then review the ingredient pull list and inventory alerts below. Choose Print when you’re ready for a paper copy or PDF."
+      text: "Set the bake date, then review the ingredient pull list and inventory alerts below. Choose the “Print” button when you’re ready for a paper copy or PDF."
     },
     schedule: {
       view: "sheet", title: "Check your oven schedule",
@@ -86,12 +86,12 @@ export const bakingGuide = {
     },
     save: {
       view: "planner", title: "Save your work",
-      text: "Choose Save Changes to keep your pantry, recipes and plan together. The cloud status confirms a successful save. Pausing this tour only remembers your place.",
+      text: "Choose the “Save Changes” button to keep your pantry, recipes and plan together. The cloud status confirms a successful save. Pausing this tour only remembers your place.",
       success: "Planner saved to your account."
     },
     finish: {
       view: "sheet", title: "Record a finished bake",
-      text: "Only do this after baking. Choose Complete Production, verify actual quantities, then Save and Add to Inventory. Save Completion Log records the bake without adding stock. Skip this step when practicing.",
+      text: "Only do this after baking. Choose the “Complete Production” button, verify actual quantities, then Save and Add to Inventory. Save Completion Log records the bake without adding stock. Skip this step when practicing.",
       success: "Production saved."
     }
   }
@@ -123,9 +123,9 @@ export function bakingStep(id, { advanced, recipe, hasRecipes, hasUnits, preview
   const step = guideForMode(advanced ? "advanced" : "basic").steps[id];
   if (preview && id === "pantry") return { ...step, text: step.text + " Changes in this sample are temporary." };
   if ((recipeSteps.includes(id) || advancedSteps[id]) && !recipe)
-    return { ...step, target: "library", text: "Choose a recipe or select New Recipe in the library first. This step will follow you into the editor." };
+    return { ...step, target: "library", text: "Choose a recipe or select the “New Recipe” button in the library first. This step will follow you into the editor." };
   if (id === "scale" && !hasRecipes)
-    return { ...step, view: "recipes", target: "library", text: "Choose New Recipe first. We’ll open Bake Plan once you’ve created a recipe." };
+    return { ...step, view: "recipes", target: "library", text: "Choose the “New Recipe” button first. We’ll open Bake Plan once you’ve created a recipe." };
   if (id === "mix") {
     const rest = !advanced ? "Enter minutes in Autolyse / Rest, or 0 to skip it."
       : recipe.mixingMethod === "straight" ? "Straight Mix skips the initial rest. Leave Autolyse / Rest at 0."
