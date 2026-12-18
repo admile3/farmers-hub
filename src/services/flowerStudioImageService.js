@@ -1,3 +1,4 @@
+import { optimizePhoto } from "../lib/optimizePhoto.js";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { storage } from "../firebase";
 
@@ -19,18 +20,34 @@ export async function uploadFlowerStudioImage({ userId, file, folder }) {
     throw new Error("Please upload a JPG, PNG, or WebP image.");
   }
 
-  const maxSize = 8 * 1024 * 1024;
-  if (file.size > maxSize) {
-    throw new Error("Image must be smaller than 8 MB.");
-  }
-
-  const cleanName = safeFileName(file.name);
+  const photo = await optimizePhoto(file, 8);
+  const cleanName = safeFileName(photo.name);
   const path = `users/${userId}/flower-studio/${folder}/${Date.now()}-${cleanName}`;
   const imageRef = ref(storage, path);
 
-  await uploadBytes(imageRef, file, {
-    contentType: file.type,
+  await uploadBytes(imageRef, photo, {
+    contentType: photo.type,
   });
 
   return getDownloadURL(imageRef);
+}
+
+export function arrangementPhotoPath(userId, source) {
+  if (!userId || !source) return "";
+  try {
+    const file = ref(storage, source);
+    if (file.bucket === ref(storage).bucket &&
+        file.fullPath.startsWith(`users/${userId}/flower-studio/arrangements/`)) {
+      return file.fullPath;
+    }
+  } catch {
+    // Legacy image links may not reference Firebase Storage.
+  }
+  return "";
+}
+
+export async function refreshArrangementPhoto(userId, arrangement) {
+  const path = arrangementPhotoPath(userId, arrangement.imagePath) ||
+    arrangementPhotoPath(userId, arrangement.imageUrl);
+  return path ? getDownloadURL(ref(storage, path)) : "";
 }

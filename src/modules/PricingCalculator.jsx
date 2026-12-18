@@ -1,8 +1,11 @@
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
+import { useNavigate } from "react-router-dom";
+import { useNewEntry } from "../lib/useNewEntry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowUp,
   Calculator,
-  DollarSign,
+  CircleAlert,
+  TrendingDown,
   Package,
   Plus,
   Save,
@@ -539,7 +542,7 @@ function MoneyInput({ label, value, onChange, placeholder = "0.00" }) {
       <div className="moneyInputWrap">
         <span className="moneyPrefix" aria-hidden="true">$</span>
         <input
-          type="number"
+          type="number" aria-label={label} inputMode="decimal"
           step="0.01"
           value={value}
           onWheel={(event) => event.currentTarget.blur()}
@@ -556,7 +559,7 @@ function NumberInput({ label, value, onChange, placeholder = "0", step = "1" }) 
   return (
     <FormField label={label}>
       <input
-        type="number"
+        type="number" aria-label={label} inputMode="decimal"
         step={step}
         value={value}
         onWheel={(event) => event.currentTarget.blur()}
@@ -608,7 +611,9 @@ export default function PricingCalculator() {
 
   const directoryRef = useRef(null);
   const detailsRef = useRef(null);
-  const pricingRef = useRef(null);
+  const fieldsRef = useRef(null);
+  const navigate = useNavigate();
+  const [pricingFilter, setPricingFilter] = useState("All products");
   const imageInputRef = useRef(null);
 
   const [products, setProducts] = useState([]);
@@ -629,13 +634,11 @@ export default function PricingCalculator() {
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
-  const [showBackToTop, setShowBackToTop] = useState(false);
+  const latestSave = useRef(null);
   const [showGuide, setShowGuide] = useState(false);
   const [zoomedProductImage, setZoomedProductImage] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  const productDirectoryGridColumns =
-    "64px minmax(180px, 1.6fr) minmax(120px, 0.8fr) 90px 80px 90px 80px 100px 70px";
 
   const allDirectoryProducts = useMemo(() => {
     const manualProducts = products.map((product) => ({
@@ -690,9 +693,17 @@ export default function PricingCalculator() {
       const matchesStatus =
         statusFilter === "All statuses" || product.status === statusFilter;
 
-      return matchesSearch && matchesCategory && matchesStatus;
+      if (!matchesSearch || !matchesCategory || !matchesStatus) return false;
+      if (pricingFilter === "All products") return true;
+      const item = applyVariantToProduct(product, getDirectoryVariantId(product, directoryVariantSelections));
+      const cost = calculateProduct(item).costPerUnit;
+      const price = Number(item.retailPrice);
+      const priced = cost > 0 && price > 0;
+      if (pricingFilter === "Priced") return priced;
+      if (pricingFilter === "Needs pricing") return !priced;
+      return priced && price < cost;
     });
-  }, [allDirectoryProducts, queryText, categoryFilter, statusFilter]);
+  }, [allDirectoryProducts, queryText, categoryFilter, statusFilter, pricingFilter, directoryVariantSelections]);
 
   const stats = useMemo(() => {
     const activeProducts = allDirectoryProducts.filter((product) => product.status === "Active");
@@ -726,28 +737,14 @@ export default function PricingCalculator() {
     };
   }, [allDirectoryProducts, directoryVariantSelections]);
 
+  useEffect(() => { latestSave.current = saveCurrentProduct; });
+
   function markProductsDirty() {
     markUnsaved({
       source: "Products & Pricing",
-      onSave: saveCurrentProduct
+      onSave: () => latestSave.current()
     });
   }
-
-  useEffect(() => {
-    function handleScroll() {
-      setShowBackToTop(window.scrollY > 50);
-    }
-
-    window.addEventListener("scroll", handleScroll);
-    handleScroll();
-
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  useEffect(() => {
-    const guideHidden = localStorage.getItem("hideModuleGuide_pricing") === "true";
-    if (!guideHidden) setShowGuide(true);
-  }, []);
 
   useEffect(() => {
     if (!statusMessage) return undefined;
@@ -818,11 +815,8 @@ export default function PricingCalculator() {
     ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  function scrollToTop() {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
   function loadProduct(product, options = {}) {
+    if (!canReplaceProduct()) return;
     const variantId =
       options.variantId ||
       directoryVariantSelections[product.id] ||
@@ -838,12 +832,13 @@ export default function PricingCalculator() {
     markSaved();
 
     if (!options.silent) {
-      setStatusMessage("Product loaded.");
+      setStatusMessage("");
       scrollToSection(detailsRef);
     }
   }
 
   function changeVariant(variantId) {
+    if (!canReplaceProduct()) return;
     if (!selectedProduct) return;
 
     const productForForm = applyVariantToProduct(selectedProduct, variantId);
@@ -865,16 +860,25 @@ export default function PricingCalculator() {
     }));
   }
 
+  useNewEntry(startNewProduct, Boolean(user));
+
+  function canReplaceProduct() {
+    return !saving && !uploadingImage && (!hasUnsavedChanges || window.confirm("Discard unsaved product changes?"));
+  }
+
   function startNewProduct() {
+    if (!canReplaceProduct()) return;
     setSelectedProductId("");
     setSelectedVariantId("");
     setForm(blankProduct());
-    markProductsDirty();
-    setStatusMessage("Started a new product.");
+    markSaved();
+    setStatusMessage("");
     scrollToSection(detailsRef);
+    fieldsRef.current?.querySelector("input")?.focus({ preventScroll: true });
   }
 
   function loadSampleProduct() {
+    if (!canReplaceProduct()) return;
     setSelectedProductId("");
     setSelectedVariantId("");
     setForm(sampleProduct());
@@ -884,6 +888,7 @@ export default function PricingCalculator() {
   }
 
   function updateField(field, value) {
+    if (form[field] === value) return;
     markProductsDirty();
     setForm((current) => ({ ...current, [field]: value }));
   }
@@ -899,12 +904,6 @@ export default function PricingCalculator() {
       return;
     }
 
-    const maxSize = 5 * 1024 * 1024;
-    if (file.size > maxSize) {
-      setStatusMessage("Image must be 5 MB or smaller.");
-      return;
-    }
-
     const productId = form.id || selectedProductId || makeId();
 
     setUploadingImage(true);
@@ -913,8 +912,7 @@ export default function PricingCalculator() {
       const uploadResult = await uploadProductImage({
         userId: user.uid,
         productId,
-        file,
-        previousPath: form.imagePath || ""
+        file
       });
 
       const updatedForm = {
@@ -1014,7 +1012,7 @@ export default function PricingCalculator() {
       markProductsDirty();
     } catch (error) {
       console.error(error);
-      setStatusMessage("Could not upload product image.");
+      setStatusMessage(error.message?.startsWith("Choose ") ? error.message : "Could not upload product image.");
     } finally {
       setUploadingImage(false);
     }
@@ -1168,7 +1166,7 @@ export default function PricingCalculator() {
   async function saveCurrentProduct() {
 
     if (!user) {
-      setStatusMessage("Sign in from the Farmers Hub sidebar to save products.");
+      setStatusMessage("Sign in from the Market Vendor Toolkit sidebar to save products.");
       return;
     }
 
@@ -1316,7 +1314,16 @@ export default function PricingCalculator() {
     const variantId = getDirectoryVariantId(product, directoryVariantSelections);
     const actions = [
       {
-        label: "Load Product",
+        label: "Search inventory",
+        icon: Search,
+        onClick: () => {
+          if (!canReplaceProduct()) return;
+          markSaved();
+          navigate("/inventory", { state: { productSearch: product.name } });
+        }
+      },
+      {
+        label: "Edit product",
         icon: Tag,
         onClick: () => loadProduct(product, { variantId })
       },
@@ -1375,10 +1382,10 @@ export default function PricingCalculator() {
           </select>
         ) : productForCalc.unitLabel || "Single unit"
       },
-      { label: "Retail", value: money(productForCalc.retailPrice) },
-      { label: "Wholesale", value: money(productForCalc.wholesalePrice) },
-      { label: "Cost", value: money(calc.costPerUnit) },
-      { label: "Margin", value: percent(calc.retailMargin) }
+      { label: "Retail", value: productForCalc.retailPrice === "" ? "—" : money(productForCalc.retailPrice) },
+      { label: "Wholesale", value: productForCalc.wholesalePrice === "" ? "—" : money(productForCalc.wholesalePrice) },
+      { label: "Cost", value: calc.costPerUnit > 0 ? money(calc.costPerUnit) : "—" },
+
     ];
   }
 
@@ -1387,6 +1394,7 @@ export default function PricingCalculator() {
     const productForCalc = applyVariantToProduct(product, variantId);
     const calc = calculateProduct(productForCalc);
 
+    const priced = calc.costPerUnit > 0 && Number(productForCalc.retailPrice) > 0;
     return (
       <div className="pricingRecordStatusStack">
         <StatusPill
@@ -1394,43 +1402,22 @@ export default function PricingCalculator() {
           variant={getProductStatusVariant(product.status)}
         />
         <StatusPill
-          label={`${percent(calc.retailMargin)} margin`}
-          variant={getMarginVariant(calc.retailMargin)}
+          label={priced ? `${percent(calc.retailMargin)} margin` : "Needs pricing"}
+          variant={priced ? getMarginVariant(calc.retailMargin) : "neutral"}
         />
       </div>
     );
   }
 
-  const sectionCards = [
-    {
-      title: "Product Directory",
-      description: "Browse, filter, and load saved products.",
-      icon: Package,
-      ref: directoryRef
-    },
-    {
-      title: "Product Details",
-      description: "Edit product names, variants, categories, SKU, status, and notes.",
-      icon: Tag,
-      ref: detailsRef
-    },
-    {
-      title: "Pricing Analysis",
-      description: "Review costs, prices, margins, and suggested pricing.",
-      icon: Calculator,
-      ref: pricingRef
-    }
-  ];
-
   if (!user) {
     return (
       <div className="modulePage pricingPage compactSpicePage">
         <ModuleHero
-          eyebrow="Products & Pricing"
+          eyebrow="Catalog"
           accent="pricing"
           icon={Calculator}
           title="Sign in to save your product list."
-          description="Build a product directory, calculate costs, set prices, and save your product records to your Farmers Hub account."
+          description="Build a product directory, calculate costs, set prices, and save your product records to your Market Vendor Toolkit account."
           actions={[
             {
               label: "Sign in with Google",
@@ -1445,11 +1432,11 @@ export default function PricingCalculator() {
   return (
     <div className="modulePage pricingPage compactSpicePage">
       <ModuleHero
-        eyebrow="Products & Pricing"
+        eyebrow="Catalog"
         accent="pricing"
         icon={Calculator}
-        title="Build your product list and price each item with confidence."
-        description="Keep a central product directory for anything you sell, then select a product and package variant to edit its cost breakdown, retail price, wholesale price, and margins."
+        title="Products & Pricing"
+        description="Select a product to edit prices and check profit per unit."
         actions={[
           {
             label: "Guide",
@@ -1465,18 +1452,32 @@ export default function PricingCalculator() {
         ]}
       />
 
-      <section className="hubStatGrid pricingStatGrid">
+      <ModuleShortcuts
+        label="Product pricing filters"
+        items={[
+          ["All products", Package],
+          ["Priced", Tag],
+          ["Needs pricing", CircleAlert],
+          ["Below cost", TrendingDown]
+        ].map(([label, icon]) => ({
+          label,
+          icon,
+          pressed: pricingFilter === label,
+          onClick: () => setPricingFilter(label)
+        }))}
+      />
+      <section className="hubStatGrid catalogStats" aria-label="Product totals">
         <StatCard icon={Package} label="Products" value={loadingProducts ? "..." : allDirectoryProducts.length} sub="manual + module products" accent="pricing" />
         <StatCard icon={Tag} label="Active" value={loadingProducts ? "..." : stats.activeCount} sub="currently available" accent="market" />
-        <StatCard icon={Target} label="Avg Margin" value={loadingProducts ? "..." : percent(stats.averageRetailMargin)} sub="retail margin" accent="spice" />
+        <StatCard icon={Target} label="Avg Margin" value={loadingProducts ? "..." : stats.productsWithPricing ? percent(stats.averageRetailMargin) : "—"} sub="retail margin" accent="spice" />
         <StatCard icon={Calculator} label="Priced" value={loadingProducts ? "..." : stats.productsWithPricing} sub="cost + retail price" accent="sourdough" />
       </section>
 
       <div ref={directoryRef} className="scrollAnchor">
         <WorkspacePanel
-          eyebrow="Directory"
-          title="Product Directory"
-          description={`${filteredProducts.length} visible products`}
+          eyebrow=""
+          title="Product directory"
+          description={`${filteredProducts.length} of ${allDirectoryProducts.length} shown`}
           className="pricingDirectoryPanel"
           actions={[
             {
@@ -1489,18 +1490,13 @@ export default function PricingCalculator() {
               icon: Package,
               variant: "secondary",
               onClick: loadSampleProduct
-            },
-            {
-              label: "New Product",
-              icon: Plus,
-              onClick: startNewProduct
             }
           ]}
           toolbar={
             <FilterBar
               searchValue={queryText}
               onSearchChange={setQueryText}
-              searchPlaceholder="Search products, variants, SKU, category, notes, or description"
+              searchPlaceholder="Search products or SKU"
               filters={[
                 {
                   label: "Category",
@@ -1544,11 +1540,13 @@ export default function PricingCalculator() {
           ) : (
             <EmptyState
               icon={Package}
-              title={loadingProducts ? "Loading products" : "No products found"}
+              title={loadingProducts ? "Loading products" : allDirectoryProducts.length ? "No matching products" : "No products found"}
               message={
                 loadingProducts
                   ? "Product records are loading."
-                  : "Add a product or load the sample to get started."
+                  : allDirectoryProducts.length
+                    ? "Try All products or change the search, category or status."
+                    : "Choose Add Product to enter your costs and selling price, or load the sample."
               }
             />
           )}
@@ -1570,7 +1568,7 @@ export default function PricingCalculator() {
               className={`primaryButton compactPrimary ${hasUnsavedChanges ? "dirtySaveButton" : ""}`}
               type="button"
               onClick={saveCurrentProduct}
-              disabled={saving}
+              disabled={saving || uploadingImage}
             >
               <Save size={15} />
               {saving ? "Saving..." : hasUnsavedChanges ? "Save Changes" : "Save Product"}
@@ -1578,16 +1576,140 @@ export default function PricingCalculator() {
           </div>
         </div>
 
-        <div className="pricingProductStatRow">
-          <StatCard icon={DollarSign} label="Retail" value={money(form.retailPrice)} sub={`per ${form.unitLabel || "unit"}`} accent="pricing" />
-          <StatCard icon={DollarSign} label="Wholesale" value={money(form.wholesalePrice)} sub={`per ${form.unitLabel || "unit"}`} accent="sourdough" />
-          <StatCard icon={Target} label="Cost" value={money(calculation.costPerUnit)} sub="estimated per unit" accent="market" />
-          <StatCard icon={Package} label="Suggested Retail" value={money(calculation.suggestedRetailPrice)} sub={`${form.targetRetailMargin || 0}% target`} accent="spice" />
-          <StatCard icon={Package} label="Suggested Wholesale" value={money(calculation.suggestedWholesalePrice)} sub={`${form.targetWholesaleMargin || 0}% target`} accent="pricing" />
-          <StatCard icon={Calculator} label="Retail Margin" value={percent(calculation.retailMargin)} sub={`${money(calculation.retailProfitPerUnit)} profit`} accent="market" />
-          <StatCard icon={Calculator} label="Wholesale Margin" value={percent(calculation.wholesaleMargin)} sub={`${money(calculation.wholesaleProfitPerUnit)} profit`} accent="sourdough" />
-        </div>
+        <div ref={fieldsRef} className="pricingProductDetailsGrid">
+          <label>
+            Product Name
+            <input
+              value={form.name}
+              onChange={(event) => updateField("name", event.target.value)}
+              placeholder="e.g. Sourdough loaf"
+            />
+          </label>
 
+          <label>
+            SKU
+            <input
+              value={form.sku}
+              onChange={(event) => updateField("sku", event.target.value)}
+              placeholder="Optional"
+            />
+          </label>
+
+          {selectedProductVariants.length ? (
+            <label>
+              Variant
+              <select value={selectedVariantId} onChange={(event) => changeVariant(event.target.value)}>
+                {selectedProductVariants.map((variant) => (
+                  <option key={variant.id} value={variant.id}>
+                    {variant.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
+          <label>
+            Category
+            <select value={form.category} onChange={(event) => updateField("category", event.target.value)}>
+              {categories.map((category) => <option key={category}>{category}</option>)}
+            </select>
+          </label>
+
+          <label>
+            Status
+            <select value={form.status} onChange={(event) => updateField("status", event.target.value)}>
+              {productStatuses.map((status) => <option key={status}>{status}</option>)}
+            </select>
+          </label>
+
+          <label>
+            Unit Label
+            <input
+              value={form.unitLabel}
+              onChange={(event) => updateField("unitLabel", event.target.value)}
+              placeholder="each, jar, lb"
+            />
+          </label>
+
+          <MoneyInput label="Retail Price" value={form.retailPrice} onChange={(value) => updateField("retailPrice", value)} placeholder="8.00" />
+          <MoneyInput label="Wholesale Price" value={form.wholesalePrice} onChange={(value) => updateField("wholesalePrice", value)} placeholder="5.00" />
+        </div>
+        <h3>Batch costs</h3>
+        <div className="pricingProductDetailsGrid">
+          <MoneyInput label="Batch Ingredient / Material Cost" value={form.batchIngredientCost} onChange={(value) => updateField("batchIngredientCost", value)} placeholder="32.00" />
+          <NumberInput label="Units Produced Per Batch" value={form.batchUnits} onChange={(value) => updateField("batchUnits", value)} placeholder="24" step="1" />
+          <MoneyInput label="Packaging Cost / Unit" value={form.packagingCostPerUnit} onChange={(value) => updateField("packagingCostPerUnit", value)} placeholder="0.35" />
+          <NumberInput label="Labor Hours Per Batch" value={form.laborHours} onChange={(value) => updateField("laborHours", value)} placeholder="1.5" step="0.01" />
+          <MoneyInput label="Labor Rate / Hour" value={form.laborRate} onChange={(value) => updateField("laborRate", value)} placeholder="18.00" />
+          <MoneyInput label="Overhead / Fees Per Batch" value={form.overheadCost} onChange={(value) => updateField("overheadCost", value)} placeholder="6.00" />
+          <NumberInput
+            label="Target Retail Margin %"
+            value={form.targetRetailMargin}
+            onChange={(value) => updateField("targetRetailMargin", value)}
+            placeholder="70"
+            step="0.1"
+          />
+
+          <NumberInput
+            label="Target Wholesale Margin %"
+            value={form.targetWholesaleMargin}
+            onChange={(value) => updateField("targetWholesaleMargin", value)}
+            placeholder="50"
+            step="0.1"
+          />
+
+        </div>
+        <div className="priceReview" aria-live="polite">
+          <div>
+            <strong>Unit cost</strong>
+            <b>{calculation.costPerUnit > 0 ? money(calculation.costPerUnit) : "—"}</b>
+            <span>{calculation.costPerUnit > 0 ? money(calculation.totalBatchCost) + " per batch" : "Enter batch costs and units produced."}</span>
+          </div>
+          {["Retail", "Wholesale"].map(channel => {
+            const key = channel.toLowerCase();
+            const price = Number(form[key + "Price"]);
+            const profit = calculation[key + "ProfitPerUnit"];
+            const ready = calculation.costPerUnit > 0 && price > 0;
+            const target = channel === "Retail" ? getTargetRetailMargin(form) : getTargetWholesaleMargin(form);
+            return (
+              <div key={key} className={ready && profit < 0 ? "priceLoss" : ""}>
+                <strong>{channel} margin</strong>
+                <b>{ready ? percent(calculation[key + "Margin"]) : "—"}</b>
+                <span>{ready ? money(Math.abs(profit)) + (profit < 0 ? " loss" : " profit") + " per unit" : price > 0 ? "Cost needed" : "Price needed"}</span>
+                {calculation.costPerUnit > 0 && <span>{target >= 0 && target < 100
+                  ? "Suggested " + money(calculation["suggested" + channel + "Price"]) + " at " + target + "%"
+                  : "Target must be 0% to under 100%."}</span>}
+              </div>
+            );
+          })}
+        </div>
+          {form.isGeneratedProduct ? (
+            <div className="placeholderBox compactPlaceholder linkedProductNotice fullSpan">
+              <strong>Linked product:</strong> this product is generated from {productSourceLabel(form)}. Saving edits here will update the linked source package variant.
+            </div>
+          ) : null}
+        <details className="productExtras" key={selectedProductId}>
+          <summary>Photo, description and notes</summary>
+          <div className="formGrid compactFormGrid">
+          <label className="fullSpan">
+            Description
+            <input
+              value={form.description}
+              onChange={(event) => updateField("description", event.target.value)}
+              placeholder="Short internal product description"
+            />
+          </label>
+
+          <label className="fullSpan">
+            Notes
+            <input
+              value={form.notes}
+              onChange={(event) => updateField("notes", event.target.value)}
+              placeholder="Packaging notes, seasonal availability, wholesale details, allergens, or production notes"
+            />
+          </label>
+
+          </div>
         <div className="productImagePanel">
           <div className="productImagePreview">
             {form.imageUrl ? (
@@ -1639,192 +1761,14 @@ export default function PricingCalculator() {
             </div>
           </div>
         </div>
-
-        <div className="formGrid compactFormGrid pricingProductDetailsGrid">
-          <label>
-            Product Name
-            <input
-              value={form.name}
-              onChange={(event) => updateField("name", event.target.value)}
-              placeholder="e.g., Sourdough Loaf, Soy Candle, Lavender Bouquet"
-            />
-          </label>
-
-          <label>
-            SKU
-            <input
-              value={form.sku}
-              onChange={(event) => updateField("sku", event.target.value)}
-              placeholder="Optional"
-            />
-          </label>
-
-          {selectedProductVariants.length ? (
-            <label>
-              Variant
-              <select value={selectedVariantId} onChange={(event) => changeVariant(event.target.value)}>
-                {selectedProductVariants.map((variant) => (
-                  <option key={variant.id} value={variant.id}>
-                    {variant.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-
-          <label>
-            Category
-            <select value={form.category} onChange={(event) => updateField("category", event.target.value)}>
-              {categories.map((category) => <option key={category}>{category}</option>)}
-            </select>
-          </label>
-
-          <label>
-            Status
-            <select value={form.status} onChange={(event) => updateField("status", event.target.value)}>
-              {productStatuses.map((status) => <option key={status}>{status}</option>)}
-            </select>
-          </label>
-
-          <label>
-            Unit Label
-            <input
-              value={form.unitLabel}
-              onChange={(event) => updateField("unitLabel", event.target.value)}
-              placeholder="each, jar, bunch, lb, dozen, tray"
-            />
-          </label>
-
-          <NumberInput
-            label="Target Retail Margin %"
-            value={form.targetRetailMargin}
-            onChange={(value) => updateField("targetRetailMargin", value)}
-            placeholder="70"
-            step="0.1"
-          />
-
-          <NumberInput
-            label="Target Wholesale Margin %"
-            value={form.targetWholesaleMargin}
-            onChange={(value) => updateField("targetWholesaleMargin", value)}
-            placeholder="50"
-            step="0.1"
-          />
-
-          <label className="fullSpan">
-            Description
-            <input
-              value={form.description}
-              onChange={(event) => updateField("description", event.target.value)}
-              placeholder="Short internal product description"
-            />
-          </label>
-
-          <label className="fullSpan">
-            Notes
-            <input
-              value={form.notes}
-              onChange={(event) => updateField("notes", event.target.value)}
-              placeholder="Packaging notes, seasonal availability, wholesale details, allergens, or production notes"
-            />
-          </label>
-
-          {form.isGeneratedProduct ? (
-            <div className="placeholderBox compactPlaceholder linkedProductNotice fullSpan">
-              <strong>Linked product:</strong> this product is generated from {productSourceLabel(form)}. Saving edits here will update the linked source package variant.
-            </div>
-          ) : null}
+        </details>
+        <div className="formActions">
+          <button type="button" className="secondaryButton" onClick={() => scrollToSection(directoryRef)}>Back to products</button>
+          <button type="button" className="primaryButton" disabled={saving || uploadingImage} onClick={saveCurrentProduct}>
+            <Save size={15} /> {saving ? "Saving..." : "Save Product"}
+          </button>
         </div>
       </section>
-
-      <section className="workspacePanel compactPanel scrollAnchor" ref={pricingRef}>
-        <div className="workspaceHeader compactPanelHeader">
-          <div>
-            <p className="eyebrow">Pricing</p>
-            <h3>Pricing Analysis</h3>
-          </div>
-
-          <div className="formActions compactActions">
-            <label>
-              Select Product
-              <select
-                value={selectedProductId}
-                onChange={(event) => {
-                  const product = allDirectoryProducts.find((item) => item.id === event.target.value);
-                  if (product) loadProduct(product);
-                  if (!event.target.value) {
-                    setSelectedProductId("");
-                    setSelectedVariantId("");
-                    setForm(blankProduct());
-                  }
-                }}
-              >
-                <option value="">Unsaved or new product</option>
-                {allDirectoryProducts.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.name || "Untitled Product"} ({productSourceLabel(product)})
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {selectedProductVariants.length ? (
-              <label>
-                Select Variant
-                <select value={selectedVariantId} onChange={(event) => changeVariant(event.target.value)}>
-                  {selectedProductVariants.map((variant) => (
-                    <option key={variant.id} value={variant.id}>
-                      {variant.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-
-            <button
-              className={`primaryButton compactPrimary ${hasUnsavedChanges ? "dirtySaveButton" : ""}`}
-              type="button"
-              onClick={saveCurrentProduct}
-              disabled={saving}
-            >
-              <Save size={15} />
-              {saving ? "Saving..." : hasUnsavedChanges ? "Save Changes" : "Save Product"}
-            </button>
-          </div>
-        </div>
-
-        <div className="placeholderBox compactPlaceholder pricingClarityNotice">
-          <strong>Pricing clarity:</strong> enter material, packaging, labor, and overhead costs here. Farmers Hub will calculate estimated cost per unit, suggested retail price, suggested wholesale price, and profit margins.
-        </div>
-
-        <div className="formGrid compactFormGrid">
-          <MoneyInput label="Batch Ingredient / Material Cost" value={form.batchIngredientCost} onChange={(value) => updateField("batchIngredientCost", value)} placeholder="32.00" />
-          <NumberInput label="Units Produced Per Batch" value={form.batchUnits} onChange={(value) => updateField("batchUnits", value)} placeholder="24" step="1" />
-          <MoneyInput label="Packaging Cost / Unit" value={form.packagingCostPerUnit} onChange={(value) => updateField("packagingCostPerUnit", value)} placeholder="0.35" />
-          <NumberInput label="Labor Hours Per Batch" value={form.laborHours} onChange={(value) => updateField("laborHours", value)} placeholder="1.5" step="0.01" />
-          <MoneyInput label="Labor Rate / Hour" value={form.laborRate} onChange={(value) => updateField("laborRate", value)} placeholder="18.00" />
-          <MoneyInput label="Overhead / Fees Per Batch" value={form.overheadCost} onChange={(value) => updateField("overheadCost", value)} placeholder="6.00" />
-          <MoneyInput label="Retail Price" value={form.retailPrice} onChange={(value) => updateField("retailPrice", value)} placeholder="8.00" />
-          <MoneyInput label="Wholesale Price" value={form.wholesalePrice} onChange={(value) => updateField("wholesalePrice", value)} placeholder="5.00" />
-        </div>
-
-        <div className="grid four">
-          <div className="workspacePanel compactPanel"><p className="eyebrow">Total Batch Cost</p><h3>{money(calculation.totalBatchCost)}</h3><p className="importExportText">Materials + packaging + labor + overhead.</p></div>
-          <div className="workspacePanel compactPanel"><p className="eyebrow">Cost Per Unit</p><h3>{money(calculation.costPerUnit)}</h3><p className="importExportText">Estimated cost for one {form.unitLabel || "unit"}.</p></div>
-          <div className="workspacePanel compactPanel"><p className="eyebrow">Suggested Retail</p><h3>{money(calculation.suggestedRetailPrice)}</h3><p className="importExportText">Based on {form.targetRetailMargin || 0}% target retail margin.</p></div>
-          <div className="workspacePanel compactPanel"><p className="eyebrow">Suggested Wholesale</p><h3>{money(calculation.suggestedWholesalePrice)}</h3><p className="importExportText">Based on {form.targetWholesaleMargin || 0}% target wholesale margin.</p></div>
-          <div className="workspacePanel compactPanel"><p className="eyebrow">Retail Margin</p><h3>{percent(calculation.retailMargin)}</h3><p className="importExportText">{money(calculation.retailProfitPerUnit)} retail profit per unit.</p></div>
-          <div className="workspacePanel compactPanel"><p className="eyebrow">Wholesale Margin</p><h3>{percent(calculation.wholesaleMargin)}</h3><p className="importExportText">{money(calculation.wholesaleProfitPerUnit)} wholesale profit per unit.</p></div>
-        </div>
-      </section>
-
-      {showBackToTop ? (
-        <button className="backToTopButton" type="button" onClick={scrollToTop}>
-          <ArrowUp size={18} />
-          Top
-        </button>
-      ) : null}
-
       {zoomedProductImage ? (
         <div className="productImageZoomOverlay" onClick={() => setZoomedProductImage(null)}>
           <div className="productImageZoomModal" onClick={(event) => event.stopPropagation()}>

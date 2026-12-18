@@ -1,3 +1,7 @@
+import LandingPage from "./components/LandingPage.jsx";
+import ToolPreview from "./components/ToolPreview.jsx";
+import { usePreferences } from "./WorkspacePreferences.jsx";
+import LegacyImport from "./components/LegacyImport.jsx";
 import { useEffect, useMemo, useState } from "react";
 import {
   Archive,
@@ -120,7 +124,7 @@ const modules = [
     key: "flower-studio",
     title: "Flower Studio",
     description:
-      "Build flower pantries, import zone-friendly stems, create arrangements, calculate production, and add finished bouquets to inventory.",
+      "Plan your Flower Garden, import zone-friendly stems, create arrangements, calculate production, and add finished bouquets to inventory.",
     path: "/flower-studio",
     icon: Flower2,
     accent: "flowers"
@@ -241,14 +245,14 @@ const pricingPlans = [
     eyebrow: "Basic",
     price: "$5/month",
     description:
-      "Includes 2 modules after your trial. Best for vendors who only need a couple of essential tools."
+      "Choose any 2 modules. For example, pair Baking Planner with Products & Pricing."
   },
   {
     plan: "growth",
     eyebrow: "Growth",
     price: "$10/month",
     description:
-      "Includes 4 modules after your trial. Best for vendors managing regular production."
+      "Choose any 4 modules. For example, combine Inventory, Orders, Market Prep Planner and Sales."
   },
   {
     plan: "pro",
@@ -352,12 +356,11 @@ async function startStripeCheckout({
     const response = await fetch("/api/create-checkout-session", {
       method: "POST",
       headers: {
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + await user.getIdToken()
       },
       body: JSON.stringify({
         plan,
-        uid: user?.uid || null,
-        email: user?.email || null,
         selectedModules: selectedModules || []
       })
     });
@@ -471,7 +474,9 @@ function ScrollToTop() {
   const location = useLocation();
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (location.hash === "#tools" && document.getElementById("tools")) {
+      document.getElementById("tools").scrollIntoView({ behavior: "instant" });
+    } else window.scrollTo(0, 0);
   }, [location.pathname]);
 
   return null;
@@ -486,24 +491,29 @@ function getCurrentModuleTitle(pathname) {
   return modules.find((module) => module.path === pathname)?.title || "Market Vendor Toolkit";
 }
 
-function TrialSignupBox() {
+function TrialSignupBox({ initialMode = "create" }) {
   const { loginWithGoogle, createAccountWithEmail, loginWithEmail } = useAuth();
 
-  const [authMode, setAuthMode] = useState("create");
+  const [authMode, setAuthMode] = useState(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [authActionLoading, setAuthActionLoading] = useState("");
   const [authError, setAuthError] = useState("");
+  const [googleError, setGoogleError] = useState("");
+
+  useEffect(() => {
+    setGoogleError("");
+  }, [authMode]);
 
   async function handleGoogle() {
     try {
       setAuthError("");
+      setGoogleError("");
       setAuthActionLoading("google");
       await loginWithGoogle();
     } catch (error) {
-      console.error("Google sign-in error:", error);
-      setAuthError(friendlyAuthError(error));
+      setGoogleError(error?.code || "unknown");
     } finally {
       setAuthActionLoading("");
     }
@@ -514,6 +524,7 @@ function TrialSignupBox() {
 
     try {
       setAuthError("");
+      setGoogleError("");
       setAuthActionLoading("email");
 
       if (authMode === "create") {
@@ -531,12 +542,19 @@ function TrialSignupBox() {
 
   return (
     <div className="workspacePanel compactPanel trialSignupBox">
-      <p className="eyebrow">Start your trial</p>
-      <h3>Create your account</h3>
-      <p className="importExportText">
-        Start with 15 days of full access. No subscription is required today.
-      </p>
-
+      <h3>{authMode === "create" ? "Create your account" : "Sign in"}</h3>
+      <button
+        className="textButton authSwitchButton"
+        type="button"
+        onClick={() => {
+          setAuthError("");
+          setAuthMode(authMode === "create" ? "signin" : "create");
+        }}
+      >
+        {authMode === "create"
+          ? "Have an account? Sign in"
+          : "Create an account"}
+      </button>
       <button
         className="primaryButton fullButton"
         type="button"
@@ -546,6 +564,26 @@ function TrialSignupBox() {
         <LogIn size={16} />
         {authActionLoading === "google" ? "Opening Google..." : "Continue with Google"}
       </button>
+
+      {googleError && (
+        <p role="alert" className="googleSignInError">
+          {googleError === "auth/unauthorized-domain" ? (
+            <>
+              Google sign-in isn’t enabled at this address.{" "}
+              <a href="https://farmers-hub-inky.vercel.app/">Open the live Market Vendor Toolkit</a>
+              {" "}and choose Continue with Google there.
+            </>
+          ) : googleError === "auth/popup-blocked" ? (
+            "Allow pop-ups for this site, then try Google sign-in again."
+          ) : googleError === "auth/popup-closed-by-user" ? (
+            "The Google window closed before sign-in finished. Choose Continue with Google to reopen it."
+          ) : googleError === "auth/network-request-failed" ? (
+            "Couldn’t connect to Google. Check your connection and try again."
+          ) : (
+            "Google sign-in couldn’t finish. Try again or use email below."
+          )}
+        </p>
+      )}
 
       <form className="trialEmailForm" onSubmit={handleEmailAuth}>
         <label>
@@ -598,18 +636,7 @@ function TrialSignupBox() {
         </button>
       </form>
 
-      <button
-        className="textButton authSwitchButton"
-        type="button"
-        onClick={() => {
-          setAuthError("");
-          setAuthMode(authMode === "create" ? "signin" : "create");
-        }}
-      >
-        {authMode === "create"
-          ? "Already have an account? Sign in"
-          : "Need an account? Create one"}
-      </button>
+
     </div>
   );
 }
@@ -821,22 +848,20 @@ function WelcomePricingModal({ onClose }) {
 
   return (
     <div className="pricingModalOverlay">
-      <div className="pricingModal pricingModalCompact">
-        <button className="modalCloseButton" type="button" onClick={onClose}>
+      <div className="pricingModal pricingModalCompact" role="dialog" aria-modal="true" aria-label="Welcome to Market Vendor Toolkit">
+        <button className="modalCloseButton" aria-label="Close welcome" type="button" onClick={onClose}>
           <X size={18} />
         </button>
 
         <div className="pricingModalScroll">
           <div className="pricingModalHeader compactSignupHeader">
             <p className="eyebrow">Welcome to Market Vendor Toolkit</p>
-            <h2>Start with full access for 15 days.</h2>
-            <p>
-              Create your account to try every Market Vendor Toolkit module free for 15 days.
-              No subscription is required to start. After the trial, choose the plan
-              that fits how many tools you want to keep using.
-            </p>
+            <h2>Try every tool free for 15 days.</h2>
+            <p>No subscription required. Choose a plan after your trial.</p>
           </div>
-
+          <TrialSignupBox />
+          <details className="toolkitPlans">
+            <summary>Explore features and monthly plans</summary>
           <div className="pricingFeatureGrid compactFeatureGrid">
             <div>
               <strong>Plan your market day</strong>
@@ -865,7 +890,7 @@ function WelcomePricingModal({ onClose }) {
             setCheckoutLoading={setCheckoutLoading}
           />
 
-          <TrialSignupBox />
+          </details>
         </div>
       </div>
     </div>
@@ -943,7 +968,7 @@ function AccountStatusCard({ compact = false }) {
       : accessStatus.status === "active"
         ? "Active"
         : isExpired
-          ? "Upgrade"
+          ? "Settings"
           : "Account";
 
   if (compact) {
@@ -967,31 +992,20 @@ function AccountStatusCard({ compact = false }) {
 
   return (
     <div className="authCard desktopAccountCard sidebarAccountCard">
-      <div className="sidebarAccountHeader">
-        <p className="eyebrow">Account</p>
-
-        <div className={`accountStatusPill ${accessStatus.status}`}>
-          {isAdmin ? "Admin access" : null}
-          {isTrial ? `${daysRemaining} trial days left` : null}
-          {accessStatus.status === "active" ? "Active subscription" : null}
-          {isExpired ? "Subscription required" : null}
-        </div>
-      </div>
-
-      <div className="userRow sidebarUserRow">
-        {user.photoURL ? (
-          <img src={user.photoURL} alt={displayName} />
-        ) : (
-          <div className="userInitial">
-            {(displayName || user.email || "U").charAt(0)}
-          </div>
-        )}
-
+      <div className="sidebarIdentity">
+        {user.photoURL ? <img src={user.photoURL} alt="" /> :
+          <span aria-hidden="true">{(displayName || user.email || "U").charAt(0).toUpperCase()}</span>}
         <div>
           <strong>{displayName}</strong>
-          <p>{user.email}</p>
+          <span className={`accountStatusPill ${accessStatus.status}`}>
+            {isAdmin ? "Admin access" : isTrial ? daysRemaining + "d trial left" :
+              accessStatus.status === "active" ? "Subscribed" : isExpired ? "Plan required" : "Signed in"}
+          </span>
         </div>
       </div>
+      {user.email && <p className="sidebarEmail">
+        {user.email.slice(0, user.email.lastIndexOf("@"))}<wbr />{user.email.slice(user.email.lastIndexOf("@"))}
+      </p>}
 
       {accountProfile?.onboardingComplete ? null : (
         <GuardedLink to="/onboarding" className="primaryButton fullButton">
@@ -1020,8 +1034,73 @@ function AccountStatusCard({ compact = false }) {
   );
 }
 
-function AppShell({ children }) {
-  const { accountProfile, authLoading, accountLoading } = useAuth();
+const navigationGroups = [
+  ["Market day", ["/sales", "/orders", "/market-prep", "/daily-operations", "/customers"]],
+  ["Products & stock", ["/pricing", "/inventory", "/thermal-printer"]],
+  ["Planning", ["/calendar", "/lists", "/permit-grants", "/planting-scheduler"]],
+  ["Production", ["/baking-planner", "/spice-kitchen", "/preserved-foods", "/farm-apothecary", "/flower-studio", "/butcherboard", "/herd-tracker"]]
+];
+
+function ModuleGroups({ pathname, uid }) {
+  const { canAccessModule } = useAuth();
+  const { values, setPreference } = usePreferences();
+  const collapsed = values.collapsed || [];
+  function toggle(label) {
+    const next = collapsed.includes(label)
+      ? collapsed.filter(item => item !== label) : [...collapsed, label];
+    setPreference("collapsed", next);
+  }
+  return navigationGroups.map(([label, paths]) => {
+    const expanded = !collapsed.includes(label);
+    return (
+      <div className="moduleGroup" key={label}>
+        <button type="button" aria-expanded={expanded} onClick={() => toggle(label)}>
+          {label}<span aria-hidden="true">{expanded ? "−" : "+"}</span>
+        </button>
+        {expanded && paths.map(path => {
+          const item = modules.find(entry => entry.path === path);
+          const Icon = item.icon;
+          return (
+            <GuardedLink key={path} to={path} aria-current={pathname === path ? "page" : undefined}
+              className={`navLink modernNavLink moduleNav ${item.accent} ${pathname === path ? "active" : ""}`}>
+              <Icon size={18} /><span>{item.title}</span>
+              {!canAccessModule(item.key) && <Eye className="previewEye" aria-label="Preview" size={14} />}
+            </GuardedLink>
+          );
+        })}
+      </div>
+    );
+  });
+}
+
+function AppShell({ children, preview = false }) {
+  const { user, accountProfile, authLoading, accountLoading } = useAuth();
+
+  const location = useLocation();
+  const [mobileModulesOpen, setMobileModulesOpen] = useState(false);
+  const { values, setPreference } = usePreferences();
+  const sidebarHidden = values.sidebarHidden === true;
+  const setSidebarHidden = hidden => setPreference("sidebarHidden", hidden);
+  const compact = values.density === "compact";
+  const densityClass = compact ? "compactDensity" : "comfortableDensity";
+
+  function toggleDensity() {
+    const next = compact ? "comfortable" : "compact";
+    setPreference("density", next);
+  }
+
+  const currentTitle = getCurrentModuleTitle(location.pathname);
+  useEffect(() => {
+    if (!user?.uid || !modules.some(item => item.path === location.pathname)) return;
+    const paths = values.recent || [];
+    if (paths[0] !== location.pathname) {
+      setPreference("recent", [...new Set([location.pathname, ...paths])].slice(0, 4));
+    }
+  }, [user?.uid, location.pathname]);
+
+  useEffect(() => {
+    setMobileModulesOpen(false);
+  }, [location.pathname]);
 
   if (authLoading || accountLoading) {
     return (
@@ -1033,32 +1112,6 @@ function AppShell({ children }) {
       </div>
     );
   }
-
-  const location = useLocation();
-  const [mobileModulesOpen, setMobileModulesOpen] = useState(false);
-  const [sidebarHidden, setSidebarHidden] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return window.localStorage.getItem("marketVendorSidebarHidden") === "true";
-  });
-
-  const densityClass =
-    accountProfile?.settings?.dashboardDensity === "compact"
-      ? "compactDensity"
-      : "comfortableDensity";
-
-  const currentTitle = getCurrentModuleTitle(location.pathname);
-
-  useEffect(() => {
-    setMobileModulesOpen(false);
-  }, [location.pathname]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    window.localStorage.setItem(
-      "marketVendorSidebarHidden",
-      sidebarHidden ? "true" : "false"
-    );
-  }, [sidebarHidden]);
 
   return (
     <div className={`app ${densityClass} ${sidebarHidden ? "sidebarHidden" : ""}`}>
@@ -1081,7 +1134,7 @@ function AppShell({ children }) {
               type="button"
               onClick={() => setMobileModulesOpen((current) => !current)}
               aria-expanded={mobileModulesOpen}
-              aria-controls="farmers-hub-mobile-nav"
+              aria-controls="market-vendor-toolkit-mobile-nav"
             >
               <Menu size={16} />
               Modules
@@ -1099,27 +1152,39 @@ function AppShell({ children }) {
 
             <div className="desktopBrandText appSidebarBrandText">
               <h1>Market Vendor Toolkit</h1>
-              <p>Farmers Hub</p>
             </div>
           </GuardedLink>
 
-          <button
-            className="sidebarHideButton appSidebarHideButton"
-            type="button"
-            onClick={() => setSidebarHidden(true)}
-            aria-label="Hide left toolbar"
-            title="Hide toolbar"
-          >
-            <EyeOff size={15} />
-            <span>Hide</span>
-          </button>
+          <div className="sidebarViewControls">
+            <button type="button" className="appSidebarHideButton"
+              aria-pressed={compact} onClick={toggleDensity}
+              title="Toggle compact spacing for your account">
+              {compact && <span aria-hidden="true">✓</span>} Compact
+            </button>
+            <button
+              className="sidebarHideButton appSidebarHideButton"
+              type="button"
+              onClick={() => setSidebarHidden(true)}
+              aria-label="Hide left toolbar"
+              title="Hide toolbar"
+            >
+              <EyeOff size={15} />
+              <span>Hide</span>
+            </button>
+          </div>
         </div>
 
         <div className="appSidebarScroll">
           <nav
-            id="farmers-hub-mobile-nav"
+            id="market-vendor-toolkit-mobile-nav"
             className={`nav modernNav ${mobileModulesOpen ? "mobileOpen" : ""}`}
           >
+            {mobileModulesOpen && (
+              <button type="button" className="secondaryButton mobileDensityButton"
+                onClick={toggleDensity} aria-pressed={compact}>
+                {compact && <span aria-hidden="true">✓</span>} Compact
+              </button>
+            )}
             <GuardedLink
               to="/"
               className={`navLink modernNavLink dashboardNav ${
@@ -1130,22 +1195,7 @@ function AppShell({ children }) {
               <span>Dashboard</span>
             </GuardedLink>
 
-            {modules.map((module) => {
-              const Icon = module.icon;
-
-              return (
-                <GuardedLink
-                  key={module.path}
-                  to={module.path}
-                  className={`navLink modernNavLink moduleNav ${module.accent} ${
-                    location.pathname === module.path ? "active" : ""
-                  }`}
-                >
-                  <Icon size={18} />
-                  <span>{module.title}</span>
-                </GuardedLink>
-              );
-            })}
+            <ModuleGroups key={user?.uid || "guest"} pathname={location.pathname} uid={user?.uid} />
           </nav>
 
           <div className="appSidebarAccount">
@@ -1167,12 +1217,16 @@ function AppShell({ children }) {
         </button>
       ) : null}
 
-      <main className="main modernMain">{children}</main>
+      <main className="main modernMain">
+        {!preview && user && accountProfile && ["/", "/account-settings", "/herd-tracker", "/butcherboard", "/baking-planner"].includes(location.pathname) &&
+          <LegacyImport GuardedLink={GuardedLink} user={user} path={location.pathname} />}
+        {children}
+      </main>
     </div>
   );
 }
 
-function AccessGate({ children }) {
+function AccessGate({ children, modulePath, accountOnly = false }) {
   const {
     user,
     authLoading,
@@ -1180,6 +1234,7 @@ function AccessGate({ children }) {
     accountProfile,
     loginWithGoogle,
     hasAccess,
+    canAccessModule,
     isExpired
   } = useAuth();
 
@@ -1192,6 +1247,16 @@ function AccessGate({ children }) {
           <h2>Checking account access...</h2>
           <p>Please wait while Market Vendor Toolkit verifies your trial or subscription.</p>
         </div>
+      </AppShell>
+    );
+  }
+
+  const tool = modules.find(entry => entry.path === modulePath);
+  if (tool && !canAccessModule(tool.key)) {
+    return (
+      <AppShell preview>
+        <ToolPreview key={tool.key} tool={tool} paid={accountProfile?.subscriptionStatus === "active"}
+          signedIn={!!user} Link={GuardedLink} />
       </AppShell>
     );
   }
@@ -1215,6 +1280,8 @@ function AccessGate({ children }) {
       </AppShell>
     );
   }
+
+  if (accountOnly) return <AppShell>{children}</AppShell>;
 
   if (!hasAccess || isExpired) {
     return (
@@ -1298,8 +1365,15 @@ function OnboardingRoute() {
 }
 
 function Subscribe() {
-  const { user } = useAuth();
+  const { user, accessStatus } = useAuth();
   const [checkoutLoading, setCheckoutLoading] = useState("");
+
+  if (user && ["active", "admin"].includes(accessStatus.status)) {
+    return <div className="emptyState">
+      <h2>Your account already has access</h2>
+      <GuardedLink className="primaryButton" to="/account-settings">Manage account</GuardedLink>
+    </div>;
+  }
 
   if (!user) {
     return (
@@ -1333,8 +1407,7 @@ function Subscribe() {
           <p className="eyebrow">Choose your plan</p>
           <h2>Keep Market Vendor Toolkit active after your trial.</h2>
           <p>
-            Choose the plan that fits your workflow. Basic includes 2 modules, Growth
-            includes 4 modules, and Pro unlocks every Market Vendor Toolkit module.
+            Choose any 2 modules with Basic or any 4 with Growth. Pro includes every module.
           </p>
         </div>
       </section>
@@ -1348,7 +1421,7 @@ function Subscribe() {
   );
 }
 
-function DashboardRoute() {
+function DashboardRoute({ welcome = false }) {
   const { user, authLoading, accountLoading, accountProfile } = useAuth();
 
   if (authLoading || accountLoading) {
@@ -1362,6 +1435,7 @@ function DashboardRoute() {
     );
   }
 
+  if (!user || welcome) return <LandingPage signedIn={!!user} tools={modules} plans={pricingPlans} AuthBox={TrialSignupBox} />;
   if (user && accountProfile && !accountProfile.onboardingComplete) {
     return <Navigate to="/onboarding" replace />;
   }
@@ -1373,6 +1447,14 @@ function DashboardRoute() {
       WelcomePricingModal={WelcomePricingModal}
     />
   );
+}
+
+function TourRoute({ tool }) {
+  const { user, accountProfile, canAccessModule } = useAuth();
+  return <AppShell preview>
+    <ToolPreview key={tool.key} tool={tool} paid={accountProfile?.subscriptionStatus === "active"}
+      signedIn={!!user} available={!!user && canAccessModule(tool.key)} Link={GuardedLink} />
+  </AppShell>;
 }
 
 function NotFound() {
@@ -1391,6 +1473,22 @@ function NotFound() {
 }
 
 export default function App() {
+  const { accessStatus, refreshAccountProfile, accountLoading, logout } = useAuth();
+  if (accessStatus.status === "unavailable") {
+    return (
+      <main className="appLoadingScreen">
+        <section className="appLoadingCard" role="alert">
+          <h2>We couldn’t load your account</h2>
+          <p>Check your connection and retry to verify your access.</p>
+          <button className="primaryButton" disabled={accountLoading} onClick={refreshAccountProfile}>
+            {accountLoading ? "Checking…" : "Try again"}
+          </button>
+          <button className="secondaryButton" onClick={logout}>Sign out</button>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <>
       <ScrollToTop />
@@ -1398,6 +1496,8 @@ export default function App() {
 
       <Routes>
         <Route path="/" element={<DashboardRoute />} />
+        {modules.map(tool => <Route key={tool.key} path={"/welcome" + tool.path} element={<TourRoute tool={tool} />} />)}
+        <Route path="/welcome" element={<DashboardRoute welcome />} />
 
         <Route path="/onboarding" element={<OnboardingRoute />} />
 
@@ -1413,32 +1513,32 @@ export default function App() {
         <Route
           path="/account-settings"
           element={
-            <AccessGate>
+            <AccessGate accountOnly>
               <AccountSettings />
             </AccessGate>
           }
         />
 
-        <Route path="/spice-kitchen" element={<AccessGate><SpiceKitchen /></AccessGate>} />
-        <Route path="/preserved-foods" element={<AccessGate><PreservedFoods /></AccessGate>} />
-        <Route path="/farm-apothecary" element={<AccessGate><FarmApothecary /></AccessGate>} />
-        <Route path="/flower-studio" element={<AccessGate><FlowerStudio /></AccessGate>} />
-        <Route path="/baking-planner" element={<AccessGate><BakingPlanner /></AccessGate>} />
-        <Route path="/market-prep" element={<AccessGate><MarketPrepPlanner /></AccessGate>} />
-        <Route path="/planting-scheduler" element={<AccessGate><PlantingScheduler /></AccessGate>} />
-        <Route path="/pricing" element={<AccessGate><PricingCalculator /></AccessGate>} />
-        <Route path="/permit-grants" element={<AccessGate><PermitGrantTracker /></AccessGate>} />
-        <Route path="/lists" element={<AccessGate><Lists /></AccessGate>} />
-        <Route path="/calendar" element={<AccessGate><Calendar /></AccessGate>} />
-        <Route path="/customers" element={<AccessGate><Customers /></AccessGate>} />
-        <Route path="/daily-operations" element={<AccessGate><DailyOperations /></AccessGate>} />
-        <Route path="/orders" element={<AccessGate><Orders /></AccessGate>} />
-        <Route path="/sales" element={<AccessGate><Sales /></AccessGate>} />
-        <Route path="/inventory" element={<AccessGate><Inventory /></AccessGate>} />
-        <Route path="/herd-tracker" element={<AccessGate><HerdTracker /></AccessGate>} />
+        <Route path="/spice-kitchen" element={<AccessGate modulePath="/spice-kitchen"><SpiceKitchen /></AccessGate>} />
+        <Route path="/preserved-foods" element={<AccessGate modulePath="/preserved-foods"><PreservedFoods /></AccessGate>} />
+        <Route path="/farm-apothecary" element={<AccessGate modulePath="/farm-apothecary"><FarmApothecary /></AccessGate>} />
+        <Route path="/flower-studio" element={<AccessGate modulePath="/flower-studio"><FlowerStudio /></AccessGate>} />
+        <Route path="/baking-planner" element={<AccessGate modulePath="/baking-planner"><BakingPlanner /></AccessGate>} />
+        <Route path="/market-prep" element={<AccessGate modulePath="/market-prep"><MarketPrepPlanner /></AccessGate>} />
+        <Route path="/planting-scheduler" element={<AccessGate modulePath="/planting-scheduler"><PlantingScheduler /></AccessGate>} />
+        <Route path="/pricing" element={<AccessGate modulePath="/pricing"><PricingCalculator /></AccessGate>} />
+        <Route path="/permit-grants" element={<AccessGate modulePath="/permit-grants"><PermitGrantTracker /></AccessGate>} />
+        <Route path="/lists" element={<AccessGate modulePath="/lists"><Lists /></AccessGate>} />
+        <Route path="/calendar" element={<AccessGate modulePath="/calendar"><Calendar /></AccessGate>} />
+        <Route path="/customers" element={<AccessGate modulePath="/customers"><Customers /></AccessGate>} />
+        <Route path="/daily-operations" element={<AccessGate modulePath="/daily-operations"><DailyOperations /></AccessGate>} />
+        <Route path="/orders" element={<AccessGate modulePath="/orders"><Orders /></AccessGate>} />
+        <Route path="/sales" element={<AccessGate modulePath="/sales"><Sales /></AccessGate>} />
+        <Route path="/inventory" element={<AccessGate modulePath="/inventory"><Inventory /></AccessGate>} />
+        <Route path="/herd-tracker" element={<AccessGate modulePath="/herd-tracker"><HerdTracker /></AccessGate>} />
         <Route path="/livestock" element={<Navigate to="/butcherboard" replace />} />
-        <Route path="/butcherboard" element={<AccessGate><ButcherBoard /></AccessGate>} />
-        <Route path="/thermal-printer" element={<AccessGate><ThermalPrinter /></AccessGate>} />
+        <Route path="/butcherboard" element={<AccessGate modulePath="/butcherboard"><ButcherBoard /></AccessGate>} />
+        <Route path="/thermal-printer" element={<AccessGate modulePath="/thermal-printer"><ThermalPrinter /></AccessGate>} />
         <Route path="/design-system-preview" element={<AccessGate><DesignSystemPreview /></AccessGate>} />
         <Route path="*" element={<NotFound />} />
       </Routes>

@@ -1,6 +1,10 @@
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
+import { listStatus } from "../lib/listProgress.js";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
+  CircleDashed,
+  RotateCcw,
   CheckCircle2,
   CheckSquare,
   ClipboardList,
@@ -26,6 +30,7 @@ import {
   deleteListItem,
   getListDetail,
   getLists,
+  resetListChecks,
   updateListItem
 } from "../services/listsService.js";
 
@@ -50,6 +55,8 @@ export default function Lists() {
   const { isDirty: hasUnsavedChanges, markUnsaved, markSaved } =
     useUnsavedChanges();
 
+  const [filter, setFilter] = useState("All lists");
+  const [busy, setBusy] = useState(false);
   const [lists, setLists] = useState([]);
   const [selectedList, setSelectedList] = useState(null);
   const [statusMessage, setStatusMessage] = useState("");
@@ -65,7 +72,13 @@ export default function Lists() {
     description: ""
   });
 
-  function markListsDirty() {
+  // Register the current draft after edits so Save and Continue includes the last keystroke.
+  useEffect(() => {
+    if (!isNewListOpen && !selectedList) return;
+    if (!newItemText.trim() && !newList.name && !newList.description && newList.category === "General") {
+      markSaved();
+      return;
+    }
     markUnsaved({
       source: "Lists",
       onSave: async () => {
@@ -76,7 +89,7 @@ export default function Lists() {
         }
       }
     });
-  }
+  }, [newItemText, newList, isNewListOpen, selectedList?.id, markSaved, markUnsaved]);
 
   async function saveListsDraft() {
     if (isNewListOpen) {
@@ -101,18 +114,6 @@ export default function Lists() {
     return () => window.clearTimeout(timer);
   }, [statusMessage]);
 
-  useEffect(() => {
-    if (!user) return;
-
-    window.localStorage.removeItem("farmersHubListsGuideSeen");
-
-    const guideHidden =
-      window.localStorage.getItem("hideModuleGuide_lists") === "true";
-
-    if (!guideHidden) {
-      setIsGuideOpen(true);
-    }
-  }, [user]);
 
   async function loadLists() {
     if (!user) return;
@@ -176,7 +177,7 @@ export default function Lists() {
     }
 
     if (!user) {
-      setStatusMessage("Sign in from the Farmers Hub sidebar to save lists.");
+      setStatusMessage("Sign in from the Market Vendor Toolkit sidebar to save lists.");
       return false;
     }
 
@@ -187,9 +188,13 @@ export default function Lists() {
       description: newList.description.trim()
     };
 
+    if (busy) return false;
+    setBusy(true);
     try {
       const listId = await createList(user.uid, list);
 
+      setFilter("All lists");
+      setSearchTerm("");
       setStatusMessage("List created.");
 
       setIsNewListOpen(false);
@@ -208,15 +213,47 @@ export default function Lists() {
       console.error(error);
       setStatusMessage("Could not create list.");
       return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function leaveList() {
+    if (newItemText.trim() && !window.confirm("Discard the unsaved item and return to Lists?")) return;
+    setNewItemText("");
+    setSelectedList(null);
+    markSaved();
+  }
+
+  async function handleReset() {
+    if (busy || !window.confirm("Uncheck all completed items in this list? Every item will be kept.")) return;
+    setBusy(true);
+    try {
+      await resetListChecks(user.uid, selectedList.id, selectedList.items);
+      const items = selectedList.items.map(item => ({ ...item, checked: false }));
+      items.sort((a,b) => a.text.localeCompare(b.text, undefined, { sensitivity: "base" }));
+      setSelectedList({ ...selectedList, items });
+      setLists(current => current.map(list => list.id === selectedList.id ? {...list, checkedCount: 0} : list));
+      setStatusMessage("Checks reset. Your list is ready to use again.");
+    } catch (error) {
+      console.error(error);
+      setStatusMessage("Could not reset checks.");
+    } finally {
+      setBusy(false);
     }
   }
 
   async function handleDeleteList(listId) {
+    if (!window.confirm("Delete this list and all its items? This cannot be undone.")) return;
     if (!user) return;
 
+    if (busy) return false;
+    setBusy(true);
     try {
       await deleteList(user.uid, listId);
 
+      setNewItemText("");
+      markSaved();
       setStatusMessage("List deleted.");
       setSelectedList(null);
 
@@ -224,7 +261,20 @@ export default function Lists() {
     } catch (error) {
       console.error(error);
       setStatusMessage("Could not delete list.");
+    } finally {
+      setBusy(false);
     }
+  }
+
+  async function refreshSelectedList() {
+    const detail = await getListDetail(user.uid, selectedList.id);
+    setSelectedList(detail);
+    if (!detail) return loadLists();
+    const checkedCount = detail.items.filter(item => item.checked).length;
+    setLists(current => current.map(list => list.id === detail.id
+      ? { ...list, checkedCount, itemCount: detail.items.length }
+      : list
+    ));
   }
 
   async function handleAddItem(event) {
@@ -238,16 +288,14 @@ export default function Lists() {
       checked: false
     };
 
+    if (busy) return false;
+    setBusy(true);
     try {
       await addListItem(user.uid, selectedList.id, item);
 
       setNewItemText("");
 
-      const detail = await getListDetail(user.uid, selectedList.id);
-
-      setSelectedList(detail);
-
-      await loadLists();
+      await refreshSelectedList();
       markSaved();
 
       return true;
@@ -255,42 +303,44 @@ export default function Lists() {
       console.error(error);
       setStatusMessage("Could not add item.");
       return false;
+    } finally {
+      setBusy(false);
     }
   }
 
   async function handleToggleItem(item) {
     if (!selectedList || !user) return;
 
+    if (busy) return false;
+    setBusy(true);
     try {
       await updateListItem(user.uid, selectedList.id, item.id, {
         checked: !item.checked
       });
 
-      const detail = await getListDetail(user.uid, selectedList.id);
-
-      setSelectedList(detail);
-
-      await loadLists();
+      await refreshSelectedList();
     } catch (error) {
       console.error(error);
       setStatusMessage("Could not update item.");
+    } finally {
+      setBusy(false);
     }
   }
 
   async function handleDeleteItem(itemId) {
     if (!selectedList || !user) return;
 
+    if (busy) return false;
+    setBusy(true);
     try {
       await deleteListItem(user.uid, selectedList.id, itemId);
 
-      const detail = await getListDetail(user.uid, selectedList.id);
-
-      setSelectedList(detail);
-
-      await loadLists();
+      await refreshSelectedList();
     } catch (error) {
       console.error(error);
       setStatusMessage("Could not delete item.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -298,6 +348,7 @@ export default function Lists() {
     const query = searchTerm.trim().toLowerCase();
 
     return lists.filter((list) => {
+      if (filter !== "All lists" && listStatus(list) !== filter) return false;
       if (!query) return true;
 
       return (
@@ -306,7 +357,7 @@ export default function Lists() {
         list.description?.toLowerCase().includes(query)
       );
     });
-  }, [lists, searchTerm]);
+  }, [lists, searchTerm, filter]);
 
   const selectedProgress = useMemo(() => {
     if (!selectedList?.items?.length) {
@@ -349,9 +400,9 @@ export default function Lists() {
     return (
       <div className="listsModule modulePage compactSpicePage listsSharedModule">
         <ModuleHero
-          eyebrow="Lists"
-          title="Create reusable checklists for your vendor workflows."
-          description="Sign in to save market prep, production, shopping, permits, delivery, and idea lists to your Farmers Hub account."
+          eyebrow="Planning"
+          title="Lists"
+          description="Sign in to save market prep, production, shopping, permits, delivery, and idea lists to your Market Vendor Toolkit account."
           icon={ClipboardList}
           accent="lists"
           className="listsHero"
@@ -386,13 +437,19 @@ export default function Lists() {
           <button
             className="secondaryButton compactButton"
             type="button"
-            onClick={() => setSelectedList(null)}
+            aria-label="Back to Lists" disabled={busy} onClick={leaveList}
           >
             <ArrowLeft size={16} />
-            Back to Lists
+            <span>Back<span className="listBackSuffix"> to Lists</span></span>
           </button>
 
+          <button type="button" className="secondaryButton compactButton"
+            disabled={busy || !selectedProgress.checked} onClick={handleReset}>
+            <RotateCcw size={15} /> Reset Checks
+          </button>
           <button
+            disabled={busy}
+            aria-label="Delete list"
             className="iconButton danger"
             type="button"
             onClick={() => handleDeleteList(selectedList.id)}
@@ -429,9 +486,10 @@ export default function Lists() {
         <section className="listAddItemPanel">
           <form onSubmit={handleAddItem}>
             <input
+              disabled={busy}
+              aria-label="New item"
               value={newItemText}
               onChange={(event) => {
-                markListsDirty();
                 setNewItemText(event.target.value);
               }}
               placeholder="Add an item..."
@@ -441,7 +499,7 @@ export default function Lists() {
               className={`primaryButton compactPrimary ${
                 hasUnsavedChanges ? "dirtySaveButton" : ""
               }`}
-              type="submit"
+              disabled={busy} type="submit"
             >
               <Plus size={15} />
               {hasUnsavedChanges ? "Save Item" : "Add Item"}
@@ -458,7 +516,10 @@ export default function Lists() {
               >
                 <button
                   className="listCheckButton"
+                  aria-label={item.checked ? "Uncheck " + item.text : "Check " + item.text}
                   type="button"
+                  disabled={busy}
+                  aria-pressed={Boolean(item.checked)}
                   onClick={() => handleToggleItem(item)}
                 >
                   {item.checked ? <CheckCircle2 size={20} /> : null}
@@ -467,6 +528,8 @@ export default function Lists() {
                 <button
                   className="clickableName listItemNameButton"
                   type="button"
+                  disabled={busy}
+                  aria-pressed={Boolean(item.checked)}
                   onClick={() => handleToggleItem(item)}
                 >
                   {item.text}
@@ -474,6 +537,8 @@ export default function Lists() {
 
                 <button
                   className="listDeleteButton"
+                  disabled={busy}
+                  aria-label={"Delete " + item.text}
                   type="button"
                   onClick={() => handleDeleteItem(item.id)}
                 >
@@ -505,9 +570,9 @@ export default function Lists() {
       ) : null}
 
       <ModuleHero
-        eyebrow="Lists"
-        title="Create reusable checklists for your vendor workflows."
-        description="Organize market prep, production, shopping, permits, delivery, and ideas into reusable workflow lists."
+        eyebrow="Planning"
+        title="Lists"
+        description="Build reusable checklists for market prep, shopping and deliveries."
         icon={ClipboardList}
         accent="lists"
         className="listsHero"
@@ -527,24 +592,19 @@ export default function Lists() {
         ]}
       />
 
-      <section className="permitFilterBar listsFilterBar">
-        <div className="permitSearch">
-          <Search size={18} />
+      <ModuleShortcuts label="Filter lists" items={[
+        ["All lists", ClipboardList], ["Unfinished", CircleDashed],
+        ["Completed", CheckCircle2], ["Empty", Folder]
+      ].map(([label, icon]) => ({
+        label, icon, pressed: filter === label, onClick: () => setFilter(label)
+      }))} />
 
-          <input
-            value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
-            placeholder="Search lists..."
-          />
-        </div>
-      </section>
-
-      <section className="hubStatGrid listsStatGrid">
+      <section className="hubStatGrid catalogStats">
         <StatCard
           icon={Folder}
           label="Lists"
           value={listSummary.totalLists}
-          sub="Saved workflow lists"
+          sub="saved lists"
           accent="lists"
         />
 
@@ -552,7 +612,7 @@ export default function Lists() {
           icon={ClipboardList}
           label="Total Items"
           value={listSummary.totalItems}
-          sub="Checklist items across all lists"
+          sub="across all lists"
           accent="market"
         />
 
@@ -560,7 +620,7 @@ export default function Lists() {
           icon={CheckSquare}
           label="Completed"
           value={listSummary.checkedItems}
-          sub="Items marked complete"
+          sub="checked items"
           accent="pricing"
         />
 
@@ -568,9 +628,25 @@ export default function Lists() {
           icon={Percent}
           label="Completion"
           value={`${listSummary.completionPercent}%`}
-          sub="Overall checklist progress"
+          sub="overall progress"
           accent="sourdough"
         />
+      </section>
+
+      <section className="permitFilterBar listsFilterBar">
+        <div>
+          <p className="eyebrow">Directory</p>
+          <h3>Saved lists <small>{filteredLists.length} of {lists.length}</small></h3>
+        </div>
+        <div className="permitSearch">
+          <Search size={18} />
+
+          <input
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            aria-label="Search lists" placeholder="Search lists..."
+          />
+        </div>
       </section>
 
       <section className="listsGrid">
@@ -621,7 +697,15 @@ export default function Lists() {
           })
         ) : (
           <div className="permitEmptyState">
-            No lists found. Create your first list.
+            {!lists.length ? "Choose New List to create your first checklist." : (
+              <>
+                <p>No lists match these filters.</p>
+                <button type="button" className="secondaryButton" onClick={() => {
+                  setSearchTerm("");
+                  setFilter("All lists");
+                }}>Clear filters</button>
+              </>
+            )}
           </div>
         )}
       </section>
@@ -632,7 +716,7 @@ export default function Lists() {
             <div className="permitModalHeader">
               <h3>Create New List</h3>
 
-              <button type="button" onClick={closeNewListModal}>
+              <button aria-label="Close" type="button" disabled={busy} onClick={closeNewListModal}>
                 <X size={20} />
               </button>
             </div>
@@ -641,9 +725,9 @@ export default function Lists() {
               <label className="permitFull">
                 List Name *
                 <input
+                  required autoFocus
                   value={newList.name}
                   onChange={(event) => {
-                    markListsDirty();
                     setNewList((current) => ({
                       ...current,
                       name: event.target.value
@@ -658,7 +742,6 @@ export default function Lists() {
                 <select
                   value={newList.category}
                   onChange={(event) => {
-                    markListsDirty();
                     setNewList((current) => ({
                       ...current,
                       category: event.target.value
@@ -676,7 +759,6 @@ export default function Lists() {
                 <textarea
                   value={newList.description}
                   onChange={(event) => {
-                    markListsDirty();
                     setNewList((current) => ({
                       ...current,
                       description: event.target.value
@@ -690,7 +772,7 @@ export default function Lists() {
                 <button
                   className="secondaryButton compactButton"
                   type="button"
-                  onClick={closeNewListModal}
+                  disabled={busy} onClick={closeNewListModal}
                 >
                   Cancel
                 </button>
@@ -699,7 +781,7 @@ export default function Lists() {
                   className={`primaryButton compactPrimary ${
                     hasUnsavedChanges ? "dirtySaveButton" : ""
                   }`}
-                  type="submit"
+                  disabled={busy} type="submit"
                 >
                   <Plus size={15} />
                   {hasUnsavedChanges ? "Save List" : "Create List"}

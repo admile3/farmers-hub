@@ -1,6 +1,7 @@
 import {
   doc,
   getDoc,
+  runTransaction,
   serverTimestamp,
   setDoc
 } from "firebase/firestore";
@@ -8,12 +9,6 @@ import {
 import { db } from "../firebase";
 
 const TRIAL_DAYS = 15;
-
-function addDays(date, days) {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
-}
 
 function calculateDaysRemaining(trialEnd) {
   if (!trialEnd) return 0;
@@ -112,47 +107,39 @@ export async function getOrCreateAccountProfile(user) {
     };
   }
 
-  const now = new Date();
-
-  const trialEnd = addDays(now, TRIAL_DAYS);
-
-  const profile = {
-    email: user.email || "",
-
-    displayName: user.displayName || "",
-
-    photoURL: user.photoURL || "",
-
-    createdAt: serverTimestamp(),
-
-    updatedAt: serverTimestamp(),
-
-    trialStart: now.toISOString(),
-
-    trialEnd: trialEnd.toISOString(),
-
-    subscriptionStatus: "trial",
-
-    subscriptionPlan: null,
-
-    allowedModules: "all",
-
-    stripeCustomerId: null,
-
-    stripeSubscriptionId: null
-  };
-
-  await setDoc(accountRef, profile, {
-    merge: true
+  // A second tab or a billing webhook can create the profile while this tab signs in.
+  await runTransaction(db, async tx => {
+    if ((await tx.get(accountRef)).exists()) return;
+    tx.set(accountRef, {
+      email: user.email || "",
+      displayName: user.displayName || "",
+      photoURL: user.photoURL || "",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      trialStart: serverTimestamp(),
+      trialEnd: new Date(Date.now() + TRIAL_DAYS * 86400000),
+      subscriptionStatus: "trial",
+      subscriptionPlan: null,
+      allowedModules: "all",
+      stripeCustomerId: null,
+      stripeSubscriptionId: null
+    });
   });
-
-  return profile;
+  return { id: accountRef.id, ...(await getDoc(accountRef)).data() };
 }
+
+const editableFields = new Set([
+  "displayName", "photoURL", "settings", "workspace", "onboardingComplete",
+  "sampleDataImported", "deletionRequested", "deletionRequestedAt"
+]);
 
 export async function updateAccountProfile(
   userId,
   updates
 ) {
+  if (Object.keys(updates).some(key => !editableFields.has(key))) {
+    throw new Error("That account field cannot be edited here.");
+  }
   const accountRef = doc(
     db,
     "users",

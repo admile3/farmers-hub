@@ -15,7 +15,7 @@ export default function PricingGuideContent() {
       <section className="moduleGuideIntro">
         <p>
           Products & Pricing helps you manage your product catalog, calculate true cost per unit,
-          set retail and wholesale prices, and keep pricing consistent across Farmers Hub.
+          set retail and wholesale prices, and keep pricing consistent across Market Vendor Toolkit.
         </p>
       </section>
 
@@ -24,7 +24,7 @@ export default function PricingGuideContent() {
           <span className="moduleGuideStepNumber">Step 1</span>
           <h3>Build your Product Directory.</h3>
           <p>
-            Create products manually or pull products that were generated in other Farmers Hub modules.
+            Create products manually or pull products that were generated in other Market Vendor Toolkit modules.
             Products created elsewhere can still be priced and analyzed here.
           </p>
         </div>
@@ -247,8 +247,9 @@ export default function PricingGuideContent() {
           <span className="moduleGuideStepNumber">Step 6</span>
           <h3>Save and manage products.</h3>
           <p>
-            Save products to your directory, search existing products, filter by category or status,
-            and update pricing as costs change.
+            Choose Needs pricing to find products missing a positive unit cost or retail price.
+            Below cost shows items with a retail price below unit cost. To check stock, open a
+            product’s menu and choose Search inventory. The search uses the product name.
           </p>
         </div>
 
@@ -288,7 +289,7 @@ export default function PricingGuideContent() {
         <Plus size={18} />
         <p>
           Tip: keep products linked to their source modules whenever possible so recipes,
-          package sizes, costs, orders, and inventory records stay connected across Farmers Hub.
+          package sizes, costs, orders, and inventory records stay connected across Market Vendor Toolkit.
         </p>
       </div>
     </div>

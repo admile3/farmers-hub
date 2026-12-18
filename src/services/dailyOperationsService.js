@@ -51,6 +51,7 @@ function cleanTask(task = {}) {
     responseType: task.responseType || "none",
     unit: task.unit || "",
     allowMultipleCompletions: Boolean(task.allowMultipleCompletions),
+    tagFormat: task.tagFormat === "code128" ? "code128" : "qr",
     barcode: task.barcode || `FH-TASK-${randomToken()}`,
     active: task.active !== false,
     sortOrder: Number(task.sortOrder) || 0,

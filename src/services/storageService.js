@@ -1,3 +1,4 @@
+import { optimizePhoto } from "../lib/optimizePhoto.js";
 import {
   deleteObject,
   getDownloadURL,
@@ -9,18 +10,14 @@ import { storage } from "../firebase";
 export async function uploadProductImage({
   userId,
   productId,
-  file,
-  previousPath = ""
+  file
 }) {
   if (!userId || !productId || !file) {
     throw new Error("Missing required upload parameters.");
   }
 
-  if (previousPath) {
-    await deleteStorageFile(previousPath);
-  }
-
-  const safeFileName = file.name
+  const photo = await optimizePhoto(file, 5);
+  const safeFileName = photo.name
     .toLowerCase()
     .replace(/[^a-z0-9.]+/g, "-")
     .replace(/-+/g, "-");
@@ -30,7 +27,7 @@ export async function uploadProductImage({
     `users/${userId}/products/${productId}/${Date.now()}-${safeFileName}`
   );
 
-  await uploadBytes(storageRef, file);
+  await uploadBytes(storageRef, photo, { contentType: photo.type });
 
   const downloadUrl = await getDownloadURL(storageRef);
 

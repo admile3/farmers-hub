@@ -22,11 +22,8 @@ export default function FlowerStudioGuideContent() {
       <section className="moduleGuideSection">
         <div className="moduleGuideStepText">
           <span className="moduleGuideStepNumber">Overview</span>
-          <h3>Start with your flower dashboard.</h3>
-          <p>
-            The dashboard summarizes your saved stems, arrangements, production
-            logs, and finished arrangement yield.
-          </p>
+          <h3>Start with an arrangement or your supplies.</h3>
+          <p>Search Arrangements by name, flower or container. Choose Calculate to send a saved arrangement to the stem calculator. Open Flower Garden to see saved flowers, manage containers or browse the Zone Library. Choose Add New Flower to open the form. Use Build &amp; Price for recipes and Production to calculate stems or log finished bouquets.</p>
         </div>
 
         <div className="moduleGuidePreview moduleGuideStatPreview">
@@ -43,7 +40,7 @@ export default function FlowerStudioGuideContent() {
           <h3>Import flowers by growing zone.</h3>
           <p>
             Enter a ZIP code or choose a USDA zone manually, then select suggested
-            flowers to import into your Flower Pantry.
+            flowers to import into your Flower Garden.
           </p>
         </div>
 

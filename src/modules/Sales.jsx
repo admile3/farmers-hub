@@ -1,3 +1,8 @@
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
+import { downloadSales } from "../lib/salesWorkbook";
+import { localDateKey } from "../lib/routines";
+import { enteredLines, lineError } from "../lib/saleEntry";
+import { useNewEntry } from "../lib/useNewEntry";
 import { useEffect, useMemo, useState } from "react";
 import {
   Banknote,
@@ -7,6 +12,7 @@ import {
   CircleHelp,
   ClipboardList,
   DollarSign,
+  Download,
   FileCheck2,
   PackagePlus,
   Plus,
@@ -61,6 +67,7 @@ const PAYMENT_METHODS = [
 ];
 
 const TIMEFRAME_OPTIONS = [
+  { value: "1", label: "Today" },
   { value: "7", label: "Last 7 days" },
   { value: "30", label: "Last 30 days" },
   { value: "90", label: "Last 90 days" },
@@ -73,7 +80,7 @@ function makeId(prefix = "item") {
 }
 
 function todayString() {
-  return new Date().toISOString().slice(0, 10);
+  return localDateKey();
 }
 
 function money(value) {
@@ -116,7 +123,7 @@ function startDateForTimeframe(timeframe) {
 
   const date = new Date();
   date.setDate(date.getDate() - days + 1);
-  return date.toISOString().slice(0, 10);
+  return localDateKey(date);
 }
 
 function blankLineItem() {
@@ -248,18 +255,13 @@ function calculateDailyNet(entry) {
   );
 }
 
+const RANGE_DAYS = { week: 7, month: 30, quarter: 90, year: 365 };
+
 function buildChartRows(sales, chartRange = "week") {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  const rangeDays = {
-    week: 7,
-    month: 30,
-    quarter: 90,
-    year: 365
-  };
-
-  const daysToShow = rangeDays[chartRange] || 7;
+  const daysToShow = RANGE_DAYS[chartRange] || 7;
   const startDate = new Date(today);
   startDate.setDate(today.getDate() - daysToShow + 1);
 
@@ -284,7 +286,7 @@ function buildChartRows(sales, chartRange = "week") {
     const date = new Date(startDate);
     date.setDate(startDate.getDate() + index);
 
-    const key = date.toISOString().slice(0, 10);
+    const key = localDateKey(date);
 
     return {
       date: key,
@@ -310,7 +312,7 @@ function formatChartDateLabel(dateString, chartRange) {
   });
 }
 
-function getChartTickIndexes(rows, chartRange) {
+function getChartTickIndexes(rows, chartRange, width) {
   if (!rows.length) return [];
 
   const tickCounts = {
@@ -320,7 +322,7 @@ function getChartTickIndexes(rows, chartRange) {
     year: 12
   };
 
-  const tickCount = Math.min(tickCounts[chartRange] || 7, rows.length);
+  const tickCount = Math.min(tickCounts[chartRange] || 7, Math.max(2, Math.floor(width / 72)), rows.length);
   const lastIndex = rows.length - 1;
 
   return Array.from({ length: tickCount }, (_, index) =>
@@ -384,14 +386,43 @@ function buildYAxisTicks(maxValue) {
 export default function Sales() {
   const { user, loginWithGoogle } = useAuth();
 
+  const [view, setView] = useState(() =>
+    new URLSearchParams(window.location.search).has("square") ? "reports" : "entry"
+  );
+  const [changed, setChanged] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [today, setToday] = useState(todayString);
+  useEffect(() => {
+    const timer = setInterval(() => setToday(todayString()), 60000);
+    return () => clearInterval(timer);
+  }, []);
   const [sales, setSales] = useState([]);
   const [products, setProducts] = useState([]);
   const [activeMode, setActiveMode] = useState("line-items");
   const [saleDraft, setSaleDraft] = useState(blankSale);
   const [dailyDraft, setDailyDraft] = useState(blankDailyEntry);
+  // Roll untouched forms forward at local midnight, preserving edited dates.
+  useEffect(() => {
+    if (!changed["line-items"] && !saleDraft.id && saleDraft.saleDate !== today)
+      setSaleDraft(current => ({ ...current, saleDate: today }));
+    if (!changed["daily-total"] && !dailyDraft.id && dailyDraft.saleDate !== today)
+      setDailyDraft(current => ({ ...current, saleDate: today }));
+  }, [today, changed, saleDraft.id, saleDraft.saleDate, dailyDraft.id, dailyDraft.saleDate]);
+
   const [queryText, setQueryText] = useState("");
   const [timeframe, setTimeframe] = useState("30");
   const [saleTypeFilter, setSaleTypeFilter] = useState("All sales");
+  const [chartPanel, setChartPanel] = useState(null);
+  const [chartWidth, setChartWidth] = useState(500);
+  useEffect(() => {
+    if (!chartPanel) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setChartWidth(Math.max(280, Math.floor(entry.contentRect.width)));
+    });
+    observer.observe(chartPanel);
+    return () => observer.disconnect();
+  }, [chartPanel]);
   const [chartRange, setChartRange] = useState("week");
   const [statusMessage, setStatusMessage] = useState("");
   const [showGuide, setShowGuide] = useState(false);
@@ -416,12 +447,14 @@ export default function Sales() {
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [products]);
 
+  const todaySales = sales.filter(sale => sale.saleDate === today);
+  const todayNet = todaySales.reduce((sum, sale) => sum + numberValue(sale.netSales), 0);
   const filteredSales = useMemo(() => {
     const startDate = startDateForTimeframe(timeframe);
     const search = String(queryText || "").toLowerCase().trim();
 
     return sales.filter((sale) => {
-      const matchesDate = !startDate || String(sale.saleDate || "") >= startDate;
+      const matchesDate = !startDate || (sale.saleDate >= startDate && sale.saleDate <= today);
       const matchesType =
         saleTypeFilter === "All sales" || sale.saleType === saleTypeFilter;
 
@@ -440,20 +473,27 @@ export default function Sales() {
 
       return matchesDate && matchesType && matchesSearch;
     });
-  }, [sales, queryText, timeframe, saleTypeFilter]);
+  }, [sales, queryText, timeframe, saleTypeFilter, today]);
 
+  const [exporting, setExporting] = useState(false);
+  const chartStartDate = startDateForTimeframe(RANGE_DAYS[chartRange]);
   const reportingSales = useMemo(() => {
-    const chartStartDate = {
-      week: startDateForTimeframe("7"),
-      month: startDateForTimeframe("30"),
-      quarter: startDateForTimeframe("90"),
-      year: startDateForTimeframe("365")
-    }[chartRange];
-
     return sales.filter((sale) => {
-      return !chartStartDate || String(sale.saleDate || "") >= chartStartDate;
+      return sale.saleDate >= chartStartDate && sale.saleDate <= today;
     });
-  }, [sales, chartRange]);
+  }, [sales, chartStartDate, today]);
+
+  async function exportReport() {
+    setExporting(true);
+    try {
+      await downloadSales(reportingSales, chartStartDate, today);
+    } catch (error) {
+      console.error("Sales export failed", error);
+      setStatusMessage("Couldn’t export the Excel file. Please try again.");
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const reportingSummary = useMemo(
     () => summarizeSales(reportingSales),
@@ -479,9 +519,11 @@ export default function Sales() {
         getProducts(user.uid)
       ]);
 
+      setLoadFailed(false);
       setSales(savedSales);
       setProducts(savedProducts);
     } catch (error) {
+      setLoadFailed(true);
       console.error("Could not load sales:", error);
       setStatusMessage("Could not load Sales data.");
     } finally {
@@ -510,15 +552,6 @@ export default function Sales() {
     loadSquareStatus();
   }, [user?.uid]);
 
-  useEffect(() => {
-    if (!user?.uid) return;
-
-    const guideHidden = localStorage.getItem("hideModuleGuide_sales") === "true";
-
-    if (!guideHidden) {
-      setShowGuide(true);
-    }
-  }, [user?.uid]);
 
   useEffect(() => {
     if (!user?.uid) return;
@@ -620,6 +653,7 @@ export default function Sales() {
   }
 
   function removeLineItem(lineId) {
+    setChanged(current => ({ ...current, "line-items": true }));
     setSaleDraft((current) => ({
       ...current,
       lines:
@@ -629,23 +663,27 @@ export default function Sales() {
     }));
   }
 
-  function startNewProductSale() {
-    setActiveMode("line-items");
-    setSaleDraft(blankSale());
-  }
+  useNewEntry(() => setView("entry"), Boolean(user));
 
-  function startNewDailyTotal() {
-    setActiveMode("daily-total");
-    setDailyDraft(blankDailyEntry());
+  function openEntry(mode) {
+    setView("entry");
+    setActiveMode(mode);
   }
 
   function editSale(sale) {
+    if (saving) return;
+    const mode = sale.entryMode === "daily-total" ? "daily-total" : "line-items";
+    if (changed[mode] && !window.confirm("Discard your unsaved changes and open this record?")) return;
+    setChanged(current => ({ ...current, [mode]: false }));
+    setView("entry");
+    window.scrollTo(0, 0);
     if (sale.entryMode === "daily-total") {
       setActiveMode("daily-total");
       setDailyDraft({
         ...blankDailyEntry(),
         ...sale,
-        netSales: sale.netSales || ""
+        netSales: Number(sale.netSales) === calculateDailyNet({ ...sale, netSales: "" })
+          ? "" : sale.netSales ?? ""
       });
       setStatusMessage("Daily total loaded.");
       return;
@@ -666,20 +704,19 @@ export default function Sales() {
       return;
     }
 
-    const filledLines = saleDraft.lines.filter((line) => {
-      return (
-        String(line.productName || "").trim() ||
-        line.productId ||
-        numberValue(line.quantity) ||
-        numberValue(line.unitPrice)
-      );
-    });
-
-    if (!filledLines.length) {
-      setStatusMessage("Add at least one product or manual line item.");
+    if (saving) return;
+    if (["discounts", "fees", "tax"].some(key => Number(saleDraft[key]) < 0)) {
+      setStatusMessage("Discounts, fees and tax must be zero or greater.");
+      return;
+    }
+    const filledLines = enteredLines(saleDraft.lines);
+    const error = lineError(filledLines);
+    if (!saleDraft.saleDate || error) {
+      setStatusMessage(!saleDraft.saleDate ? "Choose a sale date." : error);
       return;
     }
 
+    setSaving(true);
     try {
       const cleanLines = filledLines.map((line) => ({
         ...line,
@@ -698,11 +735,14 @@ export default function Sales() {
       });
 
       setSaleDraft(blankSale());
+      setChanged(current => ({ ...current, "line-items": false }));
       await loadData();
       setStatusMessage("Sale saved.");
     } catch (error) {
       console.error("Could not save sale:", error);
       setStatusMessage("Could not save that sale.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -712,11 +752,21 @@ export default function Sales() {
       return;
     }
 
-    if (!dailyDraft.grossSales && !dailyDraft.netSales) {
+    if (saving) return;
+    if (!dailyDraft.saleDate) {
+      setStatusMessage("Choose a date for this total.");
+      return;
+    }
+    if (["grossSales", "netSales", "discounts", "fees", "tax"].some(key => Number(dailyDraft[key]) < 0)) {
+      setStatusMessage("Daily sales amounts must be zero or greater.");
+      return;
+    }
+    if (dailyDraft.grossSales === "" && dailyDraft.netSales === "") {
       setStatusMessage("Enter at least a gross or net sales number.");
       return;
     }
 
+    setSaving(true);
     try {
       await saveDailySalesEntry(user.uid, {
         ...dailyDraft,
@@ -724,11 +774,14 @@ export default function Sales() {
       });
 
       setDailyDraft(blankDailyEntry());
+      setChanged(current => ({ ...current, "daily-total": false }));
       await loadData();
       setStatusMessage("Daily sales total saved.");
     } catch (error) {
       console.error("Could not save daily total:", error);
       setStatusMessage("Could not save that daily total.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -740,6 +793,8 @@ export default function Sales() {
 
     try {
       await deleteSale(user.uid, sale.id);
+      if (saleDraft.id === sale.id) setSaleDraft(blankSale());
+      if (dailyDraft.id === sale.id) setDailyDraft(blankDailyEntry());
       await loadData();
       setStatusMessage("Sale deleted.");
     } catch (error) {
@@ -857,40 +912,55 @@ export default function Sales() {
       {statusMessage ? (
         <div className="floatingStatus" role="status">
           <span>{statusMessage}</span>
-          <button type="button" onClick={() => setStatusMessage("")}>
+          <button type="button" aria-label="Dismiss message" onClick={() => setStatusMessage("")}>
             <X size={16} />
           </button>
         </div>
       ) : null}
 
       <ModuleHero
-        eyebrow="Sales"
-        title="Track revenue across your farm business."
-        description="Log individual sales, record quick daily totals, review sales trends, and keep completed order revenue connected."
-        icon={DollarSign}
+        eyebrow="Revenue"
         accent="sales"
-        className="salesHero"
+        icon={DollarSign}
+        title="Sales"
+        description={loading || loadFailed ? formatDate(today) :
+          `${formatDate(today)} · ${money(todayNet)} net · ${todaySales.length} ${todaySales.length === 1 ? "record" : "records"}`}
         actions={[
+          { label: "Guide", icon: CircleHelp, variant: "secondary", onClick: () => setShowGuide(true) },
           {
-            label: "Add Sale",
-            icon: Plus,
-            onClick: startNewProductSale
-          },
-          {
-            label: "Daily Total",
-            icon: CalendarDays,
-            variant: "secondary",
-            onClick: startNewDailyTotal
-          },
-          {
-            label: "Guide",
-            icon: CircleHelp,
-            variant: "secondary",
-            onClick: () => setShowGuide(true)
+            label: "View Today",
+            icon: Receipt,
+            className: "salesToday",
+            disabled: loadFailed || loading,
+            onClick: () => {
+              setTimeframe("1");
+              setQueryText("");
+              setSaleTypeFilter("All sales");
+              setView("log");
+            }
           }
         ]}
       />
+      {loadFailed && <div role="alert" className="salesLoadError">
+        Sales couldn’t refresh. Figures may be out of date.{" "}
+        <button className="secondaryButton" type="button" onClick={loadData}>Retry</button>
+      </div>}
+      <ModuleShortcuts
+        label="Sales views"
+        items={[
+          ["line-items", "Sale", Receipt],
+          ["daily-total", "Daily total", CalendarDays],
+          ["log", "Sales log", ClipboardList],
+          ["reports", "Reports", BarChart3]
+        ].map(([key, label, icon]) => ({
+          label,
+          icon,
+          pressed: (view === "entry" ? activeMode : view) === key,
+          onClick: () => key === "log" || key === "reports" ? setView(key) : openEntry(key)
+        }))}
+      />
 
+      {view === "reports" && <>
       <section className="hubStatGrid salesStatGrid salesSharedStatGrid">
         <StatCard
           icon={Banknote}
@@ -903,14 +973,14 @@ export default function Sales() {
           icon={ClipboardList}
           label="Sales Records"
           value={loading ? "..." : reportingSummary.totalSalesCount}
-          sub="in current view"
+          sub={`last ${RANGE_DAYS[chartRange]} days`}
           accent="orders"
         />
         <StatCard
           icon={TrendingUp}
           label="Average Sale"
           value={loading ? "..." : money(reportingSummary.averageSale)}
-          sub="current filters"
+          sub={`last ${RANGE_DAYS[chartRange]} days`}
           accent="pricing"
         />
         <StatCard
@@ -969,20 +1039,33 @@ export default function Sales() {
             </div>
           </div>
 
+          <div className="salesExport">
+            <span>
+              {formatDate(chartStartDate)} – {formatDate(today)} ·{" "}
+              {loading ? "Loading…" : loadFailed ? "Unavailable" :
+                `${reportingSales.length} ${reportingSales.length === 1 ? "record" : "records"}`}
+            </span>
+            <button type="button" className="primaryButton compactPrimary"
+              disabled={exporting || loading || loadFailed || !reportingSales.length}
+              onClick={exportReport}>
+              <Download size={16} />
+              {exporting ? "Preparing…" : "Export Excel"}
+            </button>
+          </div>
+
           {chartRows.length ? (
-            <div className="salesLineChart salesChartWrapper">
+            <div ref={setChartPanel} className="salesLineChart salesChartWrapper">
               {(() => {
                 const chartHeight = 300;
-                const chartWidth = 1000;
                 const paddingLeft = 58;
-                const paddingRight = 22;
+                const paddingRight = 32;
                 const paddingTop = 24;
                 const paddingBottom = 42;
                 const highestValue = Math.max(...chartRows.map((row) => row.total), 0);
                 const maxValue = Math.max(highestValue, 100);
                 const yTicks = buildYAxisTicks(maxValue);
                 const yMax = Math.max(...yTicks, 100);
-                const tickIndexes = getChartTickIndexes(chartRows, chartRange);
+                const tickIndexes = getChartTickIndexes(chartRows, chartRange, chartWidth);
 
                 const plotWidth = chartWidth - paddingLeft - paddingRight;
                 const plotHeight = chartHeight - paddingTop - paddingBottom;
@@ -1296,35 +1379,28 @@ export default function Sales() {
         </div>
       </section>
 
-      <section className="salesWorkspaceGrid salesSharedWorkspaceGrid">
-        <div className="workspacePanel compactPanel salesEntryPanel">
-          <div className="workspaceHeader compactPanelHeader">
-            <div>
-              <p className="eyebrow">Entry</p>
-              <h3>{activeMode === "line-items" ? "Product Sale" : "Daily Sales Total"}</h3>
-            </div>
-
-            <div className="salesModeToggle">
-              <button
-                type="button"
-                className={activeMode === "line-items" ? "active" : ""}
-                onClick={() => setActiveMode("line-items")}
-              >
-                Sale
-              </button>
-              <button
-                type="button"
-                className={activeMode === "daily-total" ? "active" : ""}
-                onClick={() => setActiveMode("daily-total")}
-              >
-                Daily Total
-              </button>
-            </div>
+      </>}
+      {view !== "reports" && (
+      <section className={`salesWorkspaceGrid salesSharedWorkspaceGrid salesView-${view}`}>
+        {view === "entry" && (
+        <fieldset disabled={saving} className="workspacePanel compactPanel salesEntryPanel"
+          onChangeCapture={() => setChanged(current => ({ ...current, [activeMode]: true }))}>
+          <div className="salesEntryHeading">
+            <h3>{activeMode === "line-items"
+              ? (saleDraft.id ? "Edit sale" : "New sale")
+              : (dailyDraft.id ? "Edit daily total" : "Daily sales total")}</h3>
+            {(activeMode === "line-items" ? saleDraft.id : dailyDraft.id) && (
+              <button type="button" className="secondaryButton" onClick={() => {
+                if (changed[activeMode] && !window.confirm("Discard your changes to this record?")) return;
+                setChanged(current => ({ ...current, [activeMode]: false }));
+                if (activeMode === "line-items") setSaleDraft(blankSale());
+                else setDailyDraft(blankDailyEntry());
+              }}>Cancel edit</button>
+            )}
           </div>
-
           {activeMode === "line-items" ? (
-            <div className="salesFormStack">
-              <div className="salesFormGrid three">
+            <div className="salesFormStack" key={activeMode}>
+              <div className="salesFormGrid two saleBasics">
                 <label>
                   Sale Date
                   <input
@@ -1332,20 +1408,6 @@ export default function Sales() {
                     value={saleDraft.saleDate}
                     onChange={(event) => updateSaleDraft("saleDate", event.target.value)}
                   />
-                </label>
-
-                <label>
-                  Sale Type
-                  <select
-                    value={saleDraft.saleType}
-                    onChange={(event) => updateSaleDraft("saleType", event.target.value)}
-                  >
-                    {SALE_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
-                  </select>
                 </label>
 
                 <label>
@@ -1360,28 +1422,6 @@ export default function Sales() {
                       </option>
                     ))}
                   </select>
-                </label>
-              </div>
-
-              <div className="salesFormGrid two">
-                <label>
-                  Customer or Buyer
-                  <input
-                    type="text"
-                    value={saleDraft.customerName}
-                    onChange={(event) => updateSaleDraft("customerName", event.target.value)}
-                    placeholder="Optional"
-                  />
-                </label>
-
-                <label>
-                  Market or Event
-                  <input
-                    type="text"
-                    value={saleDraft.marketName}
-                    onChange={(event) => updateSaleDraft("marketName", event.target.value)}
-                    placeholder="Optional"
-                  />
                 </label>
               </div>
 
@@ -1402,7 +1442,7 @@ export default function Sales() {
                         value={line.productId}
                         onChange={(event) => handleProductSelect(line.id, event.target.value)}
                       >
-                        <option value="">Manual or quick-add product</option>
+                        <option value="">Manual entry</option>
                         {productOptions.map((product) => (
                           <option key={product.id} value={product.id}>
                             {product.name}
@@ -1424,7 +1464,7 @@ export default function Sales() {
                     <label>
                       Qty
                       <input
-                        type="number"
+                        type="number" inputMode="decimal"
                         min="0"
                         step="1"
                         value={line.quantity}
@@ -1435,7 +1475,7 @@ export default function Sales() {
                     <label>
                       Price
                       <input
-                        type="number"
+                        type="number" inputMode="decimal"
                         min="0"
                         step="0.01"
                         value={line.unitPrice}
@@ -1447,7 +1487,7 @@ export default function Sales() {
                     <label>
                       Discount
                       <input
-                        type="number"
+                        type="number" inputMode="decimal"
                         min="0"
                         step="0.01"
                         value={line.discount}
@@ -1473,54 +1513,92 @@ export default function Sales() {
                 ))}
               </div>
 
-              <div className="salesFormGrid three">
+              <details className="saleExtras" key={saleDraft.id || "new"} open={Boolean(saleDraft.id)}>
+                <summary>Sale type, customer, fees &amp; more</summary>
+                <div className="salesFormGrid three">
+                  <label>
+                    Sale Type
+                    <select
+                      value={saleDraft.saleType}
+                      onChange={(event) => updateSaleDraft("saleType", event.target.value)}
+                    >
+                      {SALE_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                          {type}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Customer or Buyer
+                    <input
+                      type="text"
+                      value={saleDraft.customerName}
+                      onChange={(event) => updateSaleDraft("customerName", event.target.value)}
+                      placeholder="Optional"
+                    />
+                  </label>
+
+                  <label>
+                    Market or Event
+                    <input
+                      type="text"
+                      value={saleDraft.marketName}
+                      onChange={(event) => updateSaleDraft("marketName", event.target.value)}
+                      placeholder="Optional"
+                    />
+                  </label>
+                </div>
+
+                <div className="salesFormGrid three">
+                  <label>
+                    Sale Discount
+                    <input
+                      type="number" inputMode="decimal"
+                      min="0"
+                      step="0.01"
+                      value={saleDraft.discounts}
+                      onChange={(event) => updateSaleDraft("discounts", event.target.value)}
+                      onBlur={(event) => updateSaleDraft("discounts", cleanCurrencyInput(event.target.value))}
+                    />
+                  </label>
+
+                  <label>
+                    Fees
+                    <input
+                      type="number" inputMode="decimal"
+                      min="0"
+                      step="0.01"
+                      value={saleDraft.fees}
+                      onChange={(event) => updateSaleDraft("fees", event.target.value)}
+                      onBlur={(event) => updateSaleDraft("fees", cleanCurrencyInput(event.target.value))}
+                    />
+                  </label>
+
+                  <label>
+                    Tax
+                    <input
+                      type="number" inputMode="decimal"
+                      min="0"
+                      step="0.01"
+                      value={saleDraft.tax}
+                      onChange={(event) => updateSaleDraft("tax", event.target.value)}
+                      onBlur={(event) => updateSaleDraft("tax", cleanCurrencyInput(event.target.value))}
+                    />
+                  </label>
+                </div>
+
                 <label>
-                  Sale Discount
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={saleDraft.discounts}
-                    onChange={(event) => updateSaleDraft("discounts", event.target.value)}
-                    onBlur={(event) => updateSaleDraft("discounts", cleanCurrencyInput(event.target.value))}
+                  Notes
+                  <textarea
+                    value={saleDraft.notes}
+                    onChange={(event) => updateSaleDraft("notes", event.target.value)}
+                    placeholder="Optional notes"
+                    rows={3}
                   />
                 </label>
 
-                <label>
-                  Fees
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={saleDraft.fees}
-                    onChange={(event) => updateSaleDraft("fees", event.target.value)}
-                    onBlur={(event) => updateSaleDraft("fees", cleanCurrencyInput(event.target.value))}
-                  />
-                </label>
-
-                <label>
-                  Tax
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={saleDraft.tax}
-                    onChange={(event) => updateSaleDraft("tax", event.target.value)}
-                    onBlur={(event) => updateSaleDraft("tax", cleanCurrencyInput(event.target.value))}
-                  />
-                </label>
-              </div>
-
-              <label>
-                Notes
-                <textarea
-                  value={saleDraft.notes}
-                  onChange={(event) => updateSaleDraft("notes", event.target.value)}
-                  placeholder="Optional notes"
-                  rows={3}
-                />
-              </label>
-
+              </details>
               <div className="salesTotalBar">
                 <div>
                   <span>Gross</span>
@@ -1532,12 +1610,13 @@ export default function Sales() {
                 </div>
                 <button type="button" className="primaryButton compactPrimary" onClick={handleSaveLineItemSale}>
                   <Save size={16} />
-                  Save Sale
+                  {saving ? "Saving…" : saleDraft.id ? "Update sale" : "Save sale"}
                 </button>
               </div>
             </div>
           ) : (
-            <div className="salesFormStack">
+            <div className="salesFormStack" key={activeMode}>
+              <p className="dailyEntryHint">Enter only sales you haven’t already recorded or imported. This total adds to existing records.</p>
               <div className="salesFormGrid three">
                 <label>
                   Date
@@ -1591,7 +1670,7 @@ export default function Sales() {
                 <label>
                   Gross Sales
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="0"
                     step="0.01"
                     value={dailyDraft.grossSales}
@@ -1603,7 +1682,7 @@ export default function Sales() {
                 <label>
                   Discounts
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="0"
                     step="0.01"
                     value={dailyDraft.discounts}
@@ -1615,7 +1694,7 @@ export default function Sales() {
                 <label>
                   Fees
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="0"
                     step="0.01"
                     value={dailyDraft.fees}
@@ -1629,7 +1708,7 @@ export default function Sales() {
                 <label>
                   Tax
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="0"
                     step="0.01"
                     value={dailyDraft.tax}
@@ -1639,9 +1718,9 @@ export default function Sales() {
                 </label>
 
                 <label>
-                  Net Sales
+                  Net sales override (optional)
                   <input
-                    type="number"
+                    type="number" inputMode="decimal"
                     min="0"
                     step="0.01"
                     value={dailyDraft.netSales}
@@ -1664,18 +1743,18 @@ export default function Sales() {
 
               <div className="salesTotalBar">
                 <div>
-                  <span>Calculated Net</span>
+                  <span>{dailyDraft.netSales === "" ? "Calculated net" : "Entered net"}</span>
                   <strong>{money(calculateDailyNet(dailyDraft))}</strong>
                 </div>
                 <button type="button" className="primaryButton compactPrimary" onClick={handleSaveDailyEntry}>
                   <Save size={16} />
-                  Save Daily Total
+                  {saving ? "Saving…" : dailyDraft.id ? "Update total" : "Save daily total"}
                 </button>
               </div>
             </div>
           )}
-        </div>
-
+        </fieldset>
+        )}
         <div className="workspacePanel compactPanel salesDirectoryPanel">
           <div className="workspaceHeader compactPanelHeader">
             <div>
@@ -1760,6 +1839,7 @@ export default function Sales() {
                   <button
                     className="iconButton danger"
                     type="button"
+                    disabled={saving}
                     onClick={() => handleDeleteSale(sale)}
                     aria-label="Delete sale"
                   >
@@ -1769,12 +1849,13 @@ export default function Sales() {
               ))
             ) : (
               <p className="dashboardEmpty">
-                {loading ? "Loading sales..." : "No saved sales match this view."}
+                {loading ? "Loading sales..." : sales.length ? "No saved sales match this view." : "Choose Sale for a purchase or Daily total for a full market day."}
               </p>
             )}
           </div>
         </div>
       </section>
+      )}
     </div>
   );
 }

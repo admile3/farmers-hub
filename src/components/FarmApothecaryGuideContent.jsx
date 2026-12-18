@@ -23,8 +23,7 @@ export default function FarmApothecaryGuideContent() {
           <span className="moduleGuideStepNumber">Overview</span>
           <h3>Start with one working batch.</h3>
           <p>
-            Create a new batch or edit an existing batch, then use the same central
-            workspace to update details, ingredients, process events, and finished products.
+            Select a saved batch or choose New Batch. Use Batch Details for dates and yield, Production for materials and events, and Products for pricing and inventory. Switch sections freely. Choose Save Changes to save the whole batch.
           </p>
         </div>
 
@@ -92,7 +91,7 @@ export default function FarmApothecaryGuideContent() {
           <h3>Send finished products forward.</h3>
           <p>
             Finished products can be added to Products & Pricing or sent directly to
-            Inventory using the same pattern as other Farmers Hub modules.
+            Inventory using the same pattern as other Market Vendor Toolkit modules.
           </p>
         </div>
 

@@ -13,12 +13,14 @@
     "firebase": "latest",
     "firebase-admin": "^13.0.0",
     "framer-motion": "latest",
+    "jsbarcode": "^3.12.1",
     "lucide-react": "latest",
     "qrcode.react": "^4.2.0",
     "react": "latest",
     "react-dom": "latest",
     "react-router-dom": "latest",
+    "stripe": "^18.0.0",
     "vite": "latest",
-    "stripe": "^18.0.0"
+    "write-excel-file": "^4.1.17"
   }
 }

@@ -1,9 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import StatCard from "../components/StatCard.jsx";
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
+import { daysUntil, bestByLabel } from "../lib/inventory.js";
+import { localDateKey } from "../lib/routines.js";
+import { useLocation } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   CalendarClock,
   CircleHelp,
-  DollarSign,
+  Calculator,
+  Boxes,
+  Tag,
+  Minus,
   Edit3,
   PackageCheck,
   Plus,
@@ -22,8 +30,6 @@ import FormField from "../components/FormField.jsx";
 import InventoryGuideContent from "../components/InventoryGuideContent.jsx";
 import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
-import RecordList from "../components/RecordList.jsx";
-import StatCard from "../components/StatCard.jsx";
 import StatusPill from "../components/StatusPill.jsx";
 import Toast from "../components/Toast.jsx";
 import WorkspacePanel from "../components/WorkspacePanel.jsx";
@@ -33,6 +39,7 @@ import { db } from "../firebase";
 import { useAuth } from "../AuthContext.jsx";
 import { useUnsavedChanges } from "../UnsavedChangesContext.jsx";
 import {
+  adjustInventoryStock,
   deleteInventoryItem,
   getInventoryItems,
   saveInventoryItem
@@ -108,10 +115,6 @@ const blankInventoryItem = {
   notes: ""
 };
 
-function todayISO() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function parseLocalDate(dateString) {
   if (!dateString) return null;
 
@@ -120,14 +123,6 @@ function parseLocalDate(dateString) {
   if (!year || !month || !day) return null;
 
   return new Date(year, month - 1, day);
-}
-
-function daysUntil(dateString) {
-  const date = parseLocalDate(dateString);
-  if (!date) return null;
-
-  const today = parseLocalDate(todayISO());
-  return Math.ceil((date.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 function formatDate(dateString) {
@@ -163,7 +158,7 @@ function formatNumber(value) {
 
   return number.toLocaleString("en-US", {
     minimumFractionDigits: 0,
-    maximumFractionDigits: number % 1 === 0 ? 0 : 2
+    maximumFractionDigits: 6
   });
 }
 
@@ -189,15 +184,6 @@ function cleanNumber(value) {
   if (value === "" || value === null || value === undefined) return "";
   const number = parseInventoryNumber(value);
   return Number.isFinite(number) ? number : "";
-}
-
-function cleanWholeNumberInput(value) {
-  if (value === "" || value === null || value === undefined) return "";
-
-  const number = parseInventoryNumber(value);
-  if (!Number.isFinite(number)) return "";
-
-  return String(Math.max(0, Math.round(number)));
 }
 
 function moneyValue(value) {
@@ -436,7 +422,7 @@ function getItemComputedStatus(item) {
   if (isLowStock(item)) return "Low Stock";
   if (isUseSellSoon(item)) return "Use/Sell Soon";
 
-  return item.status || "In Stock";
+  return "In Stock";
 }
 
 function getItemStatusList(item) {
@@ -513,12 +499,20 @@ export default function Inventory() {
   const [existingItemSearch, setExistingItemSearch] = useState("");
   const [selectedExistingItemId, setSelectedExistingItemId] = useState("");
   const [selectedDirectoryVariantId, setSelectedDirectoryVariantId] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
+  const { state } = useLocation();
+  const [searchTerm, setSearchTerm] = useState(state?.productSearch || "");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [adjusting, setAdjusting] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [day, setDay] = useState(() => localDateKey());
+  useEffect(() => {
+    const timer = setInterval(() => setDay(localDateKey()), 60000);
+    return () => clearInterval(timer);
+  }, []);
   const [locationFilter, setLocationFilter] = useState("All");
-  const [statusMessage, setStatusMessage] = useState("");
-  const [statusType, setStatusType] = useState("info");
+  const latestSave = useRef(null);
+  useEffect(() => { latestSave.current = saveItem; });
   const [loading, setLoading] = useState(false);
   const [loadingDirectoryProducts, setLoadingDirectoryProducts] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -537,28 +531,11 @@ export default function Inventory() {
   function markInventoryDirty() {
     markUnsaved({
       source: "Inventory",
-      onSave: saveItem
+      onSave: () => latestSave.current()
     });
   }
 
-  useEffect(() => {
-    if (!statusMessage) return undefined;
-
-    const timer = window.setTimeout(() => {
-      setStatusMessage("");
-    }, 3000);
-
-    return () => window.clearTimeout(timer);
-  }, [statusMessage]);
-
-  
-
-  useEffect(() => {
-    const hidden = localStorage.getItem("hideModuleGuide_inventory") === "true";
-    if (!hidden) setShowGuide(true);
-  }, []);
-
-async function loadInventoryItems() {
+  async function loadInventoryItems() {
     if (!user) return;
 
     setLoading(true);
@@ -566,8 +543,10 @@ async function loadInventoryItems() {
     try {
       const items = await getInventoryItems(user.uid);
       setInventoryItems(items);
+      setLoadFailed(false);
     } catch (error) {
       console.error(error);
+      setLoadFailed(true);
       showStatus("Could not load inventory items.", "error");
     } finally {
       setLoading(false);
@@ -664,7 +643,7 @@ async function loadInventoryItems() {
       totalWholesaleValue,
       totalRetailValue
     };
-  }, [inventoryItems]);
+  }, [inventoryItems, day]);
 
   const filteredItems = useMemo(() => {
     const search = searchTerm.trim().toLowerCase();
@@ -710,54 +689,14 @@ async function loadInventoryItems() {
         const statusA = statusOrder(a);
         const statusB = statusOrder(b);
 
+        if (statusFilter === "Use/Sell Soon" || statusFilter === "Expired") {
+          return a.bestByDate.localeCompare(b.bestByDate) || a.name.localeCompare(b.name);
+        }
         if (statusA !== statusB) return statusA - statusB;
 
         return String(a.name || "").localeCompare(String(b.name || ""));
       });
-  }, [inventoryItems, searchTerm, categoryFilter, statusFilter, locationFilter]);
-
-  const lowStockItems = useMemo(() => {
-    return inventoryItems
-      .filter((item) => isOutOfStock(item) || isLowStock(item))
-      .sort((a, b) => {
-        if (isOutOfStock(a) && !isOutOfStock(b)) return -1;
-        if (!isOutOfStock(a) && isOutOfStock(b)) return 1;
-
-        const quantityA = parseInventoryNumber(a.quantityOnHand);
-        const quantityB = parseInventoryNumber(b.quantityOnHand);
-        const reorderA = parseInventoryNumber(a.reorderPoint);
-        const reorderB = parseInventoryNumber(b.reorderPoint);
-        const ratioA = reorderA > 0 ? quantityA / reorderA : 0;
-        const ratioB = reorderB > 0 ? quantityB / reorderB : 0;
-
-        if (ratioA !== ratioB) return ratioA - ratioB;
-
-        return String(a.name || "").localeCompare(String(b.name || ""));
-      })
-      .slice(0, 6);
-  }, [inventoryItems]);
-
-  const useSellSoonItems = useMemo(() => {
-    return inventoryItems
-      .map((item) => ({
-        ...item,
-        days: daysUntil(item.bestByDate)
-      }))
-      .filter((item) => isUseSellSoon(item))
-      .sort((a, b) => a.days - b.days)
-      .slice(0, 6);
-  }, [inventoryItems]);
-
-  const expiredItems = useMemo(() => {
-    return inventoryItems
-      .map((item) => ({
-        ...item,
-        days: daysUntil(item.bestByDate)
-      }))
-      .filter((item) => isExpired(item))
-      .sort((a, b) => a.days - b.days)
-      .slice(0, 6);
-  }, [inventoryItems]);
+  }, [inventoryItems, day, searchTerm, categoryFilter, statusFilter, locationFilter]);
 
   const uniqueLocations = useMemo(() => {
     return Array.from(
@@ -827,7 +766,14 @@ async function loadInventoryItems() {
     setSelectedDirectoryVariantId("");
   }
 
+  function closeEditor() {
+    if (saving || (hasUnsavedChanges && !window.confirm("Discard unsaved inventory changes?"))) return;
+    resetModalState();
+    markSaved();
+  }
+
   function openNewItem() {
+    setToast(null);
     setItemForm(blankInventoryItem);
     setEditingItemId(null);
     setSelectedItem(null);
@@ -843,6 +789,7 @@ async function loadInventoryItems() {
   }
 
   function openEditItem(item) {
+    setToast(null);
     setItemForm({
       id: item.id || "",
       name: item.name || "",
@@ -1005,6 +952,10 @@ async function loadInventoryItems() {
     }
 
     const quantityOnHand = cleanNumber(itemForm.quantityOnHand);
+    if ([quantityOnHand, itemForm.parLevel, itemForm.reorderPoint].some(value => Number(value) < 0)) {
+      showStatus("Stock levels cannot be negative.", "error");
+      return;
+    }
     const isZeroQuantity = parseInventoryNumber(quantityOnHand) <= 0;
 
     const cleanItem = {
@@ -1018,24 +969,24 @@ async function loadInventoryItems() {
       recipeName: itemForm.recipeName || "",
       variantId: itemForm.variantId || "",
       variantName: itemForm.variantName || "",
-      quantityOnHand: Math.round(parseInventoryNumber(quantityOnHand)),
+      quantityOnHand: parseInventoryNumber(quantityOnHand),
       unit: itemForm.unit.trim() || "each",
       parLevel:
         itemForm.parLevel === "" || itemForm.parLevel === null || itemForm.parLevel === undefined
           ? ""
-          : Math.round(parseInventoryNumber(itemForm.parLevel)),
+          : parseInventoryNumber(itemForm.parLevel),
       reorderPoint:
         itemForm.reorderPoint === "" ||
         itemForm.reorderPoint === null ||
         itemForm.reorderPoint === undefined
           ? ""
-          : Math.round(parseInventoryNumber(itemForm.reorderPoint)),
+          : parseInventoryNumber(itemForm.reorderPoint),
       storageLocation: itemForm.storageLocation.trim(),
       costPerUnit: cleanNumber(itemForm.costPerUnit),
       wholesalePrice: cleanNumber(itemForm.wholesalePrice),
       retailPrice: cleanNumber(itemForm.retailPrice),
       bestByDate: isZeroQuantity ? "" : itemForm.bestByDate,
-      status: isZeroQuantity ? "Out of Stock" : itemForm.status,
+      status: getItemComputedStatus({ ...itemForm, quantityOnHand }),
       notes: itemForm.notes.trim()
     };
 
@@ -1074,26 +1025,18 @@ async function loadInventoryItems() {
   }
 
   async function quickSaveQuantityChange(item, change) {
-    if (!user || !item?.id) return;
-
-    const currentQuantity = Math.round(parseInventoryNumber(item.quantityOnHand));
-    const nextQuantity = Math.max(0, currentQuantity + change);
-
-    const updatedItem = {
-      ...item,
-      quantityOnHand: nextQuantity,
-      bestByDate: nextQuantity <= 0 ? "" : item.bestByDate,
-      status: nextQuantity <= 0 ? "Out of Stock" : item.status
-    };
-
+    if (!user || !item?.id || adjusting || loading || loadFailed) return;
+    setAdjusting(item.id);
     try {
-      await saveInventoryItem(user.uid, updatedItem);
-await loadInventoryItems();
-markSaved();
-showStatus("Inventory quantity updated.", "success");
+      const patch = await adjustInventoryStock(user.uid, item.id, change);
+      setInventoryItems(items => items.map(row => row.id === item.id ? { ...row, ...patch } : row));
+      showStatus(`${item.name} · ${formatNumber(patch.quantityOnHand)} ${item.unit || "each"} on hand`, "success");
     } catch (error) {
       console.error(error);
-      showStatus("Could not adjust inventory quantity.", "error");
+      await loadInventoryItems();
+      showStatus("Could not adjust stock. Check the current quantity and try again.", "error");
+    } finally {
+      setAdjusting("");
     }
   }
 
@@ -1154,16 +1097,6 @@ showStatus("Inventory quantity updated.", "success");
         onClick: () => openEditItem(item)
       },
       {
-        label: "Add 1",
-        icon: Plus,
-        onClick: () => quickSaveQuantityChange(item, 1)
-      },
-      {
-        label: "Subtract 1",
-        icon: TrendingDown,
-        onClick: () => quickSaveQuantityChange(item, -1)
-      },
-      {
         divider: true
       },
       {
@@ -1189,30 +1122,6 @@ showStatus("Inventory quantity updated.", "success");
     );
   }
 
-  function getLowStockSubtitle(item) {
-    const quantityText = `${formatNumber(item.quantityOnHand)} ${item.unit || "each"}`;
-    const reorderText = item.reorderPoint !== "" && item.reorderPoint !== null
-      ? ` • Reorder at ${formatNumber(item.reorderPoint)} ${item.unit || ""}`
-      : "";
-
-    return `${quantityText}${reorderText}`;
-  }
-
-  function getUseSoonSubtitle(item) {
-    let timing = ` • ${item.days} days`;
-
-    if (item.days === 0) timing = " • Today";
-    if (item.days === 1) timing = " • Tomorrow";
-
-    return `${formatDate(item.bestByDate)}${timing}`;
-  }
-
-  function getExpiredSubtitle(item) {
-    const days = Math.abs(item.days);
-    return `${formatDate(item.bestByDate)} • Expired ${days} ${days === 1 ? "day" : "days"} ago`;
-  }
-
-
   if (!user) {
     return (
       <div className="modulePage inventoryModule">
@@ -1236,11 +1145,11 @@ showStatus("Inventory quantity updated.", "success");
   return (
     <div className="modulePage inventoryModule">
       <ModuleHero
-        eyebrow="Inventory"
+        eyebrow="Stock control"
         accent="inventory"
         icon={PackageCheck}
-        title="Track stock, storage, reorder points, and rotation."
-        description="Manage finished products, ingredients, packaging, seeds, market supplies, and production inventory with clean counts and reorder visibility."
+        title="Inventory"
+        description="Check stock levels, reorder points and best-by dates across storage locations."
         actions={[
           {
             label: "Guide",
@@ -1256,86 +1165,43 @@ showStatus("Inventory quantity updated.", "success");
         ]}
       />
 
-      <section className="hubStatGrid inventoryStatGrid inventoryStatGridSeven">
-        <StatCard icon={PackageCheck} label="Active Items" value={inventorySummary.activeItems} sub="tracked inventory" accent="inventory" />
-        <StatCard icon={TrendingDown} label="Low Stock" value={inventorySummary.lowStockItems} sub="at reorder point" accent="spice" />
-        <StatCard icon={CalendarClock} label="Use/Sell Soon" value={inventorySummary.useSellSoonItems} sub="within 14 days" accent="sourdough" />
-        <StatCard icon={AlertCircle} label="Expired" value={inventorySummary.expiredItems} sub="past best by date" accent="spice" />
-        <StatCard icon={DollarSign} label="Inventory Value" value={formatCurrency(inventorySummary.totalValue)} sub="estimated cost" accent="pricing" />
-        <StatCard icon={DollarSign} label="Wholesale Value" value={formatCurrency(inventorySummary.totalWholesaleValue)} sub="potential wholesale" accent="sourdough" />
-        <StatCard icon={DollarSign} label="Retail Value" value={formatCurrency(inventorySummary.totalRetailValue)} sub="potential retail" accent="market" />
+      {loadFailed && <div role="alert">Inventory may be out of date. <button className="secondaryButton" onClick={loadInventoryItems}>Retry</button></div>}
+      <ModuleShortcuts
+        label="Inventory alerts"
+        items={[
+          ["Low Stock", inventorySummary.lowStockItems, TrendingDown],
+          ["Out of Stock", inventorySummary.outOfStockItems, PackageCheck],
+          ["Use/Sell Soon", inventorySummary.useSellSoonItems, CalendarClock],
+          ["Expired", inventorySummary.expiredItems, AlertCircle]
+        ].map(([label, count, icon]) => ({
+          label,
+          icon,
+          count: loading || loadFailed ? "—" : count,
+          pressed: statusFilter === label,
+          onClick: () => setStatusFilter(statusFilter === label ? "All" : label)
+        }))}
+      />
+      <section className="hubStatGrid catalogStats" aria-label="Inventory totals">
+        <StatCard icon={PackageCheck} label="Active items" value={loading || loadFailed ? "—" : inventorySummary.activeItems} accent="inventory" />
+        <StatCard icon={Calculator} label="Total cost" value={loading || loadFailed ? "—" : formatCurrency(inventorySummary.totalValue)} accent="pricing" />
+        <StatCard icon={Boxes} label="Wholesale" value={loading || loadFailed ? "—" : formatCurrency(inventorySummary.totalWholesaleValue)} accent="orders" />
+        <StatCard icon={Tag} label="Retail" value={loading || loadFailed ? "—" : formatCurrency(inventorySummary.totalRetailValue)} accent="market" />
       </section>
-
-      <section className="inventorySharedInsightGrid inventoryInsightGrid inventoryInsightGridThree">
-        <WorkspacePanel eyebrow="Needs Attention" title="Low or Out of Stock">
-          {lowStockItems.length ? (
-            <RecordList
-              records={lowStockItems}
-              selectedRecordId={selectedItem?.id || ""}
-              onRecordClick={openEditItem}
-              getTitle={(item) => item.name || "Unnamed Item"}
-              getSubtitle={getLowStockSubtitle}
-              getMeta={(item) => [
-                { label: "Category", value: item.category || "Other" },
-                { label: "Location", value: item.storageLocation || "Not listed" }
-              ]}
-              renderStatus={renderInventoryStatus}
-            />
-          ) : (
-            <EmptyState icon={TrendingDown} title="Nothing low right now" message="Nothing is currently below its reorder point." />
-          )}
-        </WorkspacePanel>
-
-        <WorkspacePanel eyebrow="Rotation" title="Use / Sell Soon">
-          {useSellSoonItems.length ? (
-            <RecordList
-              records={useSellSoonItems}
-              selectedRecordId={selectedItem?.id || ""}
-              onRecordClick={openEditItem}
-              getTitle={(item) => item.name || "Unnamed Item"}
-              getSubtitle={getUseSoonSubtitle}
-              getMeta={(item) => [
-                { label: "Quantity", value: `${formatNumber(item.quantityOnHand)} ${item.unit || "each"}` },
-                { label: "Location", value: item.storageLocation || "Not listed" }
-              ]}
-              renderStatus={renderInventoryStatus}
-            />
-          ) : (
-            <EmptyState icon={CalendarClock} title="No use-soon inventory" message="No inventory needs to be used or sold within the next 14 days." />
-          )}
-        </WorkspacePanel>
-
-        <WorkspacePanel eyebrow="Past Best By" title="Expired">
-          {expiredItems.length ? (
-            <RecordList
-              records={expiredItems}
-              selectedRecordId={selectedItem?.id || ""}
-              onRecordClick={openEditItem}
-              getTitle={(item) => item.name || "Unnamed Item"}
-              getSubtitle={getExpiredSubtitle}
-              getMeta={(item) => [
-                { label: "Quantity", value: `${formatNumber(item.quantityOnHand)} ${item.unit || "each"}` },
-                { label: "Location", value: item.storageLocation || "Not listed" }
-              ]}
-              renderStatus={renderInventoryStatus}
-            />
-          ) : (
-            <EmptyState icon={AlertCircle} title="No expired inventory" message="No inventory is past its best by date." />
-          )}
-        </WorkspacePanel>
-      </section>
-
       <WorkspacePanel
         eyebrow="Directory"
         title="Inventory Items"
-        description={`${filteredItems.length} visible inventory ${filteredItems.length === 1 ? "item" : "items"}`}
-        actions={[
-          {
-            label: "Add Item",
-            icon: Plus,
-            onClick: openNewItem
+        className="stockDirectory"
+        description={`${filteredItems.length} of ${inventoryItems.length} shown · Alerts cover all stock. Use/Sell Soon covers 14 days.`}
+        actions={searchTerm || categoryFilter !== "All" || statusFilter !== "All" || locationFilter !== "All" ? [{
+          label: "Clear filters",
+          variant: "secondary",
+          onClick: () => {
+            setSearchTerm("");
+            setStatusFilter("All");
+            setLocationFilter("All");
+            setCategoryFilter("All");
           }
-        ]}
+        }] : []}
         toolbar={
           <FilterBar
             searchValue={searchTerm}
@@ -1368,15 +1234,13 @@ showStatus("Inventory quantity updated.", "success");
           <div className="inventoryDirectoryTableShell">
             <div className="inventoryDirectoryTableHeader" aria-hidden="true">
               <span>Item</span>
-              <span>Category</span>
-              <span>On Hand</span>
-              <span>Par Level</span>
-              <span>Reorder Point</span>
+              <span>On hand</span>
+              <span>Reorder / Par</span>
               <span>Location</span>
               <span>Status</span>
               <span>Best By</span>
               <span>Unit Cost</span>
-              <span>Actions</span>
+              <span>More</span>
             </div>
 
             <div className="inventoryDirectoryTableRows">
@@ -1384,50 +1248,26 @@ showStatus("Inventory quantity updated.", "success");
                 <div
                   className={`inventoryDirectoryTableRow ${selectedItem?.id === item.id ? "isSelected" : ""}`}
                   key={item.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => openEditItem(item)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      openEditItem(item);
-                    }
-                  }}
+                  onClick={() => { if (!adjusting) openEditItem(item); }}
                 >
                   <div className="inventoryDirectoryItemCell" data-label="Item">
-                    <strong>{item.name || "Unnamed Item"}</strong>
-                    <span>{item.sourceModule || "Manual"}</span>
+                    <button type="button" className="stockName" disabled={Boolean(adjusting)}>{item.name || "Unnamed Item"}</button>
+                    <span>{item.category || "Other"} · {item.sourceModule || "Manual"}</span>
                   </div>
-
-                  <div data-label="Category">{item.category || "Other"}</div>
-
-                  <div data-label="On Hand">
-                    <strong>{formatNumber(item.quantityOnHand)}</strong>
-                    <span>{item.unit || "each"}</span>
+                  <div data-label="On hand">
+                    <div className="stockCount" onClick={event => event.stopPropagation()}>
+                      {!isArchived(item) && <button type="button" aria-label={`Subtract 1 from ${item.name}`}
+                        disabled={Boolean(adjusting) || loading || loadFailed || parseInventoryNumber(item.quantityOnHand) < 1}
+                        onClick={() => quickSaveQuantityChange(item, -1)}><Minus size={16} /></button>}
+                      <strong>{formatNumber(item.quantityOnHand)} {item.unit || "each"}</strong>
+                      {!isArchived(item) && <button type="button" aria-label={`Add 1 to ${item.name}`}
+                        disabled={Boolean(adjusting) || loading || loadFailed}
+                        onClick={() => quickSaveQuantityChange(item, 1)}><Plus size={16} /></button>}
+                    </div>
                   </div>
-
-                  <div data-label="Par Level">
-                    {item.parLevel !== "" && item.parLevel !== null && item.parLevel !== undefined ? (
-                      <>
-                        <strong>{formatNumber(item.parLevel)}</strong>
-                        <span>{item.unit || "each"}</span>
-                      </>
-                    ) : (
-                      <span>Not set</span>
-                    )}
+                  <div data-label="Reorder / Par">
+                    {cleanNumber(item.reorderPoint) === "" ? "—" : formatNumber(item.reorderPoint)} / {cleanNumber(item.parLevel) === "" ? "—" : formatNumber(item.parLevel)}
                   </div>
-
-                  <div data-label="Reorder Point">
-                    {item.reorderPoint !== "" && item.reorderPoint !== null && item.reorderPoint !== undefined ? (
-                      <>
-                        <strong>{formatNumber(item.reorderPoint)}</strong>
-                        <span>{item.unit || "each"}</span>
-                      </>
-                    ) : (
-                      <span>Not set</span>
-                    )}
-                  </div>
-
                   <div data-label="Location">{item.storageLocation || "Not listed"}</div>
 
                   <div data-label="Status">
@@ -1436,28 +1276,20 @@ showStatus("Inventory quantity updated.", "success");
 
                   <div className="inventoryDirectoryBestByCell" data-label="Best By">
                     <strong>{item.bestByDate ? formatDate(item.bestByDate) : "Not listed"}</strong>
-                    {item.bestByDate && daysUntil(item.bestByDate) !== null ? (
-                      <span>
-                        {daysUntil(item.bestByDate) < 0
-                          ? `${Math.abs(daysUntil(item.bestByDate))} days expired`
-                          : daysUntil(item.bestByDate) === 0
-                            ? "Today"
-                            : `${daysUntil(item.bestByDate)} days left`}
-                      </span>
-                    ) : null}
+                    <span>{bestByLabel(daysUntil(item.bestByDate))}</span>
                   </div>
 
                   <div data-label="Unit Cost">{formatCurrency(item.costPerUnit)}</div>
 
                   <div className="inventoryDirectoryActionsCell" data-label="Actions" onClick={(event) => event.stopPropagation()}>
-                    <ActionMenu items={getInventoryActions(item)} />
+                    {adjusting !== item.id && <ActionMenu items={getInventoryActions(item)} />}
                   </div>
                 </div>
               ))}
             </div>
           </div>
         ) : (
-          <EmptyState icon={Search} title="No inventory found" message="No inventory items match the current filters." />
+          <EmptyState icon={Search} title={loading ? "Loading inventory…" : loadFailed ? "Inventory unavailable" : "No inventory found"} message={loading || loadFailed ? "" : inventoryItems.length ? "No inventory items match the current filters." : "Choose Add Item to record your starting quantity and storage location."} />
         )}
       </WorkspacePanel>
 
@@ -1466,10 +1298,10 @@ showStatus("Inventory quantity updated.", "success");
           <div className="inventoryModal inventorySharedModal">
             <div className="inventoryModalHeader">
               <div>
-                <p className="eyebrow">{editingItemId ? "Edit Item" : "Add Inventory"}</p>
-                <h3>{editingItemId ? "Update Existing Inventory Item" : "Add Inventory Item"}</h3>
+                <p className="eyebrow">{editingItemId ? "Inventory" : "Add Inventory"}</p>
+                <h3>{editingItemId ? "Edit inventory item" : "Add Inventory Item"}</h3>
               </div>
-              <button type="button" onClick={resetModalState} aria-label="Close inventory form">
+              <button type="button" onClick={closeEditor} aria-label="Close inventory form">
                 <X size={20} />
               </button>
             </div>
@@ -1507,7 +1339,7 @@ showStatus("Inventory quantity updated.", "success");
                 {addMode === "existing" ? (
                   <div className="inventoryExistingPicker">
                     <FormField label="Select Product Directory Item" fullWidth>
-                      <select value={selectedExistingItemId} onChange={(event) => chooseDirectoryProduct(event.target.value)}>
+                      <select aria-label="Select Product Directory Item" value={selectedExistingItemId} onChange={(event) => chooseDirectoryProduct(event.target.value)}>
                         <option value="">{loadingDirectoryProducts ? "Loading product directory..." : "Choose a product"}</option>
                         {directoryProductOptions.map((product) => (
                           <option value={product.id} key={product.id}>
@@ -1519,7 +1351,7 @@ showStatus("Inventory quantity updated.", "success");
 
                     {selectedDirectoryVariants.length ? (
                       <FormField label="Variant / Package Size" fullWidth>
-                        <select value={selectedDirectoryVariantId} onChange={(event) => chooseDirectoryVariant(event.target.value)}>
+                        <select aria-label="Variant / Package Size" value={selectedDirectoryVariantId} onChange={(event) => chooseDirectoryVariant(event.target.value)}>
                           {selectedDirectoryVariants.map((variant) => (
                             <option key={variant.id} value={variant.id}>{variant.name}</option>
                           ))}
@@ -1543,68 +1375,69 @@ showStatus("Inventory quantity updated.", "success");
             {(editingItemId || addMode === "new" || itemForm.productId) ? (
               <form className="inventoryModalForm" onSubmit={saveItem}>
                 <FormField label="Item Name *" fullWidth>
-                  <input value={itemForm.name} onChange={(event) => updateItemField("name", event.target.value)} placeholder="e.g., Broccoli microgreens, 1 oz spice pouch, 8 oz deli cups" />
+                  <input aria-label="Item Name *" value={itemForm.name} onChange={(event) => updateItemField("name", event.target.value)} placeholder="e.g., Broccoli microgreens" />
                 </FormField>
 
                 <FormField label="Category">
-                  <select value={itemForm.category} onChange={(event) => updateItemField("category", event.target.value)}>
+                  <select aria-label="Category" value={itemForm.category} onChange={(event) => updateItemField("category", event.target.value)}>
                     {inventoryCategories.map((category) => <option key={category}>{category}</option>)}
                   </select>
                 </FormField>
 
                 <FormField label="Source">
-                  <select value={itemForm.sourceModule} onChange={(event) => updateItemField("sourceModule", event.target.value)}>
+                  <select aria-label="Source" value={itemForm.sourceModule} onChange={(event) => updateItemField("sourceModule", event.target.value)}>
                     {sourceModules.map((source) => <option key={source}>{source}</option>)}
                   </select>
                 </FormField>
 
                 <FormField label="Quantity On Hand">
-                  <input type="number" step="1" min="0" value={itemForm.quantityOnHand} onChange={(event) => updateItemField("quantityOnHand", cleanWholeNumberInput(event.target.value))} onBlur={(event) => updateItemField("quantityOnHand", cleanWholeNumberInput(event.target.value))} placeholder="e.g., 24" />
+                  <input aria-label="Quantity On Hand" type="number" step="any" inputMode="decimal" min="0" value={itemForm.quantityOnHand} onChange={(event) => updateItemField("quantityOnHand", event.target.value)} placeholder="e.g., 24" />
                 </FormField>
 
                 <FormField label="Unit">
-                  <input value={itemForm.unit} onChange={(event) => updateItemField("unit", event.target.value)} placeholder="e.g., each, oz, lb, tray, bag" />
+                  <input aria-label="Unit" value={itemForm.unit} onChange={(event) => updateItemField("unit", event.target.value)} placeholder="each, oz, lb" />
                 </FormField>
 
                 <FormField label="Par Level">
-                  <input type="number" step="1" min="0" value={itemForm.parLevel} onChange={(event) => updateItemField("parLevel", cleanWholeNumberInput(event.target.value))} onBlur={(event) => updateItemField("parLevel", cleanWholeNumberInput(event.target.value))} placeholder="Ideal stock level" />
+                  <input aria-label="Par Level" type="number" step="any" inputMode="decimal" min="0" value={itemForm.parLevel} onChange={(event) => updateItemField("parLevel", event.target.value)} placeholder="Target qty" />
                 </FormField>
 
                 <FormField label="Reorder Point">
-                  <input type="number" step="1" min="0" value={itemForm.reorderPoint} onChange={(event) => updateItemField("reorderPoint", cleanWholeNumberInput(event.target.value))} onBlur={(event) => updateItemField("reorderPoint", cleanWholeNumberInput(event.target.value))} placeholder="Warn when at or below" />
+                  <input aria-label="Reorder Point" type="number" step="any" inputMode="decimal" min="0" value={itemForm.reorderPoint} onChange={(event) => updateItemField("reorderPoint", event.target.value)} placeholder="e.g., 5" />
                 </FormField>
 
                 <FormField label="Storage Location">
-                  <select value={itemForm.storageLocation || ""} onChange={(event) => updateItemField("storageLocation", event.target.value)}>
+                  <select aria-label="Storage Location" value={itemForm.storageLocation || ""} onChange={(event) => updateItemField("storageLocation", event.target.value)}>
                     <option value="">Select location</option>
                     {allStorageLocationOptions.map((location) => <option value={location} key={location}>{location}</option>)}
                   </select>
                 </FormField>
 
                 <FormField label="Cost Per Unit">
-                  <input type="number" step="0.01" value={itemForm.costPerUnit} onChange={(event) => updateItemField("costPerUnit", event.target.value)} onBlur={(event) => updateItemField("costPerUnit", cleanCurrencyInput(event.target.value))} placeholder="e.g., 0.14" />
+                  <input aria-label="Cost Per Unit" type="number" step="0.01" value={itemForm.costPerUnit} onChange={(event) => updateItemField("costPerUnit", event.target.value)} onBlur={(event) => updateItemField("costPerUnit", cleanCurrencyInput(event.target.value))} placeholder="e.g., 0.14" />
                 </FormField>
 
                 <FormField label="Wholesale Price">
-                  <input type="number" step="0.01" value={itemForm.wholesalePrice} onChange={(event) => updateItemField("wholesalePrice", event.target.value)} onBlur={(event) => updateItemField("wholesalePrice", cleanCurrencyInput(event.target.value))} placeholder="e.g., 7.50" />
+                  <input aria-label="Wholesale Price" type="number" step="0.01" value={itemForm.wholesalePrice} onChange={(event) => updateItemField("wholesalePrice", event.target.value)} onBlur={(event) => updateItemField("wholesalePrice", cleanCurrencyInput(event.target.value))} placeholder="e.g., 7.50" />
                 </FormField>
 
                 <FormField label="Retail Price">
-                  <input type="number" step="0.01" value={itemForm.retailPrice} onChange={(event) => updateItemField("retailPrice", event.target.value)} onBlur={(event) => updateItemField("retailPrice", cleanCurrencyInput(event.target.value))} placeholder="e.g., 12.00" />
+                  <input aria-label="Retail Price" type="number" step="0.01" value={itemForm.retailPrice} onChange={(event) => updateItemField("retailPrice", event.target.value)} onBlur={(event) => updateItemField("retailPrice", cleanCurrencyInput(event.target.value))} placeholder="e.g., 12.00" />
                 </FormField>
 
                 <FormField label="Best By / Expiration">
-                  <input type="date" value={itemForm.bestByDate} onChange={(event) => updateItemField("bestByDate", event.target.value)} />
+                  <input aria-label="Best By / Expiration" type="date" value={itemForm.bestByDate} onChange={(event) => updateItemField("bestByDate", event.target.value)} />
                 </FormField>
 
                 <FormField label="Status">
-                  <select value={itemForm.status} onChange={(event) => updateItemField("status", event.target.value)}>
-                    {inventoryStatuses.map((status) => <option key={status}>{status}</option>)}
+                  <select aria-label="Status" value={isArchived(itemForm) ? "Archived" : "In Stock"} onChange={(event) => updateItemField("status", event.target.value)}>
+                    <option value="In Stock">Active</option>
+                    <option value="Archived">Archived</option>
                   </select>
                 </FormField>
 
                 <FormField label="Notes" fullWidth>
-                  <textarea value={itemForm.notes} onChange={(event) => updateItemField("notes", event.target.value)} placeholder="Storage instructions, vendor notes, batch notes, reorder notes..." />
+                  <textarea aria-label="Notes" value={itemForm.notes} onChange={(event) => updateItemField("notes", event.target.value)} placeholder="Storage instructions, vendor notes, batch notes, reorder notes..." />
                 </FormField>
 
                 {selectedItem ? (
@@ -1624,7 +1457,7 @@ showStatus("Inventory quantity updated.", "success");
                       Delete
                     </button>
                   ) : null}
-                  <button className="secondaryButton compactButton" type="button" onClick={resetModalState}>Cancel</button>
+                  <button className="secondaryButton compactButton" type="button" onClick={closeEditor}>Cancel</button>
                   <button className={`primaryButton compactPrimary ${hasUnsavedChanges ? "dirtySaveButton" : ""}`} type="submit" disabled={saving}>
                     <Save size={15} />
                     {saving ? "Saving..." : editingItemId ? "Save Changes" : "Save Item"}

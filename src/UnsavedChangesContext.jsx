@@ -47,7 +47,10 @@ export function UnsavedChangesProvider({ children }) {
     const target = pendingNavigation;
 
     if (saveHandler) {
-      await saveHandler();
+      if (await saveHandler() === false) {
+        setPendingNavigation("");
+        return "";
+      }
     }
 
     setIsDirty(false);

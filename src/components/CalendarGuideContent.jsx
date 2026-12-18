@@ -14,7 +14,7 @@ export default function CalendarGuideContent() {
     <div className="moduleGuideContent">
       <section className="moduleGuideIntro">
         <p>
-          Calendar pulls dated work from other Farmers Hub modules and combines it
+          Calendar pulls dated work from other Market Vendor Toolkit modules and combines it
           with your own manually added events, giving you one place to track markets,
           deadlines, production days, deliveries, reminders, and meetings.
         </p>
@@ -31,8 +31,8 @@ export default function CalendarGuideContent() {
         </div>
 
         <div className="moduleGuidePreview moduleGuideStatPreview">
-          <StatCard icon={CalendarDays} label="This Month" value="12" sub="calendar items" accent="calendar" />
-          <StatCard icon={Clock} label="Upcoming" value="8" sub="next visible events" accent="sourdough" />
+          <StatCard icon={CalendarDays} label="June 2026" value="12" sub="calendar items" accent="calendar" />
+          <StatCard icon={Clock} label="Upcoming" value="8" sub="today and later" accent="sourdough" />
           <StatCard icon={LinkIcon} label="Imported" value="9" sub="from other modules" accent="market" />
           <StatCard icon={Plus} label="Manual" value="3" sub="custom calendar events" accent="pricing" />
         </div>
@@ -44,7 +44,7 @@ export default function CalendarGuideContent() {
           <h3>Choose the calendar view.</h3>
           <p>
             Use Day, Week, or Month view depending on how much detail you want to see.
-            Month is best for the big picture, while Day and Week are better for planning.
+            Today returns to the current date in any view. Select a date to see its events under Selected Day. On smaller screens the number below each date counts its events.
           </p>
         </div>
 
@@ -56,11 +56,6 @@ export default function CalendarGuideContent() {
                 <h4>June 2026</h4>
               </div>
 
-              <div className="calendarViewToggle">
-                <button type="button">Day</button>
-                <button type="button">Week</button>
-                <button className="selected" type="button">Month</button>
-              </div>
             </div>
 
             <div className="guideMiniGrid three">

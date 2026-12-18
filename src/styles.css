@@ -1,4 +1,4 @@
-/* Farmers Hub clean visual system
+/* Market Vendor Toolkit clean visual system
    Full replacement for src/styles.css
    Generated from the current stylesheet structure and consolidated for the newer dashboard/sidebar look.
 */
@@ -1283,7 +1283,6 @@ tr:last-child td {
 
 .hubStatGrid,
 .marketPrepStatsGrid,
-.pricingStatGrid,
 .listsStatGrid,
 .spiceStatGrid,
 .spiceBatchStatGrid,
@@ -1893,17 +1892,46 @@ tr:last-child td {
 }
 
 .pricingModal.pricingModalCompact {
+  position: relative;
   width: min(1220px, calc(100vw - 36px));
   max-height: calc(100vh - 36px);
-  padding: 0;
+  padding: 58px 0 0;
   overflow: hidden;
   border-radius: 30px;
 }
 
+.pricingModalCompact > .modalCloseButton {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+}
+
+.pricingModalCompact > .modalCloseButton:hover {
+  background: #edf3e9;
+}
+
 .pricingModalScroll {
-  max-height: calc(100vh - 36px);
+  max-height: calc(100vh - 96px);
+  max-height: calc(100dvh - 96px);
   overflow-y: auto;
-  padding: 20px 28px 24px;
+  padding: 0 28px 24px;
+}
+
+.googleSignInError {
+  color: #812b1d;
+  background: #fff4ee;
+  border-radius: 10px;
+  padding: 12px;
+  line-height: 1.45;
+}
+
+.googleSignInError a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
 }
 
 .pricingFeatureGrid,
@@ -2812,7 +2840,6 @@ tr:last-child td {
 
   .hubStatGrid,
   .dashboardOverviewGrid,
-  .pricingStatGrid,
   .marketPrepStatsGrid,
   .customersStatGrid,
   .ordersStatGrid,
@@ -2911,7 +2938,6 @@ tr:last-child td {
     display: none;
   }
 
-  .ordersLineRow,
   .pricingComparisonRow,
   .pricingEditableRow,
   .customersTableRow {
@@ -2994,8 +3020,7 @@ tr:last-child td {
   .toolGrid,
   .compactToolGrid,
   .plantingTaskGrid,
-  .ordersTodayList,
-  .calendarGrid {
+  .ordersTodayList {
     grid-template-columns: 1fr !important;
   }
 
@@ -3058,7 +3083,6 @@ tr:last-child td {
 @media (max-width: 430px) {
   .hubStatGrid,
   .dashboardOverviewGrid,
-  .pricingStatGrid,
   .marketPrepStatsGrid,
   .customersStatGrid,
   .ordersStatGrid,
@@ -3604,7 +3628,7 @@ tr:last-child td {
   }
 }
 /* ==========================================================
-   FARMERS HUB DESIGN SYSTEM
+   MARKET VENDOR TOOLKIT DESIGN SYSTEM
    WorkspacePanel v2
    ========================================================== */
 
@@ -5090,25 +5114,6 @@ tr:last-child td {
   scrollbar-gutter: stable;
 }
 
-.ordersEditorModal::-webkit-scrollbar,
-.ordersEditorPanel::-webkit-scrollbar {
-  width: 10px;
-}
-
-.ordersEditorModal::-webkit-scrollbar-track,
-.ordersEditorPanel::-webkit-scrollbar-track {
-  margin: 18px 0;
-  background: transparent;
-}
-
-.ordersEditorModal::-webkit-scrollbar-thumb,
-.ordersEditorPanel::-webkit-scrollbar-thumb {
-  border: 3px solid transparent;
-  border-radius: 999px;
-  background-clip: content-box;
-  background-color: rgba(80, 71, 51, 0.42);
-}
-
 .ordersFloatingSaveBar {
   position: sticky;
   top: 12px;
@@ -6043,10 +6048,6 @@ tr:last-child td {
   --module-soft: #f6ebd4;
 }
 
-.pricingPage .pricingStatGrid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
 .pricingPage .pricingDirectoryPanel .farmhubRecordList {
   gap: 0.6rem;
 }
@@ -6223,10 +6224,6 @@ tr:last-child td {
 }
 
 @media (max-width: 900px) {
-  .pricingPage .pricingStatGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
-
   .productImageActions {
     display: grid;
     justify-content: stretch;
@@ -6238,7 +6235,6 @@ tr:last-child td {
 }
 
 @media (max-width: 700px) {
-  .pricingPage .pricingStatGrid,
   .pricingPage .grid.four {
     grid-template-columns: 1fr 1fr !important;
   }
@@ -6266,7 +6262,6 @@ tr:last-child td {
 }
 
 @media (max-width: 430px) {
-  .pricingPage .pricingStatGrid,
   .pricingPage .grid.four {
     grid-template-columns: 1fr !important;
   }
@@ -10368,7 +10363,15 @@ tr:last-child td {
 .apothecaryModule .compactSearch input {
   border: 0;
   box-shadow: none;
-  padding-inline: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+}
+
+.apothecaryModule .searchBox:focus-within {
+  border-color: var(--apothecary-accent);
+  box-shadow: 0 0 0 3px var(--apothecary-soft);
 }
 
 .apothecaryModule .searchBox input:focus,
@@ -13353,7 +13356,7 @@ tr:last-child td {
 
 .salesFilterGrid {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) 170px 170px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   align-items: end;
   margin-bottom: 12px;
@@ -13488,479 +13491,72 @@ tr:last-child td {
   }
 }
 
-/* ==========================================================================
-   Thermal Printer - Shared Component Polish
-   Append to src/styles.css after the ThermalPrinter.jsx replacement
-   ========================================================================== */
-
-.thermalPrinterModule {
-  --module-color: var(--thermal);
-  --module-soft: #e9e9e9;
+/* Thermal Printer */
+.thermalPrinterModule { --module-color: var(--thermal); }
+.thermalPrinterModule .moduleShortcuts button:disabled { opacity: .58; cursor: default; }
+.thermalPrinterLayout { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(340px, 1fr); gap: 16px; align-items: start; }
+.thermalPrinterLayout .workspacePanel { margin: 0; min-width: 0; }
+.thermalPrinterLayout .farmhubWorkspaceBody, .thermalDirectConnectPanel { display: grid; gap: 14px; grid-template-columns: minmax(0,1fr); }
+.thermalPrinterLayout .farmhubWorkspaceBody p, .thermalPreview p { font-size: .91rem; line-height: 1.5; margin: 0; color: #52614d; }
+.thermalPrinterLayout .farmhubWorkspaceBody p[role=alert] { color: #9c3215; }
+.thermalBatchPanel { container-type: inline-size; }
+.thermalDropzone { border-radius: 16px; border: 1.5px dashed #95aa87; background: #f5f8ef; display: flex; align-items: center; justify-content: center; gap: 9px; flex-wrap: wrap; color: #36572d; font: inherit; padding: 16px; cursor: pointer; }
+.thermalDropzone:only-of-type:not(:has(~ ol)) { min-height: 195px; flex-direction: column; }
+.thermalDropzone:hover, .thermalDropzone.dragover { background: #e6f0dc; border-color: #416532; }
+.thermalDropzone span { text-decoration: underline; text-underline-offset: 3px; font-size: .9rem; }
+.thermalQueue { list-style: none; display: grid; margin: 0; padding: 0; gap: 9px; }
+.thermalQueue li { display: grid; grid-template-columns: 90px minmax(0,1fr) auto; align-items: center; gap: 12px; border: 1px solid #e1e3dc; border-radius: 14px; padding: 10px; cursor: grab; }
+.thermalThumb { padding: 4px; height: 64px; background: white; border: 1px solid #dbded5; border-radius: 9px; cursor: zoom-in; }
+.thermalThumb img { width: 100%; height: 100%; object-fit: contain; }
+.thermalFile { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.thermalFile small { color: #586651; font-weight: 650; }
+.thermalControls, .thermalControls label { display: flex; align-items: center; gap: 6px; }
+.thermalControls label { margin: 0 4px; font-weight: 700; }
+.thermalControls input[type=number] { width: 76px; padding: 6px; text-align: center; margin: 0; }
+.thermalPrinterModule .thermalControls button { width: 34px; height: 36px; padding: 0; flex: none; }
+.thermalPrinterModule button:disabled, .thermalPreview button:disabled { opacity: .52; cursor: default; }
+.thermalSetup { scroll-margin-top: 72px; min-width: 0; }
+.thermalSetup:focus-visible { outline: 2px solid #648254; border-radius: 18px; }
+.thermalTabs, .thermalFields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+.thermalTabs button { border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #ccd8c4; background: white; color: #32472a; font-weight: 750; min-height: 41px; cursor: pointer; }
+.thermalTabs button[aria-pressed=true] { background: #cfe1be; border-color: #73945d; box-shadow: inset 0 0 0 1px #73945d; }
+.thermalPrintNote { padding: 12px; border-radius: 12px; display: grid; gap: 6px; background: #f6f5ee; overflow-wrap: anywhere; }
+.thermalFields label { display: grid; align-content: start; gap: 7px; min-width: 0; }
+.thermalFields label:nth-child(3):last-child { grid-column: 1/-1; }
+.thermalFields :is(input,select) { min-width: 0; margin: 0; }
+.thermalFields .thermalToggleField { display: flex; align-items: center; gap: 6px; }
+.thermalFields input[type=checkbox] { width: 18px; height: 18px; flex: none; }
+.thermalPreview { width: min(94vw, 680px); margin: auto; padding: 18px; border: 0; border-radius: 20px; color: #253420; }
+.thermalPreview::backdrop { background: #17231799; backdrop-filter: blur(4px); }
+.thermalPreview :is(header,footer) { display: flex; align-items: center; justify-content: space-between; gap: 10px; overflow-wrap: anywhere; }
+.thermalPreview p { margin-bottom: 14px; text-align: center; }
+.thermalCanvas { display: grid; place-items: center; margin: 16px 0; padding: 16px; border-radius: 14px; background: #eef1ea; }
+.thermalCanvas img { display: block; width: min(100%, calc(50dvh * var(--paper-ratio))); aspect-ratio: var(--paper-ratio); background: white; box-shadow: 0 2px 10px #19251622; }
+@container (max-width:560px) {
+  .thermalQueue li { grid-template-columns: 72px minmax(0,1fr); }
+  .thermalControls { grid-column: 1/-1; justify-content: space-between; }
+  .thermalControls input[type=number] { width: 60px; }
+  .thermalControls label { margin: 0; }
 }
-
-.thermalPrinterModule .hubStatGrid,
-.thermalPrinterModule .thermalPrinterStatGrid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin: 0;
+@media (max-width:1040px) {
+  .thermalPrinterLayout { grid-template-columns: minmax(0,1fr); }
 }
-
-.thermalPrinterModule .toolGrid,
-.thermalPrinterModule .compactToolGrid {
-  gap: 14px;
+@media (max-width:520px) {
+  .thermalDropzone:only-of-type:not(:has(~ ol)) { min-height: 124px; }
+  .thermalPrinterLayout .farmhubWorkspaceHeader { flex-wrap: wrap; }
+  .thermalPrinterLayout .farmhubWorkspaceActions { flex-wrap: wrap; width: 100%; }
+  .thermalPrinterLayout .farmhubWorkspaceActions button { flex: 1 1 auto; }
+  .thermalTabs button { padding: 4px; }
+  .thermalPreview { padding: 12px; }
 }
-
-.thermalPrinterModule .workspacePanel {
-  margin-bottom: 0;
-}
-
-.thermalModeGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.thermalModeCard {
-  min-height: 118px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    "icon title"
-    "icon text";
-  gap: 4px 12px;
-  align-items: start;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: #ffffff;
-  color: var(--text);
-  text-align: left;
-  transition:
-    background-color .16s ease,
-    border-color .16s ease,
-    box-shadow .16s ease,
-    transform .16s ease;
-}
-
-.thermalModeCard:hover {
-  transform: translateY(-1px);
-  border-color: rgba(98, 98, 98, .32);
-  box-shadow: var(--shadow);
-}
-
-.thermalModeCard.selected {
-  border-color: rgba(98, 98, 98, .5);
-  background: color-mix(in srgb, var(--thermal) 10%, #ffffff);
-  box-shadow: inset 4px 0 0 var(--thermal);
-}
-
-.thermalModeCard svg {
-  grid-area: icon;
-  color: var(--thermal);
-  margin-top: 2px;
-}
-
-.thermalModeCard strong {
-  grid-area: title;
-  color: var(--text);
-  font-size: .98rem;
-  font-weight: 950;
-  line-height: 1.2;
-}
-
-.thermalModeCard span {
-  grid-area: text;
-  color: var(--muted);
-  font-size: .86rem;
-  line-height: 1.42;
-}
-
-.thermalPrinterLayout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(360px, .85fr);
-  gap: 16px;
-  align-items: start;
-}
-
-.thermalDropzone {
-  display: grid;
-  place-items: center;
-  gap: 6px;
-  min-height: 148px;
-  margin-bottom: 14px;
-  padding: 20px;
-  border: 1px dashed rgba(98, 98, 98, .34);
-  border-radius: 18px;
-  background: #fbfaf6;
-  color: var(--muted);
-  text-align: center;
-  transition:
-    background-color .16s ease,
-    border-color .16s ease,
-    box-shadow .16s ease;
-}
-
-.thermalDropzone svg {
-  color: var(--thermal);
-}
-
-.thermalDropzone strong {
-  color: var(--text);
-  font-size: 1rem;
-  font-weight: 950;
-}
-
-.thermalDropzone span {
-  font-size: .88rem;
-}
-
-.thermalDropzone.dragover {
-  border-color: var(--thermal);
-  background: color-mix(in srgb, var(--thermal) 10%, #ffffff);
-  box-shadow: 0 0 0 4px rgba(98, 98, 98, .1);
-}
-
-.thermalLabelList {
-  display: grid;
-  gap: 10px;
-}
-
-.thermalLabelItem {
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) minmax(250px, auto);
-  gap: 14px;
-  align-items: center;
-  min-height: 152px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: #ffffff;
-  transition:
-    background-color .16s ease,
-    border-color .16s ease,
-    box-shadow .16s ease;
-}
-
-.thermalLabelItem:hover {
-  border-color: rgba(98, 98, 98, .28);
-  box-shadow: var(--shadow);
-}
-
-.thermalLabelThumb {
-  width: 260px;
-  height: 138px;
-  display: grid;
-  place-items: center;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 15px;
-  background: #fbfaf6;
-  overflow: hidden;
-}
-
-.thermalLabelThumb img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  display: block;
-}
-
-.thermalLabelMeta {
-  min-width: 0;
-  display: grid;
-  gap: 4px;
-}
-
-.thermalLabelMeta strong {
-  color: var(--text);
-  font-size: .96rem;
-  font-weight: 950;
-  overflow-wrap: anywhere;
-}
-
-.thermalLabelMeta span,
-.thermalLabelMeta small {
-  color: var(--muted);
-  font-size: .84rem;
-  line-height: 1.35;
-}
-
-.thermalLabelControls {
-  display: grid;
-  gap: 6px;
-  justify-items: end;
-  align-items: center;
-}
-
-.thermalLabelControls > span {
-  color: var(--muted);
-  font-size: .72rem;
-  font-weight: 950;
-  letter-spacing: .07em;
-  text-transform: uppercase;
-}
-
-.thermalLabelControlsRow,
-.thermalLabelControls > div {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.thermalMoveButtons {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.thermalQuantityInput {
-  width: 116px !important;
-  min-width: 96px;
-  text-align: center;
-}
-
-.thermalSettingsPanel .formGrid,
-.thermalSettingsPanel .compactFormGrid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.thermalDirectConnectPanel {
-  display: grid;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.thermalDirectMethodTabs {
-  display: inline-flex;
-  width: fit-content;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: #fbfaf6;
-}
-
-.thermalDirectMethodTabs button {
-  min-height: 34px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 12px;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font-size: .82rem;
-  font-weight: 900;
-}
-
-.thermalDirectMethodTabs button.active {
-  background: var(--thermal);
-  color: #ffffff;
-}
-
-.thermalPrintNote {
-  display: grid;
-  gap: 4px;
-}
-
-.thermalPrintNote strong {
-  color: var(--text);
-}
-
-.thermalPrintNote span {
-  color: var(--muted);
-  font-size: .86rem;
-  line-height: 1.4;
-}
-
-.thermalToggleField {
-  min-height: 40px;
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 9px 11px;
-  border: 1px solid var(--border-strong);
-  border-radius: 11px;
-  background: #ffffff;
-}
-
-.thermalToggleField input[type="checkbox"] {
-  width: 18px !important;
-  min-width: 18px !important;
-  height: 18px !important;
-  min-height: 18px !important;
-  margin: 0;
-  padding: 0;
-  accent-color: var(--thermal);
-}
-
-.thermalConnectionHelp {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 15px;
-  background: #fbfaf6;
-  color: var(--muted);
-  font-size: .86rem;
-  line-height: 1.4;
-}
-
-.thermalConnectionHelp strong {
-  color: var(--text);
-}
-
-.thermalPrinterModule .farmhubRecordList,
-.thermalPrinterModule .farmhubRecordCard,
-.thermalPrinterModule .farmhubRecordItem {
-  min-width: 0;
-}
-
-@media (max-width: 1220px) {
-  .thermalPrinterLayout {
-    grid-template-columns: 1fr;
-  }
-
-  .thermalLabelItem {
-    grid-template-columns: 220px minmax(0, 1fr);
-  }
-
-  .thermalLabelControls {
-    grid-column: 1 / -1;
-    justify-items: start;
-  }
-
-  .thermalLabelControlsRow,
-  .thermalLabelControls > div {
-    justify-content: flex-start;
-  }
-}
-
-@media (max-width: 900px) {
-  .thermalPrinterModule .hubStatGrid,
-  .thermalPrinterModule .thermalPrinterStatGrid,
-  .thermalModeGrid,
-  .thermalSettingsPanel .formGrid,
-  .thermalSettingsPanel .compactFormGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .thermalLabelItem {
-    grid-template-columns: 1fr;
-  }
-
-  .thermalLabelThumb {
-    width: 100%;
-    height: 180px;
-  }
-
-  .thermalLabelControls {
-    width: 100%;
-  }
-
-  .thermalLabelControlsRow,
-  .thermalLabelControls > div {
-    width: 100%;
-    justify-content: space-between;
-  }
-}
-
-@media (max-width: 640px) {
-  .thermalPrinterModule .hubStatGrid,
-  .thermalPrinterModule .thermalPrinterStatGrid,
-  .thermalModeGrid,
-  .thermalSettingsPanel .formGrid,
-  .thermalSettingsPanel .compactFormGrid {
-    grid-template-columns: 1fr !important;
-  }
-
-  .thermalDirectMethodTabs,
-  .thermalDirectMethodTabs button,
-  .thermalMoveButtons,
-  .thermalQuantityInput {
-    width: 100% !important;
-  }
-
-  .thermalDirectMethodTabs {
-    display: grid;
-    border-radius: 16px;
-  }
-
-  .thermalLabelControlsRow,
-  .thermalLabelControls > div {
-    display: grid;
-    grid-template-columns: 1fr;
-  }
-
-  .thermalMoveButtons {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .thermalMoveButtons .iconButton,
-  .thermalLabelControls .iconButton {
-    width: 100%;
-  }
-}
-
-/* Print-only label output. Keep this at the very end of Thermal Printer CSS. */
-.thermalPrintRoot {
-  display: none;
-}
-
+.thermalPrintRoot { display: none; }
 @media print {
-  body:has(.thermalPrintRoot) .app,
-  body:has(.thermalPrintRoot) .main,
-  body:has(.thermalPrintRoot) .modernMain,
-  body:has(.thermalPrintRoot) .thermalPrinterModule > *:not(.thermalPrintRoot) {
-    display: none !important;
-  }
-
-  body:has(.thermalPrintRoot) {
-    background: #ffffff !important;
-  }
-
-  .thermalPrintRoot {
-    display: block !important;
-  }
-
-  .thermalPrintPage {
-    width: var(--thermal-label-width, 3in);
-    height: var(--thermal-label-height, 2in);
-    display: grid;
-    place-items: center;
-    page-break-after: always;
-    break-after: page;
-    overflow: hidden;
-    background: #ffffff;
-  }
-
-  .thermalPrintPage img {
-    display: block;
-  }
-
-  .thermalPrintPage img.contain {
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-  }
-
-  .thermalPrintPage img.cover {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  @page {
-    size: var(--thermal-label-width, 3in) var(--thermal-label-height, 2in);
-    margin: 0;
-  }
+  body:has(> .thermalPrintRoot) > :not(.thermalPrintRoot) { display: none !important; }
+  body:has(> .thermalPrintRoot) { margin: 0 !important; padding: 0 !important; background: white; }
+  .thermalPrintRoot { display: block !important; page: thermalLabel; }
+  .thermalPrintPage { break-inside: avoid; overflow: hidden; }
+  .thermalPrintPage + .thermalPrintPage { break-before: page; }
+  .thermalPrintPage img { display: block; width: 100%; height: 100%; }
 }
 
 /* ==========================================================================
@@ -14429,6 +14025,7 @@ tr:last-child td {
 
 .sidebarAccountHeader {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   gap: 8px;
@@ -14442,8 +14039,12 @@ tr:last-child td {
 .sidebarAccountHeader .accountStatusPill {
   margin: 0 !important;
   width: fit-content !important;
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
 }
+
+.sidebarUserRow > div {min-width: 0; overflow-wrap: anywhere}
+.sidebarUserRow > div:first-child {flex-shrink: 0}
 
 .sidebarUserRow {
   align-items: center !important;
@@ -14503,7 +14104,7 @@ tr:last-child td {
   font-weight: 900;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1050px) {
   .appSidebar.modernSidebar,
   .modernSidebar.appSidebar {
     height: auto !important;
@@ -15239,4 +14840,1147 @@ tr:last-child td {
   .herdTrackerModule .herdStatGrid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Trial entry and module help */
+.toolkitPlans {margin:16px auto; max-width:960px}
+.toolkitPlans summary {cursor:pointer; padding:12px; font-weight:700; color:#36582a}
+.compactFeatureGrid strong {display:block; margin-bottom:4px}
+.moduleGuideBody strong + span, .moduleGuideBody span + strong {margin-inline-start:.3em}
+.trialSignupBox .authSwitchButton {margin:6px 0 14px}
+.toolkitSort {display:flex; align-items:center; justify-content:space-between; gap:6px; padding:5px}
+.toolkitSort .dashboardStatSlotActions {position:static; opacity:1; visibility:visible; pointer-events:auto; display:flex; transform:none}
+.toolkitSort .dashboardStatSlotActions button {width:36px; height:36px}
+.toolkitQuick {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:14px 0}
+.toolkitQuick a {display:flex; align-items:center; gap:9px; background:#34552d; color:white; padding:13px; border-radius:14px; font-weight:700; text-decoration:none}
+.toolkitQuick a:hover {background:#243e20}
+.toolkitQuick svg {flex-shrink:0}
+.toolkitTool {min-width:0; position:relative}
+.toolkitTool button {position:absolute; right:3px; top:50%; transform:translateY(-50%); font-size:24px; background:transparent; color:#426132; border:0; width:40px; height:44px; cursor:pointer}
+.toolkitTool button[disabled] {opacity:.45; cursor:default}
+.toolkitTool .dashboardWorkspaceCard {height:100%; padding-right:44px}
+.toolkitTool:has(button) .dashboardWorkspaceArrow {display:none}
+.toolkitTool .dashboardWorkspaceText h3 {white-space:normal; overflow:visible; line-height:1.25}
+.dashboardWorkspacesPanel input[type=search] {margin-top:10px; max-width:100%}
+.salesModule, .salesModule > *, .salesModule .workspacePanel, .salesModule .salesChartControls {min-width:0; max-width:100%}
+.salesModule .salesLineChartSvg {min-width:0}
+.salesModule .salesChartRangeToggle {flex-wrap:wrap}
+@media (max-width:800px) {
+  .toolkitQuick {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .toolkitQuick a {font-size:14px; padding:10px; overflow-wrap:anywhere}
+  .dashboardHeroRow .dashboardAccountSummaryPanel {display:none}
+  .dailyOpsTabs[role=tablist] {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); flex-wrap:wrap}
+  .salesModule .salesChartRangeToggle {display:grid; grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.salesFilterGrid .searchBox {grid-column:1 / -1; min-width:0}
+.salesFilterGrid label, .salesFilterGrid select {min-width:0; max-width:100%}
+.toolkitShortcutHeader {display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:16px; font-size:15px}
+.toolkitShortcutHeader a {color:#34552d; font-weight:600}
+
+.sidebarViewControls {display:grid; grid-template-columns: 1.3fr 1fr; gap:8px}
+.sidebarViewControls button[aria-pressed=true] {background:white !important; color:#264627 !important}
+.sidebarAccountCard .sidebarAccountButton {padding-inline:4px !important; gap:4px}
+.sidebarAccountButton svg {flex-shrink:0}
+.accountChoiceCard[aria-pressed=true] {background:#edf4e9; box-shadow:inset 0 0 0 2px #36582a}
+.compactDensity .appSidebarScroll .modernNav {gap:2px !important}
+.compactDensity .appSidebarScroll .modernNavLink {padding-block:5px !important; min-height:30px !important}
+.compactDensity .dashboardWorkspaceGrid,
+.compactDensity .dashboardCustomStatGrid,
+.compactDensity .hubStatGrid,
+.compactDensity .modulePage,
+.compactDensity .toolkitQuick {gap:8px !important}
+.compactDensity .modulePage .workspacePanel,
+.compactDensity .dashboardPanel,
+.compactDensity .appSidebarAccount .sidebarAccountCard,
+.compactDensity .farmhubModuleHero {padding:12px !important}
+.compactDensity .farmhubModuleHero,
+.compactDensity .hubStatGrid,
+.compactDensity .toolkitQuick {margin-block:8px !important}
+.compactDensity .hubStatCard,
+.compactDensity .toolkitTool .dashboardWorkspaceCard,
+.compactDensity .toolkitQuick a {padding-block:7px !important; min-height:44px !important}
+.compactDensity .dashboardWorkspaceText p {display:none}
+.compactDensity .dashboardWorkspaceIcon {width:32px; height:32px}
+.mobileDensityButton[aria-pressed=true] {background:#e2ecd9; color:#243f20}
+@media (max-width:1050px) {
+  .compactDensity .appSidebarScroll .modernNavLink {min-height:44px !important}
+}
+
+/* Market-day dashboard and grouped navigation */
+.moduleGroup {display:grid; min-width:0; gap:2px}
+.moduleGroup > button {
+  display:flex; align-items:center; justify-content:space-between;
+  border:0; background:transparent; color:#406038; padding:7px 10px;
+  font-size:.78rem; font-weight:800; letter-spacing:.055em; text-transform:uppercase;
+}
+.moduleGroup > button:hover {background:#eef3e9; border-radius:10px}
+.moduleGroup > button span {font-size:1.05rem}
+.marketDay {margin-block:16px}
+.marketDay h2 {font-size:1.25rem; margin:18px 0 10px}
+.dayActions, .daySummary {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
+.dayActions a, .daySummary a {
+  min-width:0; border-radius:14px; padding:13px; text-decoration:none;
+  overflow-wrap:anywhere; color:#20351d;
+}
+.dayActions a {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  background:#34552d; color:white; font-weight:750; min-height:46px;
+}
+.dayActions svg {flex-shrink:0}
+.dayActions a:hover {background:#213f1e}
+.daySummary a {display:grid; align-content:start; gap:6px; background:white; border:1px solid var(--border)}
+.daySummary a:hover {border-color:#50734a}
+.daySummary span {color:#51634c; font-size:.82rem}
+.daySummary strong {font-size:.96rem}
+.app .toolkitQuick a {background:#edf2e6; color:#284720; border:1px solid #d4decc}
+.app .toolkitQuick a:hover {background:#dfead5}
+.compactDensity .marketDay :is(.daySummary,.dayActions) a {padding-block:8px}
+.salesEntryPanel, .pricingProductDetailsPanel, .marketPrepPrintDetails {scroll-margin-top:14px}
+@media(max-width:1050px) {
+  .appSidebarScroll .modernNav.mobileOpen {
+    display:grid; grid-template-columns:minmax(0,1fr); max-height:70dvh;
+    overflow-y:auto; overscroll-behavior:contain;
+  }
+  .moduleGroup > button {min-height:44px}
+  .salesEntryPanel, .pricingProductDetailsPanel, .marketPrepPrintDetails {scroll-margin-top:78px}
+}
+@media(max-width:760px) {
+  .dayActions,.daySummary {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .dayActions a,.daySummary a {padding:10px; font-size:.88rem}
+  .dayActions a {justify-content:flex-start}
+  .app :is(.salesModule,.ordersModule,.inventoryModule,.pricingPage,.marketPrepPage,.dailyOperationsPage)
+    :is(.farmhubModuleHeroActions button,.workspacePanel button.primaryButton,.dailyOpsTabs button,input:not([type=checkbox],[type=radio]),select) {
+    min-height:44px; font-size:16px;
+  }
+  .app :is(.salesModule,.ordersModule,.inventoryModule,.pricingPage,.marketPrepPage,.dailyOperationsPage)
+    .farmhubModuleHeroText h2 {font-size:1.6rem; line-height:1.13}
+}
+.pricingProductDetailsGrid {scroll-margin-top:90px}
+
+/* Desktop Compact: reduce type and spacing without scaling the browser or dialogs. */
+@media screen and (min-width: 1051px) {
+  .app.compactDensity {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    font-size: .875rem;
+  }
+  .compactDensity .modernMain {padding: 16px 22px}
+  .compactDensity .appSidebarHeader {padding: 12px !important}
+  .compactDensity .appSidebarBrand .appSidebarBrandText h1 {font-size: 1rem !important}
+  .compactDensity .appSidebarBrandIcon {width: 38px !important; height: 38px !important}
+  .compactDensity .sidebarViewControls button {font-size: .8125rem; margin-top: 10px !important}
+  .compactDensity .appSidebarScroll {padding: 8px 10px 12px !important}
+  .compactDensity .appSidebarScroll .modernNavLink {
+    font-size: .8125rem !important;
+    min-height: 28px !important;
+    gap: 8px !important;
+    padding: 4px 8px !important;
+  }
+  .compactDensity .modernNavLink svg {width: 16px; height: 16px}
+  .compactDensity .moduleGroup {gap: 1px}
+  .compactDensity .moduleGroup button {font-size: .6875rem; padding: 4px 8px; min-height: 26px}
+  .compactDensity .appSidebarAccount {margin: 10px 0 0}
+  .compactDensity .sidebarAccountActions {grid-template-columns: repeat(2, minmax(0,1fr)); gap: 4px}
+  .compactDensity .sidebarAccountButton {font-size: .75rem !important}
+  .compactDensity .farmhubModuleHeroText h2 {
+    font-size: clamp(1.875rem, 2.25vw, 2.625rem) !important;
+    line-height: 1.08;
+  }
+  .compactDensity .farmhubModuleHeroText > p,
+  .compactDensity .farmhubModuleHeroEyebrowRow .eyebrow,
+  .compactDensity .dayActions a, .compactDensity .toolkitQuick a,
+  .compactDensity .toolkitShortcutHeader, .compactDensity .modulePage label {
+    font-size: .8125rem !important;
+  }
+  .compactDensity .dashboardHeroRow {grid-template-columns: minmax(0,1fr) 14rem; gap: 10px; margin-bottom: 10px}
+  .compactDensity .dashboardSharedHero {margin: 0 !important}
+  .compactDensity .dashboardAccountSummaryPanel {padding: 12px !important; gap: 6px}
+  .compactDensity .dashboardAccountSummaryPanel h3 {font-size: .9375rem}
+  .compactDensity .dashboardAccountSummaryPanel p:not(.eyebrow),
+  .compactDensity .dashboardAccountSummaryPanel .primaryButton,
+  .compactDensity .daySummary span {font-size: .75rem}
+  .compactDensity .dashboardAccountSummaryPanel .primaryButton {min-height: 30px}
+  .compactDensity .marketDay {margin: 10px 0}
+  .compactDensity .marketDay h2 {margin: 12px 0 6px; font-size: 1.0625rem}
+  .compactDensity .dayActions a, .compactDensity .toolkitQuick a {min-height: 36px}
+  .compactDensity .daySummary a {gap: 3px}
+  .compactDensity .daySummary strong {font-size: .875rem}
+  .compactDensity .toolkitShortcutHeader {margin-top: 10px}
+  .compactDensity .dashboardCustomStatGrid {grid-template-columns: repeat(auto-fit,minmax(170px,1fr))}
+  .compactDensity .hubStatIcon {height: 34px; width: 34px}
+  .compactDensity .hubStatText strong {font-size: 1.125rem}
+  .compactDensity .dashboardPanelHeader h2, .compactDensity .workspaceHeader h3 {font-size: 1.125rem}
+  .compactDensity .dashboardWorkspacesPanel .dashboardPanelHeader > div {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .compactDensity .dashboardWorkspacesPanel .dashboardPanelHeader .eyebrow {display: none}
+  .compactDensity .dashboardWorkspacesPanel .dashboardPanelHeader :is(h2,p,input) {margin: 0}
+  .compactDensity .dashboardWorkspacesPanel .dashboardPanelHeader p {font-size: .8125rem}
+  .compactDensity .dashboardWorkspacesPanel input[type=search] {width: 13rem; min-height: 34px; padding: 6px 10px}
+  .compactDensity .dashboardWorkspaceGrid {grid-template-columns: repeat(auto-fit,minmax(max(235px,19%),1fr))}
+  .compactDensity .toolkitTool .dashboardWorkspaceCard {
+    grid-template-columns: 32px minmax(0,1fr) auto;
+    gap: 8px; padding-left: 10px; border-radius: 12px;
+  }
+  .compactDensity .toolkitTool .dashboardWorkspaceText h3 {font-size: .875rem; margin: 0}
+}
+
+/* Keep the entry controls and today's sales together at the market. */
+.salesEntryHeading, .salesLoadError {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+}
+.salesLoadError {margin-bottom:12px; color:#8c341c}
+.salesModule .salesView-log {grid-template-columns:minmax(0,1fr)}
+.salesModule .salesEntryPanel {margin:0; min-inline-size:0; container-type:inline-size}
+.salesEntryHeading {margin-bottom:12px}
+.salesEntryHeading h3, .salesLineItemsHeader h4, .dailyEntryHint {margin:0}
+.salesLineItemsHeader {justify-content:space-between}
+.salesModule .salesLineItem {
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  background:#fafbf7; align-items:end;
+}
+.salesLineItem label {grid-column:span 3; min-width:0}
+.salesLineItem label:nth-of-type(n+3) {grid-column:span 2}
+.salesLineItem .salesLineTotal {grid-column:span 5; display:flex; justify-content:space-between; align-items:center}
+.salesLineItem .iconButton {justify-self:end; min-width:40px; min-height:40px}
+.salesModule .salesFormStack :is(input,select,textarea) {width:100%; min-width:0}
+.salesModule .salesFormStack label {min-width:0; display:grid; gap:4px}
+.salesModule .salesTotalBar {justify-content:space-between; background:#eef4e9}
+.salesModule .salesTotalBar > div {min-width:0; overflow-wrap:anywhere}
+.saleExtras summary {cursor:pointer; color:#34552d; padding:10px 0; font-size:.9rem; font-weight:700}
+.saleExtras .salesFormGrid {margin-bottom:12px}
+.dailyEntryHint {font-size:.9rem; color:var(--muted)}
+.salesModule .salesListItem button:first-child {min-width:0; overflow-wrap:anywhere}
+@container (min-width: 790px) {
+  .salesModule .salesLineItem {grid-template-columns:1.6fr 1.4fr .65fr .85fr .85fr 1fr 40px}
+  .salesModule .salesLineItem label:nth-of-type(n), .salesLineItem .salesLineTotal {grid-column:auto}
+  .salesLineItem .salesLineTotal {display:grid}
+}
+@media (max-width:1180px) {
+  .salesView-entry .salesDirectoryPanel {display:none}
+  .salesModule .salesFormGrid.three {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:640px) {
+  .salesModule .salesEntryPanel {padding:12px}
+  .salesModule .salesFormStack {gap:9px}
+  .salesModule .salesFormGrid.three {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .salesFormGrid.three label:first-child {grid-column:1 / -1}
+  .salesModule .salesLineItem {padding:9px; gap:7px}
+  .salesLineItem label:first-child, .salesLineItem label:nth-child(2) {grid-column:1 / -1}
+  .salesLineItem .iconButton {min-width:44px; min-height:44px}
+  .salesModule .salesTotalBar {padding:10px; gap:8px}
+  .salesModule .salesTotalBar .primaryButton {width:100%}
+}
+.salesModule .salesTotalBar > div, .salesModule .salesListValue {display:grid; gap:3px}
+.salesModule .salesListValue {min-width:0}
+.salesModule .salesListItem .iconButton {width:44px; height:44px}
+.salesModule .salesFilterGrid .searchBox {width:100%; max-width:none}
+@media (max-width:900px) {
+  .salesModule .salesListItem {grid-template-columns:minmax(0,1fr) auto auto; gap:8px}
+  .salesModule .saleBasics {grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:8px}
+}
+@media (max-width:640px) {
+  .salesModule .salesTotalBar .primaryButton {width:auto; padding-inline:12px}
+  .salesModule .salesTotalBar > div {font-size:.9rem}
+  .salesModule .salesFormStack .saleBasics input {padding-inline:5px}
+  .salesModule .salesFormStack .saleBasics select {padding-inline:6px}
+}
+
+.salesExport {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+  padding:10px 0;
+  color:var(--muted);
+  font-size:.875rem;
+}
+@media (max-width:640px) {
+  .salesExport .primaryButton {width:100%}
+}
+
+/* Orders: open work first, then closest fulfillment date. */
+.orderFilters {display:grid; grid-template-columns:minmax(0,1fr) minmax(145px,22%) auto; gap:10px; margin-bottom:12px}
+.orderFilters :is(input,select) {min-width:0; width:100%}
+.orderBlank {padding:24px; text-align:center}
+.orderQueueRow {display:flex; align-items:center; border-top:1px solid var(--border)}
+.orderQueueRow:hover {background:#f7f9f3}
+.orderQueueRow .iconButton {width:44px; height:44px; flex:none}
+.orderOpen {
+  display:grid; grid-template-columns:2fr 1fr 1fr 1fr 20px; align-items:center;
+  min-width:0; flex:1; padding:14px 10px; gap:12px; text-align:left;
+  background:transparent; color:var(--ink); border:0; font-size:.95rem;
+}
+.orderOpen > span {min-width:0; overflow-wrap:anywhere; justify-self:start}
+.orderOpen small {display:block; color:var(--muted); margin-top:4px; font-size:.82rem}
+.orderOpen [data-due="Overdue"] strong {color:#aa351a}
+.orderOpen [data-due="Due today"] strong {color:#86520e}
+.ordersModule .ordersFloatingSaveBar {
+  pointer-events:auto; top:0; height:auto; align-items:center; justify-content:space-between;
+  padding:9px 12px; margin:0 0 12px; gap:10px;
+  background:#edf3e9; border:1px solid #d6e2d0; border-radius:14px;
+}
+.ordersFloatingSaveBar > div {display:grid; font-size:.82rem}
+.ordersFloatingSaveBar strong {font-size:1.12rem}
+.ordersModule .ordersFloatingSaveBar .farmhubSaveButton {width:auto; box-shadow:none}
+.ordersModule .ordersEditorModal {scroll-padding-top:90px; overscroll-behavior:contain}
+.ordersEditorModal .farmhubWorkspaceHeader {display:flex; flex-direction:row; justify-content:space-between; align-items:center}
+.ordersEditorModal .farmhubWorkspaceActions {width:auto}
+.orderBasics {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
+.orderMore summary {padding:10px 0; cursor:pointer; color:#34552d; font-weight:700; font-size:.9rem}
+.ordersSubPanel .ordersCustomerModeGrid {margin:0}
+.ordersLineRow label {display:grid; gap:6px; font-size:.85rem; min-width:0}
+.ordersModule .ordersLineRow {grid-template-columns:minmax(180px,2fr) 0.6fr 0.7fr 0.8fr 0.8fr 44px}
+.ordersModule .ordersLineRow > *, .ordersModule .ordersEditorModal :is(input,select,textarea,.farmhubFormField) {min-width:0; max-width:100%}
+.ordersModule .ordersLineTotal {overflow-wrap:anywhere}
+.ordersModule .ordersEditorModal :is(input,select,textarea) {width:100%}
+@media(max-width:900px) {
+  .ordersModule .ordersLineRow {grid-template-columns:repeat(3,minmax(0,1fr)); align-items:end}
+  .ordersLineProduct {grid-column:1 / -1}
+  .ordersLineTotal {grid-column:span 2}
+  .ordersLineRow .iconButton {justify-self:end}
+  .ordersModule .ordersCustomerModeGrid {display:grid; grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ordersModule .ordersChoiceButton {padding-inline:3px; font-size:.8rem; white-space:normal}
+  .orderBasics, .ordersModule .ordersTotalsGrid {grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end}
+  .ordersModule .ordersEditorModal :is(button,input,select) {min-height:44px}
+  .ordersModule .ordersEditorModal :is(input,select,textarea) {font-size:16px; padding-inline:7px}
+  .ordersModule .ordersSubPanel {padding:10px; min-width:0}
+  .ordersModule .ordersSubPanel .workspaceHeader {flex-direction:row; align-items:center; margin:0}
+  .orderOpen {grid-template-columns:1.3fr 1fr; gap:10px; padding:12px 4px}
+  .orderOpen > svg {display:none}
+  .orderFilters {grid-template-columns:minmax(0,1fr) auto}
+  .orderFilters input {grid-column:1 / -1}
+  .orderFilters :is(select,input,button) {min-height:44px}
+}
+@media(max-width:640px) {
+  .ordersModule :is(.orderDirectory,.ordersEditorModal) {padding:12px}
+  .ordersModule .ordersLineRow {padding:8px; gap:6px}
+  .ordersModule .ordersLineRow .iconButton {width:44px}
+  .ordersModule .ordersSubPanel .workspaceHeader h3 {font-size:1rem}
+}
+
+.pricingPage .pricingProductDetailsPanel {scroll-margin-top:84px}
+.pricingPage .pricingProductDetailsGrid {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; align-items:end
+}
+.pricingProductDetailsGrid > *, .pricingProductDetailsGrid :is(select,input,.moneyInputWrap) {min-width:0; max-width:100%}
+.priceReview {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:16px 0}
+.priceReview > div {display:grid; align-content:start; gap:4px; padding:14px; background:#edf3e7; border-radius:14px; overflow-wrap:anywhere}
+.priceReview b {font-size:1.35rem}
+.priceReview span {font-size:.875rem}
+.priceReview .priceLoss {background:#fff1e8; color:#913718}
+.productExtras summary {color:#34552d; font-weight:700; cursor:pointer; padding:14px 0}
+@media(max-width:1100px) {
+  .pricingPage .pricingProductDetailsGrid {grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
+}
+@media(max-width:650px) {
+  .pricingProductDetailsGrid > label:first-child {grid-column:1/-1}
+  .pricingProductDetailsGrid :is(input,select) {font-size:16px; min-height:44px; padding-inline:7px}
+  .priceReview {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .priceReview > div {padding:10px}
+  .priceReview > div:first-child {grid-column:1/-1}
+}
+.pricingProductDetailsGrid > label {display:grid; gap:6px; font-size:.85rem; font-weight:700}
+.pricingProductDetailsGrid .moneyInputWrap input {padding-left:26px}
+@media(max-width:650px) {
+  .pricingDirectoryPanel .farmhubWorkspaceActions {display:grid; grid-template-columns:1fr 1fr}
+  .pricingDirectoryPanel .farmhubFilterBar {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+  .pricingDirectoryPanel .farmhubFilterSearch {grid-column:1/-1}
+  .pricingDirectoryPanel .farmhubFilterControl {min-width:0}
+  .pricingDirectoryPanel .farmhubFilterControl select {width:100%; min-width:0; padding-inline:7px}
+}
+
+/* Inventory */
+.stockDirectory {container-type:inline-size; min-width:0}
+.stockDirectory .inventoryDirectoryTableShell {overflow:visible}
+.stockDirectory :is(.inventoryDirectoryTableHeader,.inventoryDirectoryTableRow) {
+  grid-template-columns:minmax(0,1.55fr) minmax(190px,1.3fr) .85fr 1fr 1fr 1fr .8fr 44px;
+  min-width:0; gap:10px; padding:12px; overflow-wrap:anywhere
+}
+.stockName {display:block; background:none; padding:0; border:0; font-size:1rem; color:var(--ink); font-weight:800; text-align:left; overflow-wrap:anywhere; max-width:100%}
+.stockName:hover {text-decoration:underline}
+.stockCount {display:flex; width:fit-content; max-width:100%; align-items:center; text-align:center; gap:8px}
+.stockCount button {flex:none; display:grid; place-items:center; width:36px; height:36px; padding:0; border-radius:12px; background:#edf3e7; color:#34552d; border:1px solid #d4dfca}
+.stockCount button:disabled {opacity:.45; cursor:default}
+.stockCount button:hover:enabled {background:#dce9d4}
+.stockDirectory .inventoryDirectoryTableRow span {overflow-wrap:anywhere}
+@container (max-width: 1000px) {
+  .stockDirectory .inventoryDirectoryTableHeader {display:none}
+  .stockDirectory .inventoryDirectoryTableRow {grid-template-columns:repeat(4,minmax(0,1fr)); align-items:start}
+  .stockDirectory .inventoryDirectoryTableRow > div:not(.inventoryDirectoryItemCell):not(.inventoryDirectoryActionsCell)::before {
+    content:attr(data-label); display:block; font-size:.7rem; font-weight:800; text-transform:uppercase;
+    color:var(--muted); margin-bottom:4px
+  }
+  .stockDirectory .inventoryDirectoryItemCell {grid-column:1/3}
+  .stockDirectory .inventoryDirectoryActionsCell {grid-column:4; grid-row:1; justify-content:flex-end}
+  .stockDirectory [data-label="On hand"] {grid-column:1/3; grid-row:2}
+  .stockDirectory [data-label="Status"] {grid-column:3; grid-row:1}
+  .stockCount button {width:44px; height:44px}
+}
+@container (max-width: 620px) {
+  .stockDirectory .inventoryDirectoryTableRow {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stockDirectory .inventoryDirectoryItemCell {grid-column:1/-1; padding-right:48px; grid-row:1}
+  .stockDirectory .inventoryDirectoryActionsCell {grid-column:2; justify-self:end}
+  .stockDirectory [data-label="Status"] {grid-column:auto; grid-row:auto}
+  .stockDirectory .farmhubFilterBar {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+  .stockDirectory :is(.farmhubFilterSearch,.farmhubFilterControl:last-child) {grid-column:1/-1}
+  .stockDirectory :is(.farmhubFilterControl,select,input) {min-width:0; width:100%; max-width:100%}
+  .stockDirectory select {padding-inline:6px}
+}
+.inventoryModalForm .farmhubFormFieldLabel {align-items:flex-start}
+@media(max-width:640px) {
+  .inventoryModalForm :is(input,select,textarea) {font-size:16px; min-height:44px}
+  .inventoryModalForm {grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
+  .inventoryModalForm .farmhubFormField {min-width:0; justify-content:flex-end}
+  .inventoryModalForm .farmhubFormField:has(select), .inventoryModalForm .farmhubFormField:has(input[type=date]) {grid-column:1/-1}
+  .inventoryModalForm input {min-width:0; padding-inline:7px}
+}
+
+/* Market Prep Planner */
+.marketPrepPage .scrollAnchor {scroll-margin-top:80px}
+.marketPrepPage .moduleHero {margin-bottom:0}
+.marketPrepPage .marketPrepAddProductForm, .prepEdit {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
+.marketPrepPage summary {cursor:pointer; color:#34552d; font-weight:700; padding:10px 0}
+.marketPrepPage :is(.marketPrepSectionGrid,.prepLine,.prepEdit) :is(input:not([type=checkbox]),select,label) {min-width:0; width:100%; max-width:100%}
+.marketPrepPage :is(.marketPrepAddProductForm,.prepEdit,.prepLine) label {display:grid; gap:6px; font-size:.875rem; font-weight:700}
+.prepHint,.prepTarget span,.prepCheck small,.pickupSummary p {color:var(--muted); font-size:.86rem; margin:0 0 10px}
+.prepTotals,.prepReference,.pickupSummary {background:#f2f6ee; padding:12px; border-radius:12px; font-size:.9rem; overflow-wrap:anywhere}
+.prepTotals,.prepReference,.prepProgress {display:flex; gap:8px 18px; align-items:center; flex-wrap:wrap}
+.pickupSummary {margin-bottom:14px}
+.pickupSummary p {margin:5px 0 0}
+.pickupSummary details div {margin:4px 0}
+.pickupSummary details > div {border-top:1px solid var(--border); padding:8px 0}
+.prepProgress {margin:12px 0; font-size:.9rem}
+.prepProgress progress {flex:1; min-width:90px; height:14px; accent-color:#34552d}
+.prepLine {display:grid; grid-template-columns:1.3fr 115px 1.6fr; gap:10px 24px; align-items:center; padding:14px; margin:10px 0; border:1px solid var(--border); border-radius:14px; overflow-wrap:anywhere}
+.prepLine[data-packed=true] {background:#f3f7ef}
+.prepLine details {grid-column:1/-1}
+.prepLine summary {padding:4px 0; font-size:.875rem}
+.prepEdit {margin-top:12px; align-items:end}
+.marketPrepPage .prepLine .prepCheck {display:flex; align-items:center; cursor:pointer; gap:12px; font-size:1rem; min-height:44px}
+.marketPrepPage .prepCheck input[type=checkbox] {width:22px; height:22px; flex:none; accent-color:#34552d}
+.prepCheck small,.prepTarget > span {display:block; margin:4px 0; font-weight:400}
+.prepReference span {margin:0; font-weight:650; color:#34552d}
+.prepTarget .prepReference {padding:0; background:transparent}
+.marketPrepPage .marketPrepSavedPlanList {max-height:290px; overflow:auto}
+@media(max-width:1350px) {
+  .marketPrepPage .marketPrepAddProductForm,.prepEdit {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px) {
+  .prepLine {grid-template-columns:minmax(0,1fr) 100px; gap:10px}
+  .prepTarget {grid-column:1/-1}
+  .marketPrepPage .marketPrepSectionGrid > * {min-width:0}
+  .marketPrepPage :is(select,input:not([type=checkbox])) {font-size:16px; padding-inline:7px}
+  .marketPrepPage .marketPrepPrintPackList .formActions {display:flex; flex-direction:row; flex-wrap:wrap; gap:6px}
+  .marketPrepPage .marketPrepPrintPackList .formActions button {width:auto; padding-inline:10px}
+}
+@media print {
+  .marketPrepPage > .marketPrepNoPrint {display:none !important}
+}
+@page marketPlan {
+  size: auto;
+  margin: 0.45in;
+}
+@media print {
+  body:has(.marketPrepPrintSheet) {page:marketPlan}
+  .app:has(.marketPrepPrintSheet) > :not(main) {display:none !important}
+  .app:has(.marketPrepPrintSheet), .app:has(.marketPrepPrintSheet) .modernMain {
+    display:block !important; margin:0 !important; padding:0 !important; min-height:0 !important;
+    width:100% !important; max-width:none !important; overflow:visible !important
+  }
+  .marketPrepPrintSheet {overflow-wrap:anywhere; font-size:11px !important}
+  .marketPrepPrintSheet h2 {font-size:15px; margin:0 0 8px}
+  .marketPrepPrintSheetHeader p {margin:4px 0}
+  .marketPrepPrintDetailsGrid,.marketPrepPrintSummaryGrid {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px}
+  .marketPrepPrintSheet :is(.marketPrepPrintDetailsGrid,.marketPrepPrintSummaryGrid) span {display:block; color:#43533c}
+  .marketPrepPrintSection:last-child {break-inside:auto}
+  .marketPrepPrintTable {font-size:10px !important; min-width:0 !important}
+  .marketPrepPrintTable tr {break-inside:avoid}
+}
+
+/* Shared row below the module header */
+.moduleShortcuts {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-auto-rows:1fr;
+  gap:10px;
+}
+.moduleShortcuts button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:44px;
+  padding:5px 8px;
+  border:1px solid #bdcfb1;
+  border-radius:14px;
+  background:#e2ecd9;
+  color:#274326;
+  font-size:inherit;
+  font-weight:750;
+  line-height:1.15;
+  text-align:center;
+}
+.moduleShortcuts svg {flex:none}
+.moduleShortcuts strong {font-weight:800; font-variant-numeric:tabular-nums}
+.moduleShortcuts button:hover {background:#d6e6ca; border-color:#8da87b}
+.moduleShortcuts button[aria-pressed=true] {
+  background:#cbdfbc;
+  border-color:#719261;
+  box-shadow:inset 0 0 0 1px #719261;
+}
+.moduleShortcuts button:focus-visible {outline:3px solid #34552d; outline-offset:2px}
+@media(max-width:760px) {
+  .moduleShortcuts {grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px}
+  .moduleShortcuts button {font-size:.875rem; gap:5px; padding-inline:4px}
+}
+@media print {
+  .moduleShortcuts {display:none !important}
+}
+
+.hubStatGrid.catalogStats {grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px}
+.catalogStats .hubStatCard {min-width:0}
+.catalogStats .hubStatText strong {overflow-wrap:anywhere; font-variant-numeric:tabular-nums}
+@media(max-width:800px) {
+  .hubStatGrid.catalogStats {grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:6px}
+}
+@media(max-width:500px) {
+  .catalogStats .hubStatCard {padding:9px; gap:6px}
+  .catalogStats .hubStatIcon {width:28px; height:28px; border-radius:9px}
+  .catalogStats .hubStatIcon svg {width:17px; height:17px}
+  .catalogStats .hubStatText strong {font-size:1rem; margin-right:0}
+}
+
+/* Customer directory and order history */
+.contactDirectory {container-type:inline-size; min-width:0}
+.contactHeading,.orderTimeline > div {display:flex; align-items:center; justify-content:space-between; gap:10px}
+.contactHeading h3 {margin:2px 0}
+.contactFilters {display:grid; grid-template-columns:2fr 1fr 1fr; gap:10px; align-items:end; margin:14px 0}
+.contactFilters .customersSearchBox {margin:0; width:100%; max-width:none}
+.contactFilters :is(label,select,input,div) {min-width:0; max-width:100%}
+.contactRow {display:grid; grid-template-columns:1.35fr 1.55fr 1fr .6fr auto; gap:16px; align-items:center; border-top:1px solid var(--border); padding:12px 4px; font-size:.9rem}
+.contactRow > *, .contactOrders, .customersModalHeader > div {min-width:0; overflow-wrap:anywhere}
+.contactName,.contactHistory {text-align:left; padding:0; background:none; border:none; font-size:inherit; color:#31552b; min-height:44px}
+.contactName strong {font-size:1rem}
+.contactName:hover strong,.contactHistory:hover strong {text-decoration:underline}
+.contactRow small,.contactName span,.contactHeading small,.contactOrders small {display:block; color:var(--muted); margin-top:3px; font-weight:400; font-size:.82rem}
+.contactRow [data-follow="Overdue"] strong {color:#a6351a}
+.contactRow [data-follow="Today"] strong {color:#87540c}
+dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px,calc(100% - 20px)); max-height:calc(100dvh - 24px); overscroll-behavior:contain; scroll-padding-top:100px}
+.customersModal::backdrop {background:rgba(26,35,25,.48); backdrop-filter:blur(5px)}
+.customersModalHeader h3 {margin:3px 0}
+.customersModalHeader button {flex:none}
+.contactOrders {margin:14px 22px 0; padding:12px; border:1px solid #d4dfca; background:#f4f8ef; border-radius:14px; font-size:.9rem}
+.orderTimeline {max-height:175px; overflow:auto; margin-top:8px}
+.orderTimeline > div {border-top:1px solid #d4dfca; padding:9px 4px; align-items:start}
+.orderTimeline > div > strong {white-space:nowrap}
+.customersModalForm :is(input,select,textarea,label) {min-width:0; max-width:100%}
+@container (max-width:850px) {
+  .contactRow {grid-template-columns:1fr 1fr auto; gap:10px}
+  .contactRow .secondaryButton {grid-column:3; grid-row:1}
+  .contactFilters {grid-template-columns:1fr 1fr}
+  .contactFilters .customersSearchBox {grid-column:1/-1}
+}
+@container (max-width:580px) {
+  .contactRow {grid-template-columns:1fr 1fr; align-items:start; gap:9px}
+  .contactRow .secondaryButton {grid-column:2; grid-row:1; justify-self:end; padding:6px 10px; min-height:44px}
+  .contactRow > div:first-of-type {grid-column:1/-1}
+  .contactFilters select {padding-inline:6px; min-height:44px}
+}
+@media(max-width:760px) {
+  .customersModalForm {padding:14px; grid-template-columns:1fr}
+  .customersModalHeader {padding:12px 14px}
+  .contactOrders {margin:12px 14px 0}
+  .customersModalForm :is(input,select,textarea),.contactFilters input {font-size:16px; min-height:44px}
+  .contactOrders .contactHeading {flex-wrap:wrap}
+  .contactOrders button {min-height:44px}
+}
+
+/* Calendar date targets sit behind independent event links. */
+.calendarModule .calendarToolbarActions { display:flex; width:auto; gap:6px; }
+.calendarModule .calendarToolbarActions button { width:38px; padding:0; }
+.calendarModule .calendarDateButton { border:0; background:none; padding:0; color:inherit; text-align:inherit; }
+.calendarDateButton::after { content:""; position:absolute; inset:0; }
+.calendarDay:focus-within { outline:2px solid var(--calendar); outline-offset:1px; }
+.calendarModule .calendarDayEvents { pointer-events:none; grid-template-columns:minmax(0,1fr); }
+.calendarModule .calendarEventDot { position:relative; pointer-events:auto; display:block; }
+.calendarDateCount { display:none; }
+.calendarModule .calendarGrid-day .calendarDay { min-height:130px; }
+.calendarModule .calendarWeekHeader, .calendarModule .calendarGrid-month { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }
+.calendarModule .calendarWeekHeader { text-align:center; }
+.calendarModule .calendarGrid-month .calendarDay { min-height:88px; padding:7px; gap:3px; }
+.calendarModule .calendarGrid-week { grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); }
+.calendarModule .calendarGrid-week .calendarDay { min-height:86px; }
+.calendarModule .calendarSideStack, .calendarModule .calendarMainPanel { min-width:0; overflow-wrap:anywhere; }
+@media(max-width:900px) {
+  .calendarModule .calendarGrid-month, .calendarModule .calendarWeekHeader { gap:3px; }
+  .calendarModule .calendarWeekHeader { font-size:10px; letter-spacing:0; }
+  .calendarModule .calendarGrid-month .calendarDay { min-height:54px; padding:3px 0; align-items:center; border-radius:9px; }
+  .calendarGrid-month .calendarDateButton { display:grid; justify-items:center; }
+  .calendarGrid-month .calendarDateCount { display:block; background:var(--calendar); color:white; font-size:11px; padding:1px 5px; border-radius:10px; }
+  .calendarGrid-month .calendarDayEvents { display:none; }
+  .calendarModule .calendarGrid-week { grid-template-columns:1fr; }
+}
+
+.calendarModule .calendarMainPanel {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:12px 6px;
+}
+.calendarModule .calendarMainPanel .farmhubWorkspaceHeader,
+.calendarModule .calendarMainPanel .farmhubWorkspaceToolbar { margin:0; padding:0; min-width:0; }
+.calendarModule .calendarMainPanel .farmhubWorkspaceBody { grid-column:1/-1; min-width:0; margin:0; padding:0; }
+
+.listsSharedModule .listsGrid { grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr)); gap:12px; }
+.listsSharedModule .listCard { gap:10px; padding:15px; align-content:start; overflow-wrap:anywhere; }
+.listsSharedModule .listCard h3, .listsSharedModule .listCard p { margin:0; }
+.listsSharedModule .listsGrid .permitEmptyState { grid-column:1/-1; }
+.listsSharedModule .listDetailHeader { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-start; }
+.listsSharedModule .listDetailHeader .danger { margin-left:auto; }
+.listsSharedModule .listItemNameButton, .listsSharedModule .listDetailHero { overflow-wrap:anywhere; min-width:0; }
+.listsSharedModule .listAddItemPanel input, .listsSharedModule .permitSearch input { min-width:0; width:100%; }
+.listsSharedModule .listAddItemPanel input:focus-visible { outline:2px solid var(--green); }
+.listsSharedModule .listItem { padding:7px 10px; }
+.listsSharedModule .listItemsPanel { gap:7px; }
+.listsSharedModule button:disabled { opacity:.55; cursor:default; }
+.listsSharedModule .listsFilterBar { display:flex; flex-wrap:wrap; justify-content:space-between; padding:14px 16px; gap:10px; }
+.listsSharedModule .listsFilterBar h3, .listsSharedModule .listsFilterBar p { margin:0; }
+.listsSharedModule .listsFilterBar small { color:var(--muted); font-size:.8rem; font-weight:500; margin-left:6px; }
+.listsSharedModule .listsFilterBar .permitSearch { flex:1 1 220px; max-width:440px; min-width:0; min-height:40px; }
+@media (max-width:440px) {
+  .listsSharedModule .listBackSuffix { display:none; }
+  .listsSharedModule .listDetailHeader .secondaryButton { padding:0 7px; font-size:13px; gap:4px; }
+  .listsSharedModule .listDetailHeader { gap:5px; }
+  .listsSharedModule .listDetailHero, .listsSharedModule .listProgressCard { padding:14px; gap:8px; }
+  .listsSharedModule .listAddItemPanel button { width:100%; justify-content:center; }
+}
+
+.permitGrantModule .permitFilterPanelCompact .permitFilterBar {
+  grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)) !important; padding:0; border:0; box-shadow:none;
+}
+.permitGrantModule :is(.permitFilterBar,.permitModalForm) :is(label,input,select,textarea,.permitSearch) { min-width:0; max-width:100%; }
+.permitGrantModule :is(.permitFilterHeader,.permitRecordsHeader) { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.permitGrantModule .permitRecordsHeader > div { margin-right:auto; }
+.permitGrantModule .permitRecordsPanel { container-type:inline-size; min-width:0; }
+.permitGrantModule .permitTable { min-width:0; }
+.permitGrantModule :is(.permitTableHeader,.permitTableRow) {
+  grid-template-columns:1.5fr 1fr 1.2fr 1fr .8fr 90px 96px 108px 1.2fr 115px; gap:8px;
+}
+.permitGrantModule :is(.permitTableRow,.permitRecordCard,.permitModal) { overflow-wrap:anywhere; }
+.permitGrantModule .permitTableRow > span { min-width:0; }
+.permitGrantModule :is(.permitStatusPill,.permitTypePill,.permitPriorityPill) { white-space:normal; text-align:center; }
+.permitGrantModule .permitRecordCard { background:white; border:1px solid var(--border); border-radius:15px; padding:14px; display:grid; gap:12px; align-content:start; min-width:0; }
+.permitGrantModule :is(.permitRecordCardTop,.permitCardPills,.permitCardActions) { display:flex; gap:7px; align-items:center; flex-wrap:wrap; }
+.permitGrantModule .permitRecordCardTop { justify-content:space-between; }
+.permitGrantModule .permitCardTitle { font-size:1rem; }
+.permitGrantModule .permitRecordCard p { margin:3px 0 0; font-size:.85rem; color:var(--muted); }
+.permitGrantModule .permitCardDetails { display:grid; grid-template-columns:1fr 1fr; gap:9px; font-size:.85rem; }
+.permitGrantModule .permitCardDetails span { display:block; color:var(--muted); font-size:.78rem; }
+.permitGrantModule .permitCardActions { border-top:1px solid var(--border); padding-top:10px; }
+.permitGrantModule .permitSelectedFile button { margin-left:8px; background:none; border:0; text-decoration:underline; cursor:pointer; }
+@container (max-width:1199px) {
+  .permitGrantModule .permitTableDesktopWrap { display:none; }
+  .permitGrantModule .permitMobileCardList { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); }
+}
+@media(max-width:760px) {
+  .permitGrantModule .permitFilterPanelCompact .permitFilterBar { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  .permitGrantModule .permitSearch { grid-column:1/-1; }
+  .permitGrantModule .permitModalForm { grid-template-columns:minmax(0,1fr); }
+  .permitGrantModule .permitModalActions { flex-wrap:wrap; }
+}
+.permitGrantModule .permitDateKind { display:block; font-size:.75rem; margin-top:3px; }
+
+/* Keep the scroll surface inside the frame in record, list and calendar dialogs. */
+.permitModal {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: calc(100dvh - 48px);
+}
+.permitModal > .permitModalHeader { flex: none; }
+.permitModal > :is(.permitModalForm, .calendarEventDetail) {
+  min-height: 0;
+  overflow: auto;
+  margin: 4px 5px 14px 0;
+  padding-block: 14px 8px;
+  --popup-track-inset: 4px;
+}
+
+/* Native scrolling keeps wheel, touch, keyboard and system contrast behavior. */
+:is(.permitModalForm, .calendarEventDetail, .moduleGuideBody, .pricingModalScroll,
+    .inventoryModalForm, .inventoryModal, .customersModal, .ordersEditorModal,
+    .ordersEditorPanel, .dailyOpsModal, .bakingModeModal, .pantryEditModal,
+    .productionCompletionModal, .flowerPromptModal, .dashboardStatPickerModal,
+    .moduleModalCard, .guide-modal, .unsavedChangesModal, .unsavedPrompt, dialog) {
+  overscroll-behavior: contain;
+
+  @media (forced-colors: none) {
+    @supports not selector(::-webkit-scrollbar) {
+      scrollbar-width: thin;
+      scrollbar-color: #788b70 transparent;
+    }
+    &::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+    &::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+    &::-webkit-scrollbar-track {
+      margin: var(--popup-track-inset, 20px);
+      background: transparent;
+    }
+    &::-webkit-scrollbar-thumb {
+      min-height: 36px;
+      border: 3px solid transparent;
+      border-radius: 999px;
+      background: #788b70 padding-box;
+    }
+    &::-webkit-scrollbar-thumb:hover { background-color: #526b47; }
+    &::-webkit-scrollbar-thumb:active { background-color: #38582b; }
+    &::-webkit-scrollbar-corner { background: transparent; }
+  }
+}
+
+@media screen {
+  html:has(.permitModalOverlay, .inventoryModalOverlay, .dailyOpsModalOverlay,
+           .ordersEditorOverlay, .pricingModalOverlay, dialog:modal) {
+    overflow: hidden;
+  }
+}
+
+.plantingSchedulerShared { grid-template-columns:minmax(0,1fr); }
+.plantingSchedulerShared .farmhubRecordList {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));
+  gap:12px;
+  align-items:start;
+}
+.plantingSchedulerShared :is(.farmhubRecordMain,.farmhubRecordTitleBlock,.plantingFormGrid label,input,select,textarea) {
+  min-width:0; max-width:100%; overflow-wrap:anywhere;
+}
+.plantingSchedulerShared .plantingTaskToolbar { justify-content:start; }
+.plantingSchedulerShared .plantingTaskToolbar select { width:100%; }
+.plantingSchedulerShared .plantingPanelToggle button.selected { background:#c9dfba; color:#213e20; box-shadow:inset 0 0 0 1px #779b62; }
+
+.bakingPlannerShared .page { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+.bakingPlannerShared .bakeTools { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.bakeTools > span { display:flex; align-items:center; gap:7px; margin-right:auto; font-size:.84rem; color:var(--muted); }
+.bakingPlannerShared .bakeTools .secondaryButton { border:1px solid var(--border); }
+.bakingPlannerShared .bakeTools [aria-pressed=true] { background:#dcead2; }
+.bakingPlannerShared .bakeLibrary { margin-top:10px; max-height:58vh; overflow:auto; gap:8px; padding:2px 4px; scrollbar-width:thin; scrollbar-color:#788b70 transparent; }
+.bakingPlannerShared .bakeLibrary .recipe-select { flex:none; overflow-wrap:anywhere; }
+.bakingPlannerShared :is(.field,.input-wrap,.text-field,.panel,.card,.grid > *) { min-width:0; max-width:100%; }
+@media(max-width:620px) {
+  .bakeTools > span { width:100%; }
+  .bakeTools button { flex:1; }
+  .bakingPlannerShared .bakeLibrary { max-height:230px; }
+}
+@media print {
+  .bakingPlannerShared .page > :is(.farmhubModuleHero,.catalogStats,.bakeTools) { display:none !important; }
+}
+
+.bakingPlannerShared .farmhubHeroButton, .bakingPlannerShared .bakeTools button {
+  font-size:.84rem; font-weight:850;
+}
+.bakingPlannerShared .farmhubHeroButton.secondaryButton { border:1px solid var(--border); }
+.bakingPlannerShared .bakeLibraryHeading { flex-wrap:wrap; gap:8px; align-items:center; }
+.bakingPlannerShared .bakeLibraryHeading .btn { padding:7px 10px; white-space:nowrap; min-height:34px; }
+.bakingPlannerShared .bakeLibraryHeading h2 { font-size:1.1rem; }
+@page bakingSheet { size:letter landscape; margin:.35in; }
+@media print {
+  body:has(.bakePrintSheet) { page:bakingSheet; }
+  .app:has(.bakePrintSheet) > :not(main), .bakePrintSheet .production-actions { display:none !important; }
+  .app:has(.bakePrintSheet), .app:has(.bakePrintSheet) .modernMain,
+  .bakingPlannerShared:has(.bakePrintSheet), .bakePrintSheet :is(.card,.panel) {
+    display:block !important; margin:0 !important; padding:0 !important;
+    overflow:visible !important; width:100% !important; max-width:none !important;
+    min-height:0 !important; border:0 !important;
+  }
+  .bakingPlannerShared .bakePrintSheet :is(th,td,.pullIngredientButton) {
+    font-size:9pt !important; padding:4px !important; white-space:normal !important;
+  }
+  .bakePrintSheet tr { break-inside:avoid; }
+  .bakingPlannerShared .bakePrintSheet .section-head p { font-size:9pt !important; }
+}
+
+/* The save button shares the toolbar row but sticks within the entire page. */
+@media screen {
+  .bakingPlannerShared { overflow-x:clip; }
+  .bakingPlannerShared .page { grid-template-columns:minmax(0,1fr) auto auto; column-gap:8px; }
+  .bakingPlannerShared .page > :not(.bakeTools) { grid-column:1/-1; }
+  .bakingPlannerShared .bakeTools { display:contents; }
+  .bakingPlannerShared .bakeTools > * { align-self:center; }
+  .bakingPlannerShared .bakeSave.dirtySaveButton {
+    position:sticky;
+    top:12px;
+    z-index:20;
+    white-space:nowrap;
+  }
+  .bakingPlannerShared .bakeSave.dirtySaveButton:hover { background:#92400e !important; }
+  .bakingPlannerShared :is(input,textarea,select) { scroll-margin-top:126px; }
+}
+@media screen and (max-width:1050px) {
+  .bakingPlannerShared .bakeSave.dirtySaveButton { top:72px; }
+}
+@media screen and (max-width:620px) {
+  .bakingPlannerShared .page { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .bakingPlannerShared .bakeTools > span { grid-column:1/-1; }
+  .bakingPlannerShared .bakeTools button { width:100%; padding-inline:6px; justify-content:center; }
+}
+
+/* Spice Kitchen */
+.spicePage .spiceKitchenFlowGrid { display:block; }
+.spicePage .scrollAnchor[hidden] { display:none !important; }
+.spicePage .spiceLibraryPanel .farmhubWorkspaceHeader { padding-right:0; }
+.spicePage .spiceLibraryPanel .farmhubWorkspaceToolbar { position:static; width:100%; }
+.spicePage .recipeLibraryHeaderTools { display:flex; align-items:end; flex-wrap:wrap; gap:12px; justify-content:space-between; width:100%; }
+.spicePage :is(label,input,select,textarea,form,.savedItem > div) { min-width:0; max-width:100%; }
+.spicePage :is(.spiceRecipeLibraryTall,.spiceExpandableList) { max-height:55vh; scrollbar-color:#819775 transparent; scrollbar-width:thin; }
+.spicePage .savedItem { flex-wrap:wrap; overflow-wrap:anywhere; }
+:is(.spicePage, .preservedFoodsPage, .apothecaryModule, .flowerStudioModule, .butcherBoardModule) .formActions:has(> .dirtySaveButton) {
+  position:sticky; bottom:12px; z-index:4; width:fit-content; max-width:100%;
+  background:white; border-radius:24px; padding:4px; box-shadow:0 4px 16px #26372124;
+}
+:is(.spicePage, .preservedFoodsPage, .apothecaryModule, .flowerStudioModule, .butcherBoardModule) .primaryButton.dirtySaveButton { background:#a84b08 !important; color:white; }
+:is(.spicePage, .preservedFoodsPage, .apothecaryModule, .flowerStudioModule, .butcherBoardModule) .primaryButton.dirtySaveButton:hover { background:#873b06 !important; }
+.spicePage .recipeLibraryHeaderTools input[type=search] { flex:1 1 240px; width:auto; }
+.spicePage .savedItem .itemActions button.secondaryButton {
+  display:inline-flex; width:auto; align-items:center; gap:5px; padding:0 10px; white-space:nowrap;
+}
+
+/* Expanded pantry and recipe details share a label column within each group. */
+.spiceDetailPanel {
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(min(100%, max(22rem, 45%)), 1fr));
+  gap:8px 24px;
+  padding:12px;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+.spiceDetailPanel > .fullSpan { grid-column:1 / -1; }
+.spiceDetailPanel > div:not(.recipePartsList),
+.recipePartsRow {
+  display:grid;
+  grid-template-columns:min(44%, 10rem) minmax(0, 1fr);
+  column-gap:16px;
+  align-items:start;
+  overflow-wrap:anywhere;
+}
+.recipePartsList {
+  margin-top:4px;
+  padding-top:10px;
+  border-top:1px solid var(--border);
+  display:grid;
+  gap:6px;
+}
+.recipePartsList > strong { margin-bottom:2px; color:var(--muted); }
+.recipePartsRow { font-variant-numeric:tabular-nums; }
+.recipePartsRow .savedItemLink { white-space:normal; text-align:left; overflow-wrap:anywhere; }
+
+.preservedFoodsPage .preservedFoodsLayout { display:block; }
+.preservedFoodsPage .scrollAnchor[hidden] { display:none !important; }
+.preservedFoodsPage :is(form, label, input, select, textarea, .savedItem > div, .preservedSubPanel) {
+  min-width:0;
+  max-width:100%;
+}
+.preservedFoodsPage :is(.savedItem, .workspaceHeader) { flex-wrap:wrap; gap:10px; overflow-wrap:anywhere; }
+.preservedFoodsPage :is(.preservedIngredientList, .recipeLibrary, .preservedBatchList) {
+  max-height:55vh;
+  scrollbar-width:thin;
+  scrollbar-color:#819775 transparent;
+}
+.preservedFoodsPage .workspaceHeader a { color:var(--green); font-size:.875rem; }
+@media (max-width: 680px) {
+  .preservedFoodsPage .compactFormGrid { grid-template-columns:minmax(0,1fr); }
+  .preservedFoodsPage :is(.recipeLibraryHeaderTools, .compactSearch) { width:100%; min-width:0; }
+}
+@media (min-width: 901px) {
+  :is(.preservedRecipeLine, .preservedPackageLine) > label > span {
+    position:absolute;
+    width:1px;
+    height:1px;
+    overflow:hidden;
+    clip-path:inset(50%);
+  }
+}
+
+/* Farm Apothecary batch editor */
+.apothecaryModule .apothecaryEditorPanel { grid-template-columns:minmax(0,1fr); overflow:visible; }
+.apothecaryModule [hidden] { display:none !important; }
+.apothecaryModule :is(.workspaceHeader,.apothecaryHeaderActions) { flex-wrap:wrap; gap:10px; }
+.apothecaryModule :is(.workspaceHeader > div,.apothecarySelectPanel,.apothecarySavedItem > div,label,input,select,textarea) { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.apothecaryModule .apothecarySavedList { max-height:55vh; scrollbar-width:thin; scrollbar-color:#819775 transparent; }
+.apothecaryModule .savedItemLink { text-align:left; white-space:normal; overflow-wrap:anywhere; }
+.apothecaryModule .compactSearch { width:min(100%,420px); min-width:0; }
+.apothecaryModule .apothecaryTableWrap { container-type:inline-size; }
+.apothecaryModule .apothecaryTableRow label { display:grid; gap:5px; font-weight:700; font-size:.8rem; }
+.apothecaryModule .apothecaryLogGrid { overflow-wrap:anywhere; }
+@container (min-width: 1010px) {
+  .apothecaryIngredientTable :is(.apothecaryTableHeader,.apothecaryTableRow) {
+    grid-template-columns:145px 174px minmax(140px,1fr) 80px 85px 90px 135px 42px;
+  }
+  .apothecaryProductTable :is(.apothecaryTableHeader,.apothecaryTableRow) {
+    grid-template-columns:minmax(145px,1fr) 72px 92px 154px 106px 90px 100px 98px 42px;
+  }
+  .apothecaryTableRow label > span, .apothecaryCostLabel {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+  }
+}
+@container (max-width: 1009.99px) {
+  .apothecaryModule .apothecaryEditableTable { min-width:0; }
+  .apothecaryModule .apothecaryTableHeader { display:none; }
+  .apothecaryModule .apothecaryTableRow {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    align-items:end; padding:12px; gap:12px;
+  }
+  .apothecaryModule .apothecaryTableRow:nth-child(odd) { background:var(--apothecary-soft); }
+  .apothecaryModule .apothecaryTableRow .iconButton { justify-self:end; }
+}
+@container (min-width: 680px) and (max-width: 1009.99px) {
+  .apothecaryModule .apothecaryTableRow { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .apothecaryModule .apothecaryEventTable .apothecaryTableRow { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@container (max-width: 359px) {
+  .apothecaryModule .apothecaryTableRow { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:760px) {
+  .apothecaryModule .apothecaryEditorPanel { padding:10px; }
+  .apothecaryModule .apothecarySubPanel { padding:10px; }
+  .apothecaryModule .apothecarySubPanel .workspaceHeader { flex-direction:column; align-items:stretch; }
+}
+
+/* Flower Studio */
+.flowerStudioModule .flowerStudioLayout { display:block; }
+.flowerStudioModule [hidden] { display:none !important; }
+.flowerSupplyTabs { display:flex; flex-wrap:wrap; gap:8px; }
+.flowerSupplyTabs button[aria-pressed=true] { background:var(--green); color:white; }
+.flowerStudioModule :is(.workspaceHeader,.recipeLineHeader) { flex-wrap:wrap; }
+.flowerStudioModule :is(.workspacePanel,.flowerSubPanel,label,input,select,textarea,.savedList,.savedItem) {
+  min-width:0; max-width:100%; overflow-wrap:anywhere;
+}
+.flowerStudioModule .compactSearch { margin:0; width:min(100%,360px); min-width:0; }
+.flowerStudioModule .compactSearch input {
+  background:transparent; min-height:0; height:100%; border:none; padding:0; box-shadow:none;
+}
+.flowerStudioModule .compactSearch:focus-within {
+  border-color:var(--green); box-shadow:0 0 0 3px rgba(56,86,43,.14);
+}
+.flowerStudioModule .savedItemLink { text-align:left; white-space:normal; overflow-wrap:anywhere; }
+.flowerStudioModule .compactSavedList {
+  max-height:55vh; scrollbar-width:thin; scrollbar-color:#819775 transparent;
+}
+.flowerStudioModule .arrangementLibraryList.compactSavedList { margin-top:0 !important; padding-top:0 !important; }
+.flowerStudioModule .flowerRecords .savedItem.compactSavedItem { grid-template-columns:minmax(0,1fr) auto !important; }
+.flowerStudioModule .compactFormGrid > .formActions:has(.dirtySaveButton) {
+  position:sticky !important; border:0 !important; padding:4px !important;
+  flex-direction:row !important; flex-wrap:wrap; justify-content:center !important; border-radius:18px;
+}
+@media (max-width:760px) {
+  .flowerStudioModule .compactPanel { padding:12px; }
+  .flowerStudioModule .savedList .savedItem.compactSavedItem { grid-template-columns:auto minmax(0,1fr) !important; gap:10px !important; }
+  .flowerStudioModule .savedItem .itemActions { grid-column:1/-1; }
+  .flowerStudioModule .flowerRecords .savedItem.compactSavedItem { grid-template-columns:minmax(0,1fr) !important; }
+  .flowerStudioModule .batchTotals.flowerTotals { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .flowerStudioModule .formActions.fullSpan button { width:auto !important; }
+}
+.flowerStudioModule .savedItem .itemActions button.flowerCalculate {
+  display:inline-flex; width:auto; align-items:center; gap:5px; padding:0 10px; white-space:nowrap;
+}
+
+/* Butcher Board */
+.butcherBoardModule .batchWorkspace,
+.butcherBoardModule .batchWorkspace :is(.farmhubFormField, .farmhubWorkspaceTitleBlock, .farmhubFilterSearch, .farmhubRecordMain) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.butcherBoardModule .batchSave { margin:0; padding:0; border:0; justify-self:end; }
+.butcherBoardModule .farmhubRecordMeta b { margin-right: 5px; }
+.butcherBoardModule .farmhubFilterSearch input[type="search"] {
+  min-width:0; min-height:0; height:100%; padding:0; background:transparent; border:0; box-shadow:none;
+}
+.butcherBoardModule .farmhubFilterSearch:focus-within { outline:2px solid #618355; }
+.butcherBoardModule .butcherBoardProductList { container-type:inline-size; }
+@container (max-width: 1070px) {
+  .butcherBoardModule .butcherBoardProductRow { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@container (max-width: 570px) {
+  .butcherBoardModule .butcherBoardProductRow { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .butcherBoardModule .butcherBoardProductRow > :first-child { grid-column:1/-1; }
+}
+@media(max-width: 720px) {
+  .butcherBoardModule .farmhubWorkspaceHeader, .butcherBoardModule .farmhubRecordTitleRow { flex-wrap:wrap; }
+  .butcherBoardModule .farmhubWorkspaceActions { flex-wrap:wrap; justify-content:flex-start; }
+  .butcherBoardModule .farmhubFilterBar { display:grid; grid-template-columns:minmax(0,1fr); }
+  .butcherBoardModule .farmhubFilterControl { min-width:0; width:100%; }
+  .butcherBoardModule .hubStatGrid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+}
+
+/* Herd Tracker directories and record editors */
+.herdTrackerModule :is(.herdWorkspaceGrid > *, .farmhubRecordMain, .farmhubFilterSearch, .farmhubFormField, .farmhubWorkspaceTitleBlock) {
+  min-width:0; overflow-wrap:anywhere;
+}
+.herdTrackerModule .farmhubRecordMeta b { margin-right:5px; }
+.herdTrackerModule .farmhubFilterSearch input[type="search"] {
+  min-width:0; height:100%; min-height:0; background:transparent; border:0; box-shadow:none; padding:0;
+}
+.herdTrackerModule .farmhubFilterSearch:focus-within { outline:2px solid #618355; }
+.herdTrackerModule :is(.herdEditorActions,.herdEventActions):has(.farmhubSaveButton-dirty,.dirtySaveButton) {
+  position:sticky; bottom:12px; z-index:4; padding:4px; background:white;
+  width:fit-content; max-width:100%; border-radius:22px; box-shadow:0 4px 16px #26372124;
+}
+.herdTrackerModule .primaryButton:is(.farmhubSaveButton-dirty,.dirtySaveButton) { background:#a84b08 !important; color:white; }
+@media(max-width:1350px) {
+  .herdTrackerModule .herdWorkspaceGrid { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:760px) {
+  .herdTrackerModule :is(.farmhubWorkspaceHeader,.farmhubRecordTitleRow,.farmhubWorkspaceActions) { flex-wrap:wrap; }
+  .herdTrackerModule .farmhubFilterBar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .herdTrackerModule .farmhubFilterSearch { grid-column:1/-1; }
+  .herdTrackerModule .farmhubFilterControl { width:100%; min-width:0; }
+  .herdTrackerModule .herdStatGrid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  .herdTrackerModule .herdStatGrid > :last-child { grid-column:1/-1; }
+  .herdTrackerModule .compactFormGrid { grid-template-columns:minmax(0,1fr) !important; }
+}
+.herdTrackerModule .herdEventForm { scroll-margin-top:96px; }
+@media(min-width:1351px) {
+  .herdTrackerModule .farmhubWorkspaceActions:has(.herdJump) { display:none; }
+}
+
+.legacyImport { margin-bottom:16px; }
+.legacyImport button { margin:4px 8px 4px 0; }
+.cloudNotice { position:sticky; top:8px; z-index:10; background:#fff5df; color:#783e10; padding:12px; border-radius:12px; }
+
+.permitGrantModule .permitUpload {
+  display:grid; gap:10px; padding:14px; border:1px solid var(--border);
+  border-radius:14px; background:var(--surface-soft,#fafaf6); min-width:0;
+}
+.permitGrantModule .permitUpload small { color:var(--muted); font-weight:400; }
+.permitGrantModule .permitUpload [role="alert"] { color:#9c341b; }
+.permitGrantModule .permitUpload label.secondaryButton {
+  display:inline-flex; position:relative; align-items:center; justify-self:start;
+  flex-direction:row; cursor:pointer; overflow:hidden;
+}
+.permitGrantModule .permitUpload label:focus-within { outline:2px solid #52784c; }
+.permitGrantModule .permitUpload input[type=file] { position:absolute; inset:0; opacity:0; width:100%; cursor:pointer; }
+.permitGrantModule .permitFileLinks { display:grid; gap:7px; min-width:0; overflow-wrap:anywhere; }
+.permitGrantModule .permitFileLinks :is(button,a) {
+  padding:0; border:0; background:none; text-align:left; color:#36592e; font:inherit;
+  font-weight:700; text-decoration:underline; text-underline-offset:3px; cursor:pointer; overflow-wrap:anywhere;
+}
+.permitGrantModule .permitFileLinks svg { vertical-align:middle; margin-right:5px; }
+
+.permitViewer {
+  width: min(960px, 95vw);
+  height: 90dvh;
+  margin: auto;
+  padding: 0;
+  border: none;
+  border-radius: 18px;
+  overflow: hidden;
+  color: #20351e;
+  background: white;
+}
+.permitViewer[open] { display: flex; flex-direction: column; }
+.permitViewer::backdrop { background: #16271599; backdrop-filter: blur(4px); }
+.permitViewerBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.permitViewerBar strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.permitViewerBar a { color: #34572c; font-weight: 700; padding: 8px 0; }
+.permitViewer button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 10px;
+  border: 1px solid #d4dccc;
+  border-radius: 24px;
+  background: white;
+  color: #34572c;
+  cursor: pointer;
+}
+.permitViewerBody { flex: 1; min-height: 0; display: grid; place-items: center; background: #f3f5ef; }
+.permitViewerBody :is(img, iframe) { width: 100%; height: 100%; min-height: 0; border: none; object-fit: contain; }
+.permitViewerBody :is(span, div) { padding: 20px; text-align: center; }
+.permitViewerBody button { margin: 12px auto 0; }
+
+.modernNavLink .previewEye { margin-left: auto; opacity: .72; flex-shrink: 0; }
+.toolPreview .previewOffer { padding: clamp(16px, 2vw, 26px); }
+.previewOffer h3 { margin: 6px 0 8px; display: flex; gap: 8px; align-items: center; }
+.previewOffer p:not(.eyebrow) { margin: 6px 0; line-height: 1.5; color: #52634c; }
+.previewOffer, .previewLinks { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.previewLinks { justify-content: flex-start; }
+@media (max-width: 680px) {
+  .previewLinks > a { width: 100%; }
+}
+.previewPrices { display: flex; flex-wrap: wrap; gap: 6px 20px; list-style: none; margin: 12px 0 0; padding: 0; font-size: .9rem; }
+.previewPrices b { margin-right: 4px; }
+@media (max-width: 680px) {
+  .previewPrices { display: grid; }
+  .previewPrices b { display: inline-block; width: 4.5rem; }
+}
+
+/* Signed-in sidebar card */
+.modernSidebar .desktopAccountCard.sidebarAccountCard {
+  display: flex; flex-direction: column; gap: 9px; overflow: hidden;
+  padding: 13px 11px 0 !important; border-radius: 16px !important;
+  background: #fff; border: 1px solid #dce4d4; box-shadow: 0 4px 14px #29421e0a;
+}
+.sidebarIdentity { display: flex; gap: 10px; align-items: center; }
+.sidebarIdentity > :is(img,span) {
+  width: 40px; height: 40px; flex: none; border-radius: 50%; object-fit: cover;
+  display: grid; place-items: center; background: #36572d; color: white; font-weight: 800;
+  box-shadow: 0 0 0 2px #edf2e8;
+}
+.sidebarIdentity > div { min-width: 0; display: grid; gap: 5px; }
+.sidebarIdentity strong { font-size: .95rem; line-height: 1.2; overflow-wrap: anywhere; }
+.sidebarAccountCard .sidebarIdentity .accountStatusPill {
+  width: fit-content !important; max-width: 100%; white-space: normal;
+  padding: 4px 8px !important; margin: 0 !important; font-size: 11px !important; line-height: 1.2;
+}
+.modernSidebar .sidebarAccountCard .sidebarEmail {
+  font-size: 12px; color: #576350; line-height: 1.4; overflow-wrap: anywhere; margin: 0;
+}
+.modernSidebar .sidebarAccountCard .sidebarAccountActions {
+  display: flex; margin: 2px -11px 0; gap: 0; border-top: 1px solid #dce4d4; background: #f5f8f1;
+}
+.modernSidebar .sidebarAccountActions .sidebarAccountButton {
+  flex: 1; gap: 5px; min-height: 39px !important; padding: 5px 2px !important;
+  margin: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none;
+  background: transparent; color: #36572d; font-size: 12px !important;
+}
+.modernSidebar .sidebarAccountActions .sidebarAccountButton + .sidebarAccountButton { border-left: 1px solid #dce4d4 !important; }
+.modernSidebar .sidebarAccountActions .sidebarAccountButton:hover { background: #e3edd9; }
+.sidebarAccountActions .sidebarAccountButton:focus-visible { outline: 2px solid #36572d; outline-offset: -3px; }
+
+.thermalTest { display: grid; gap: 10px; padding: 14px; background: #f4f8ef; border: 1px solid #d6e4ca; border-radius: 14px; grid-template-columns: minmax(0,1fr); }
+.thermalTest label { display: grid; gap: 6px; min-width: 0; }
+.thermalTest select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.thermalTest .secondaryButton, .thermalPreview .thermalPreviewTest { background: #e2ecd9; color: #294d20; border-color: #aac299; min-height: 42px; }
+.thermalPreview .thermalPreviewTest { display: flex; margin: 0 auto 14px; }
+.thermalPrintNote [role=alert] { color: #943717; }
+
+.tourBanner { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:16px; margin-bottom:14px; }
+.tourBanner > div { flex:1 1 320px; line-height:1.6; }
+.tourLayout { display:grid; grid-template-columns:minmax(245px,28%) minmax(0,1fr); align-items:center; gap:clamp(18px,3vw,46px); padding:clamp(16px,2vw,34px); }
+.tourLayout h1 { margin:10px 0 22px; font:700 clamp(30px,3vw,52px)/1.08 Georgia,serif; letter-spacing:-.035em; }
+.tourLayout p[aria-live] { line-height:1.6; color:#475643; margin:16px 0 0; min-height:4.8em; }
+.tourSteps { display:grid; gap:8px; }
+.tourSteps button,.tourScreen span { display:flex; align-items:center; gap:10px; font:inherit; font-weight:750; color:#27422a; background:#fafbf6; border:1px solid #dce4d2; padding:10px 14px; border-radius:14px; text-align:left; cursor:pointer; }
+.tourSteps span { background:white; border-radius:50%; width:28px; height:28px; display:grid; place-items:center; flex:none; }
+.tourSteps button:hover,.tourSteps button[aria-pressed=true] { background:#e0ebd5; border-color:#789c64; }
+.tourSteps button[aria-pressed=true] span,.tourScreen span { background:#325532; color:white; }
+.tourScreen { display:block; overflow:hidden; width:100%; padding:0; position:relative; border:1px solid #dedfd7; border-radius:16px; box-shadow:0 10px 35px #19341c14; cursor:zoom-in; }
+.tourScreen img { width:100%; height:auto; display:block; }
+.tourScreen span { position:absolute; bottom:10px; right:10px; padding:8px 13px; font-size:13px; border-radius:28px; }
+.tourZoom { margin:auto; padding:0; width:min(96vw,1400px); max-height:92dvh; border:none; border-radius:20px; overflow:hidden; }
+.tourZoom::backdrop { background:#132815aa; }
+.tourZoom > div { display:flex; align-items:center; justify-content:space-between; padding:12px 18px; }
+.tourZoom section { max-height:calc(92dvh - 76px); overflow:auto; scrollbar-width:thin; }
+.tourZoom img { width:100%; min-width:1050px; display:block; max-width:none; }
+body:has(.tourZoom[open]) { overflow:hidden; }
+@media(max-width:1050px) {
+  .tourLayout { grid-template-columns:minmax(0,1fr); }
+  .tourSteps { grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); }
+  .tourLayout p[aria-live] { min-height:0; }
 }

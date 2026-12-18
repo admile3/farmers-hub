@@ -1,3 +1,4 @@
+import DailyOperationsTag from "../components/DailyOperationsTag.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Barcode,
@@ -71,47 +72,6 @@ function formatDateTime(value) {
     hour: "numeric",
     minute: "2-digit"
   });
-}
-
-function code39Bars(text) {
-  const patterns = {
-    "0": "nnnwwnwnn", "1": "wnnwnnnnw", "2": "nnwwnnnnw", "3": "wnwwnnnnn",
-    "4": "nnnwwnnnw", "5": "wnnwwnnnn", "6": "nnwwwnnnn", "7": "nnnwnnwnw",
-    "8": "wnnwnnwnn", "9": "nnwwnnwnn", A: "wnnnnwnnw", B: "nnwnnwnnw",
-    C: "wnwnnwnnn", D: "nnnnwwnnw", E: "wnnnwwnnn", F: "nnwnwwnnn",
-    G: "nnnnnwwnw", H: "wnnnnwwnn", I: "nnwnnwwnn", J: "nnnnwwwnn",
-    K: "wnnnnnnww", L: "nnwnnnnww", M: "wnwnnnnwn", N: "nnnnwnnww",
-    O: "wnnnwnnwn", P: "nnwnwnnwn", Q: "nnnnnnwww", R: "wnnnnnwwn",
-    S: "nnwnnnwwn", T: "nnnnwnwwn", U: "wwnnnnnnw", V: "nwwnnnnnw",
-    W: "wwwnnnnnn", X: "nwnnwnnnw", Y: "wwnnwnnnn", Z: "nwwnwnnnn",
-    "-": "nwnnnnwnw", ".": "wwnnnnwnn", " ": "nwwnnnwnn", "$": "nwnwnwnnn",
-    "/": "nwnwnnnwn", "+": "nwnnnwnwn", "%": "nnnwnwnwn", "*": "nwnnwnwnn"
-  };
-  const safe = String(text || "").toUpperCase().replace(/[^0-9A-Z. $/+%-]/g, "-");
-  const encoded = `*${safe}*`;
-  const bars = [];
-  let x = 0;
-  [...encoded].forEach((char, charIndex) => {
-    const pattern = patterns[char] || patterns["-"];
-    [...pattern].forEach((widthType, index) => {
-      const width = widthType === "w" ? 3 : 1;
-      if (index % 2 === 0) bars.push({ x, width });
-      x += width;
-    });
-    if (charIndex < encoded.length - 1) x += 1;
-  });
-  return { bars, width: x };
-}
-
-function BarcodeGraphic({ value, height = 54 }) {
-  const { bars, width } = code39Bars(value);
-  return (
-    <svg className="dailyOpsBarcodeSvg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Barcode ${value}`}>
-      {bars.map((bar, index) => (
-        <rect key={`${bar.x}-${index}`} x={bar.x} y="0" width={bar.width} height={height} />
-      ))}
-    </svg>
-  );
 }
 
 export default function DailyOperationsReorder() {
@@ -273,7 +233,6 @@ export default function DailyOperationsReorder() {
 
   function printTag(item) {
     setPrintItem({ ...item, type: "reorder" });
-    window.setTimeout(() => window.print(), 100);
   }
 
   return (
@@ -349,7 +308,7 @@ export default function DailyOperationsReorder() {
             <label htmlFor="dailyOpsReorderScan">Ready to scan</label>
             <input id="dailyOpsReorderScan" ref={scanRef} value={scanValue} onChange={(event) => setScanValue(event.target.value)} autoComplete="off" placeholder="Scan re-order tag or type code" />
             <button className="primaryButton" type="submit">Add to Re-Order List</button>
-            <p>If the item is already waiting to be ordered, Farmers Hub will leave the existing request in place instead of creating a duplicate.</p>
+            <p>If the item is already waiting to be ordered, Market Vendor Toolkit will leave the existing request in place instead of creating a duplicate.</p>
           </form>
         </WorkspacePanel>
       ) : null}
@@ -429,11 +388,8 @@ export default function DailyOperationsReorder() {
         </div>
       ) : null}
 
-      {printItem ? (
-        <div className="dailyOpsPrintTag" aria-hidden="true"><strong>{printItem.name}</strong><span>SCAN TO RE-ORDER</span><BarcodeGraphic value={printItem.barcode} /><code>{printItem.barcode}</code></div>
-      ) : null}
-
-      <ConfirmDialog
+      {printItem && <DailyOperationsTag item={printItem} onClear={setPrintItem} />}
+    <ConfirmDialog
         open={Boolean(confirmDelete)}
         title={confirmDelete?.type === "request" ? "Remove from re-order list?" : "Remove this item?"}
         message={confirmDelete?.type === "request" ? "This removes the item from the current re-order list without marking it as ordered. The reusable tag will remain available for future use." : confirmDelete?.type === "item" ? "This removes the reusable re-order tag record." : "This removes this re-order request from history."}

@@ -1,16 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
+import { getOrders } from "../services/orderService.js";
+import { customerHistory, followUpStatus, isWholesale } from "../lib/customerDirectory.js";
+import { localDateKey } from "../lib/routines.js";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   CalendarClock,
   CircleHelp,
   Mail,
   MessageSquare,
-  Pencil,
+  ClipboardList,
   Phone,
   Plus,
   Search,
   Star,
-  Trash2,
   UserRound,
   Users,
   X
@@ -44,9 +47,6 @@ const CUSTOMER_STATUSES = ["Lead", "Active", "Follow-up", "Inactive"];
 
 const CONTACT_METHODS = ["Email", "Phone", "Text", "In person", "Social media", "Other"];
 
-const CUSTOMER_TABLE_COLUMNS =
-  "minmax(210px, 1.25fr) minmax(210px, 1fr) minmax(110px, 0.55fr) minmax(190px, 1fr) minmax(130px, 0.7fr) minmax(190px, 1fr) 96px";
-
 function blankCustomer() {
   return {
     id: "",
@@ -69,14 +69,10 @@ function normalize(value) {
   return String(value || "").toLowerCase().trim();
 }
 
-function slugify(value) {
-  return normalize(value).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-}
-
 function formatDate(value) {
   if (!value) return "Not set";
 
-  const date = value?.toDate ? value.toDate() : new Date(value);
+  const date = value?.toDate ? value.toDate() : new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value + "T12:00:00" : value);
   if (Number.isNaN(date.getTime())) return "Not set";
 
   return date.toLocaleDateString("en-US", {
@@ -86,35 +82,16 @@ function formatDate(value) {
   });
 }
 
-function isUpcomingFollowUp(value) {
-  if (!value) return false;
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const target = new Date(value);
-  if (Number.isNaN(target.getTime())) return false;
-  target.setHours(0, 0, 0, 0);
-
-  const diffDays = Math.ceil((target.getTime() - today.getTime()) / 86400000);
-  return diffDays >= 0 && diffDays <= 14;
-}
-
-function isPastDueFollowUp(value) {
-  if (!value) return false;
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const target = new Date(value);
-  if (Number.isNaN(target.getTime())) return false;
-  target.setHours(0, 0, 0, 0);
-
-  return target.getTime() < today.getTime();
-}
-
 export default function Customers() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const dialog = useRef(null);
+  const [today, setToday] = useState(localDateKey);
+  const [view, setView] = useState("All customers");
+  const [history, setHistory] = useState(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [formError, setFormError] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -126,6 +103,18 @@ export default function Customers() {
   const [form, setForm] = useState(blankCustomer());
   const [saving, setSaving] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+
+  useEffect(() => {
+    const timer = setInterval(() => setToday(localDateKey()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const modal = dialog.current;
+    modal.showModal();
+    return () => modal.close();
+  }, [modalOpen]);
 
   useEffect(() => {
     loadCustomers();
@@ -149,24 +138,23 @@ export default function Customers() {
     if (match) openCustomer(match);
   }, [searchParams, customers]);
 
-  useEffect(() => {
-    const guideHidden = localStorage.getItem("hideModuleGuide_customers") === "true";
-
-    if (!guideHidden) {
-      setShowGuide(true);
-    }
-  }, []);
 
   async function loadCustomers() {
     if (!user) return;
 
     setLoading(true);
     try {
-      const records = await getCustomers(user.uid);
+      const [records, orders] = await Promise.all([
+        getCustomers(user.uid),
+        getOrders(user.uid).catch(() => null)
+      ]);
+      setLoadFailed(false);
+      setHistory(orders ? customerHistory(orders) : null);
       setCustomers(Array.isArray(records) ? records : []);
     } catch (error) {
       console.error("Could not load customers:", error);
-      setStatusMessage("Could not load customers.");
+      setLoadFailed(true);
+      setHistory(null);
     } finally {
       setLoading(false);
     }
@@ -175,7 +163,7 @@ export default function Customers() {
   function openNewCustomer() {
     setForm(blankCustomer());
     setModalOpen(true);
-    setSearchParams({});
+    if (searchParams.has("customer")) setSearchParams({}, { replace: true });
   }
 
   function openCustomer(customer) {
@@ -183,13 +171,21 @@ export default function Customers() {
     setModalOpen(true);
   }
 
+  function requestClose() {
+    if (saving || (dirty && !window.confirm("Discard unsaved customer changes?"))) return;
+    closeModal();
+  }
+
   function closeModal() {
+    setDirty(false);
+    setFormError("");
     setForm(blankCustomer());
     setModalOpen(false);
-    setSearchParams({});
+    if (searchParams.has("customer")) setSearchParams({}, { replace: true });
   }
 
   function updateField(field, value) {
+    setDirty(true);
     setForm((current) => ({
       ...current,
       [field]: value
@@ -198,17 +194,18 @@ export default function Customers() {
 
   async function handleSave(event) {
     event.preventDefault();
-    if (!user) return;
-
+    if (!user || saving) return;
+    if (!form.name.trim()) return setFormError("Enter a customer name.");
+    setFormError("");
     setSaving(true);
     try {
-      await saveCustomer(user.uid, form);
+      await saveCustomer(user.uid, { ...form, name: form.name.trim() });
       await loadCustomers();
       closeModal();
       setStatusMessage("Customer saved.");
     } catch (error) {
       console.error("Could not save customer:", error);
-      setStatusMessage("Could not save customer.");
+      setFormError("Could not save customer. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -219,6 +216,7 @@ export default function Customers() {
 
     const confirmed = window.confirm(`Delete ${customer.name || "this customer"}?`);
     if (!confirmed) return;
+    setSaving(true);
 
     try {
       await deleteCustomer(user.uid, customer.id);
@@ -227,7 +225,9 @@ export default function Customers() {
       setStatusMessage("Customer deleted.");
     } catch (error) {
       console.error("Could not delete customer:", error);
-      setStatusMessage("Could not delete customer.");
+      setFormError("Could not delete customer.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -235,6 +235,9 @@ export default function Customers() {
     const search = normalize(queryText);
 
     return customers.filter((customer) => {
+      if (view === "Follow-ups" && !followUpStatus(customer.followUpDate, today)) return false;
+      if (view === "Wholesale" && !isWholesale(customer)) return false;
+      if (view === "Open orders" && !history?.get(customer.id)?.open) return false;
       const matchesSearch = search
         ? [
             customer.name,
@@ -256,28 +259,17 @@ export default function Customers() {
         statusFilter === "All statuses" || customer.status === statusFilter;
 
       return matchesSearch && matchesType && matchesStatus;
-    });
-  }, [customers, queryText, typeFilter, statusFilter]);
+    }).sort((a, b) => view === "Follow-ups" ? a.followUpDate.localeCompare(b.followUpDate) : 0);
+  }, [customers, queryText, typeFilter, statusFilter, view, history, today]);
 
   const stats = useMemo(() => {
     const activeCount = customers.filter((customer) => customer.status === "Active").length;
-    const followUps = customers.filter(
-      (customer) =>
-        isUpcomingFollowUp(customer.followUpDate) ||
-        isPastDueFollowUp(customer.followUpDate)
-    ).length;
-    const wholesaleCount = customers.filter((customer) =>
-      ["Wholesale buyer", "Restaurant / food service", "Retail shop"].includes(
-        customer.customerType
-      )
-    ).length;
+    const followUps = customers.filter(customer => followUpStatus(customer.followUpDate, today)).length;
+    return { activeCount, followUps, wholesaleCount: customers.filter(isWholesale).length };
+  }, [customers, today]);
 
-    return {
-      activeCount,
-      followUps,
-      wholesaleCount
-    };
-  }, [customers]);
+  const linked = history?.get(form.id);
+  const startOrder = customerId => navigate("/orders?action=new", { state: { customerId } });
 
   return (
     <div className="customersModule modulePage">
@@ -300,64 +292,75 @@ export default function Customers() {
       ) : null}
 
       <ModuleHero
-        eyebrow="Customer CRM"
+        eyebrow="Relationships"
         accent="customers"
         icon={Users}
         title="Customers"
-        description="Keep track of repeat buyers, leads, wholesale accounts, event clients, custom order customers, and follow-up reminders in one place."
+        description="Manage contacts, review orders and track follow-ups."
         actions={[
-          {
-            label: "Add Customer",
-            icon: Plus,
-            variant: "primary",
-            onClick: openNewCustomer
-          },
-          {
-            label: "Guide",
-            icon: CircleHelp,
-            variant: "secondary",
-            onClick: () => setShowGuide(true)
-          }
+          { label: "Guide", icon: CircleHelp, variant: "secondary", onClick: () => setShowGuide(true) },
+          { label: "Add Customer", icon: Plus, onClick: openNewCustomer }
         ]}
       />
+      <ModuleShortcuts label="Customer filters" items={[
+        ["All customers", Users], ["Follow-ups", CalendarClock],
+        ["Open orders", ClipboardList], ["Wholesale", UserRound]
+      ].map(([label, icon]) => ({
+        label, icon, pressed: view === label,
+        onClick: () => {
+          setView(label);
+          setTypeFilter("All types");
+          setStatusFilter("All statuses");
+          setQueryText("");
+        }
+      }))} />
 
-      <section className="hubStatGrid customersStatGrid">
+      <section className="hubStatGrid catalogStats" aria-label="Customer totals">
         <StatCard
           icon={Users}
           label="Customers"
-          value={loading ? "..." : customers.length}
+          value={loading || loadFailed ? "—" : customers.length}
           sub="saved contacts"
           accent="customers"
         />
         <StatCard
           icon={Star}
           label="Active"
-          value={loading ? "..." : stats.activeCount}
+          value={loading || loadFailed ? "—" : stats.activeCount}
           sub="active relationships"
           accent="market"
         />
         <StatCard
           icon={CalendarClock}
           label="Follow-ups"
-          value={loading ? "..." : stats.followUps}
-          sub="due or next 14 days"
+          value={loading || loadFailed ? "—" : stats.followUps}
+          sub="overdue or within 14 days"
           accent="sourdough"
         />
         <StatCard
           icon={UserRound}
           label="Wholesale"
-          value={loading ? "..." : stats.wholesaleCount}
+          value={loading || loadFailed ? "—" : stats.wholesaleCount}
           sub="buyer accounts"
           accent="pricing"
         />
       </section>
 
-      <section className="workspacePanel compactPanel customersFilterPanel customersSharedFilterPanel">
+      <section className="workspacePanel contactDirectory">
+        <div className="contactHeading">
+          <div>
+            <p className="eyebrow">Directory</p>
+            <h3>Saved Customers</h3>
+            {!loading && !loadFailed && <small>{filteredCustomers.length} of {customers.length} shown</small>}
+          </div>
+          <button className="secondaryButton compactButton" type="button" disabled={loading} onClick={loadCustomers}>Refresh</button>
+        </div>
+        <div className="contactFilters">
         <div className="searchBox compactSearch customersSearchBox">
           <Search size={17} />
           <input
             type="search"
-            placeholder="Search customers, products, notes, email, or phone"
+            aria-label="Search customers" placeholder="Search contacts or notes"
             value={queryText}
             onChange={(event) => setQueryText(event.target.value)}
           />
@@ -385,117 +388,87 @@ export default function Customers() {
             ))}
           </select>
         </label>
-      </section>
-
-      <section className="workspacePanel customersTablePanel customersSharedDirectoryPanel">
-        <div className="workspaceHeader compactPanelHeader">
-          <div>
-            <p className="eyebrow">Directory</p>
-            <h3>Saved Customers</h3>
-          </div>
-          <button className="secondaryButton compactButton" type="button" onClick={loadCustomers}>
-            Refresh
-          </button>
         </div>
 
-        <div className="customersTable customersSharedTable">
-          <div className="customersTableHeader" style={{ gridTemplateColumns: CUSTOMER_TABLE_COLUMNS }}>
-            <span>Name</span>
-            <span>Type</span>
-            <span>Status</span>
-            <span>Interests</span>
-            <span>Follow-up</span>
-            <span>Contact</span>
-            <span>Actions</span>
-          </div>
-
-          {filteredCustomers.length ? (
-            filteredCustomers.map((customer) => (
-              <div
-                className="customersTableRow"
-                key={customer.id}
-                style={{ gridTemplateColumns: CUSTOMER_TABLE_COLUMNS }}
-              >
-                <button
-                  className="clickableName customerNameButton"
-                  type="button"
-                  onClick={() => openCustomer(customer)}
-                >
-                  <strong>{customer.name || "Unnamed Customer"}</strong>
-                  {customer.businessName ? <small>{customer.businessName}</small> : null}
-                </button>
-
-                <span className="customerTypeCell" title={customer.customerType || "Other"}>
-                  <span className="customerTypePill">{customer.customerType || "Other"}</span>
-                </span>
-
-                <span className={`customerStatusPill ${slugify(customer.status)}`}>
-                  {customer.status || "Lead"}
-                </span>
-
-                <span className="customerMuted" title={customer.productInterests || ""}>
-                  {customer.productInterests || "No interests listed"}
-                </span>
-
-                <span
-                  className={`customerFollowUp ${
-                    isPastDueFollowUp(customer.followUpDate)
-                      ? "danger"
-                      : isUpcomingFollowUp(customer.followUpDate)
-                        ? "warning"
-                        : "neutral"
-                  }`}
-                >
-                  {formatDate(customer.followUpDate)}
-                </span>
-
-                <span className="customerMuted" title={customer.email || customer.phone || ""}>
-                  {customer.email || customer.phone || "No contact info"}
-                </span>
-
-                <div className="customerActions">
-                  <button type="button" onClick={() => openCustomer(customer)} aria-label="Edit customer">
-                    <Pencil size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(customer)}
-                    aria-label="Delete customer"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </div>
+        {loadFailed ? <p role="alert">Customers couldn’t load. Select Refresh to retry.</p> :
+          !loading && !history && <p role="alert">Order history unavailable. Select Refresh to retry.</p>}
+        {filteredCustomers.map(customer => {
+          const entry = history?.get(customer.id);
+          const followUp = followUpStatus(customer.followUpDate, today);
+          return (
+            <article className="contactRow" key={customer.id}>
+              <button className="contactName" type="button" onClick={() => openCustomer(customer)}>
+                <strong>{customer.name || "Unnamed customer"}</strong>
+                {customer.businessName && <span>{customer.businessName}</span>}
+                <small>{customer.customerType || "Other"} · {customer.status || "Lead"}</small>
+              </button>
+              <div>
+                <strong>{customer.email || customer.phone || "No contact info"}</strong>
+                {customer.email && customer.phone && <small>{customer.phone}</small>}
+                {customer.productInterests && <small>{customer.productInterests}</small>}
               </div>
-            ))
-          ) : (
-            <p className="customerEmptyState">
-              {loading ? "Loading customers..." : "No customers match your filters yet."}
-            </p>
-          )}
-        </div>
+              <div data-follow={followUp}>
+                <small>Follow-up</small>
+                <strong>{followUp === "Overdue" ? "Overdue · " : ""}{followUp === "Today" ? "Today" : formatDate(customer.followUpDate)}</strong>
+              </div>
+              <button type="button" className="contactHistory" onClick={() => openCustomer(customer)}
+                aria-label={`View ${customer.name} order history`}>
+                <strong>{history ? `${entry?.orders.length || 0} ${entry?.orders.length === 1 ? "order" : "orders"}` : "—"}</strong>
+                <small>{history ? `${entry?.open || 0} open` : "Unavailable"}</small>
+              </button>
+              <button className="secondaryButton" type="button" onClick={() => startOrder(customer.id)}>
+                <Plus size={15} />New Order
+              </button>
+            </article>
+          );
+        })}
+        {!filteredCustomers.length && !loadFailed && (loading || history || view !== "Open orders") &&
+          <p className="customerEmptyState">{loading ? "Loading customers…" : customers.length ? "No matching customers. Choose All customers to clear filters." : "Choose Add Customer to save your first contact."}</p>}
       </section>
 
       {modalOpen ? (
-        <div className="customersModalOverlay" role="dialog" aria-modal="true">
-          <div className="customersModal">
+        <dialog ref={dialog} className="customersModal" aria-labelledby="contactTitle"
+          onCancel={event => { event.preventDefault(); requestClose(); }}>
             <div className="customersModalHeader">
               <div>
                 <p className="eyebrow">Customer record</p>
-                <h3>{form.id ? form.name || "Edit Customer" : "Add Customer"}</h3>
+                <h3 id="contactTitle">{form.id ? form.name || "Edit Customer" : "Add Customer"}</h3>
               </div>
 
-              <button type="button" onClick={closeModal} aria-label="Close customer modal">
+              <button type="button" onClick={requestClose} aria-label="Close customer modal">
                 <X size={19} />
               </button>
             </div>
 
+            {form.id && <section className="contactOrders">
+              <div className="contactHeading">
+                <strong>Order history ({history ? linked?.orders.length || 0 : "—"})</strong>
+                <button className="secondaryButton" type="button" disabled={saving || dirty} onClick={() => startOrder(form.id)}>
+                  <Plus size={15} /> New Order
+                </button>
+              </div>
+              {dirty && <small>Save changes before starting an order.</small>}
+              {!history ? <p>Order history unavailable.</p> : !linked ? <small>No linked orders yet.</small> :
+                <div className="orderTimeline" tabIndex={0} aria-label="Orders, newest first">
+                  {linked.orders.map(order => (
+                    <div key={order.id}>
+                      <div>
+                        <strong>{order.orderNumber || "Order"} · {order.status || "Draft"}</strong>
+                        <small>{formatDate(order.orderDate)}{order.dueDate && ` · Due ${formatDate(order.dueDate)}`}</small>
+                        <span>{order.lineItems?.map(item => `${item.quantity} × ${item.productName}`).join(", ")}</span>
+                      </div>
+                      <strong>{order.totals?.total != null ? Number(order.totals.total).toLocaleString("en-US", { style: "currency", currency: "USD" }) : "—"}</strong>
+                    </div>
+                  ))}
+                </div>}
+            </section>}
             <form className="customersModalForm" onSubmit={handleSave}>
               <label>
                 Customer name
                 <input
                   value={form.name}
                   onChange={(event) => updateField("name", event.target.value)}
-                  placeholder="Name or primary contact"
+                  placeholder="Contact name"
                   required
                 />
               </label>
@@ -551,7 +524,7 @@ export default function Customers() {
                 <div className="customerInputWithIcon">
                   <Phone size={16} />
                   <input
-                    value={form.phone}
+                    type="tel" value={form.phone}
                     onChange={(event) => updateField("phone", event.target.value)}
                     placeholder="Optional"
                   />
@@ -575,7 +548,7 @@ export default function Customers() {
                 <input
                   value={form.source}
                   onChange={(event) => updateField("source", event.target.value)}
-                  placeholder="Market, referral, event, website, social media"
+                  placeholder="Market or referral"
                 />
               </label>
 
@@ -602,7 +575,7 @@ export default function Customers() {
                 <input
                   value={form.productInterests}
                   onChange={(event) => updateField("productInterests", event.target.value)}
-                  placeholder="Bread, produce, candles, jewelry, flowers, spices, custom orders, wholesale cases"
+                  placeholder="Bread, produce, flowers"
                 />
               </label>
 
@@ -618,18 +591,20 @@ export default function Customers() {
                 </div>
               </label>
 
+              {formError && <p className="fullSpan" role="alert">{formError}</p>}
               <div className="customersModalActions fullSpan">
                 {form.id ? (
                   <button
                     className="secondaryButton dangerButton compactButton"
                     type="button"
+                    disabled={saving}
                     onClick={() => handleDelete(form)}
                   >
                     Delete
                   </button>
                 ) : null}
 
-                <button className="secondaryButton compactButton" type="button" onClick={closeModal}>
+                <button className="secondaryButton compactButton" type="button" onClick={requestClose}>
                   Cancel
                 </button>
 
@@ -638,8 +613,7 @@ export default function Customers() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </dialog>
       ) : null}
     </div>
   );

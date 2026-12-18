@@ -182,30 +182,15 @@
   }
 }
 
-@media print {
-  .dailyOpsWorkspaceShell > .farmhubModuleHero,
-  .dailyOpsFocusSection,
-  .dailyOpsWorkspaceContent .dailyOperationsPage > :not(.dailyOpsPrintTag) {
-    display: none !important;
-  }
 
-  .dailyOpsWorkspaceShell,
-  .dailyOpsWorkspaceContent,
-  .dailyOperationsPage {
-    display: block !important;
-    width: auto !important;
-    height: auto !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-
-  .dailyOperationsPage .dailyOpsPrintTag {
-    display: grid !important;
-    position: fixed !important;
-    inset: 0 !important;
-    margin: auto !important;
-    break-inside: avoid !important;
-    page-break-inside: avoid !important;
-  }
+.dailyOpsWorkspaceShell, .dailyOperationsPage { gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.dailyOpsWorkspaceContent { min-width: 0; overflow-wrap: anywhere; }
+.dailyOpsScanPanel { grid-template-columns: minmax(0,1fr); }
+.dailyOpsModalHeader > button { display: grid; place-items: center; border-radius: 50%; width: 36px; height: 36px; flex-shrink: 0; border: 1px solid var(--border, #ddd); }
+.dailyOpsModalOverlay { grid-template-columns: minmax(0,1fr); }
+.dailyOpsModal label, .dailyOpsModal input, .dailyOpsModal select { min-width: 0; }
+@media (max-width: 600px) {
+  .dailyOpsScanPanel, .dailyOpsEmpty, .dailyOpsModalOverlay { padding: 10px; }
+  .dailyOpsModalActions, .dailyOpsReorderModeTabs { flex-wrap: wrap; }
+  .dailyOpsTaskRow { padding: 10px; gap: 8px; }
 }

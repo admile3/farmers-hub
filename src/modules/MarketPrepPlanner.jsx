@@ -1,6 +1,11 @@
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
+import { localDateKey as todayISO } from "../lib/routines.js";
+import { marketPickups, prepReference } from "../lib/marketPrep.js";
+import { getInventoryItems } from "../services/inventoryService.js";
+import { getOrders } from "../services/orderService.js";
+import { useNewEntry } from "../lib/useNewEntry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowUp,
   CalendarDays,
   CircleHelp,
   ClipboardList,
@@ -21,7 +26,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../AuthContext.jsx";
 import { useUnsavedChanges } from "../UnsavedChangesContext.jsx";
-import StatCard from "../components/StatCard.jsx";
+
 import ModuleHero from "../components/ModuleHero.jsx";
 import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
 import MarketPrepGuideContent from "../components/MarketPrepGuideContent.jsx";
@@ -98,10 +103,6 @@ const starterProducts = [
     notes: "Example egg item."
   }
 ];
-
-function todayISO() {
-  return new Date().toISOString().slice(0, 10);
-}
 
 function round(value, digits = 2) {
   const factor = Math.pow(10, digits);
@@ -192,26 +193,16 @@ function formatAmount(value, unit) {
   return `${round(value)}${cleanUnit}`;
 }
 
-function productSummaryLine(product) {
-  const totals = getProductTotals(product);
-  const unit = product.amountUnit || "";
-
-  return `${totals.plannedUnits} ${product.unitLabel || "units"} • Target ${formatAmount(
-    totals.finalAmount,
-    unit
-  )}`;
-}
-
 function buildManualProductOptions(products = []) {
   return products.map((product) => ({
     id: `manual-${product.id}`,
     sourceType: "manual",
     sourceLabel: "Products & Pricing",
     sourceProductId: product.id,
-    label: `${product.name || "Untitled Product"} (${product.unitLabel || "unit"})`,
+    label: `${product.name || "Untitled Product"} (${product.unitLabel || "each"})`,
     name: product.name || "Untitled Product",
     category: product.category || "Other",
-    unitLabel: product.unitLabel || "unit",
+    unitLabel: product.unitLabel || "each",
     unitAmount: inferUnitAmount(product),
     amountUnit: product.amountUnit || inferAmountUnit(product.unitLabel),
     notes: product.notes || product.description || ""
@@ -376,7 +367,12 @@ export default function MarketPrepPlanner() {
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [loadingWeather, setLoadingWeather] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [showBackToTop, setShowBackToTop] = useState(false);
+  const [inventory, setInventory] = useState(null);
+  const [orders, setOrders] = useState(null);
+  const pickups = useMemo(() => orders && marketPickups(orders, marketDate), [orders, marketDate]);
+  const packedCount = products.filter(product => product.packed).length;
+  const saveRef = useRef(null);
+  useEffect(() => { saveRef.current = savePlan; });
   const [showGuide, setShowGuide] = useState(false);
 
   const [newProduct, setNewProduct] = useState({
@@ -393,20 +389,9 @@ export default function MarketPrepPlanner() {
   function markMarketPrepDirty() {
     markUnsaved({
       source: "Market Prep Planner",
-      onSave: savePlan
+      onSave: () => saveRef.current()
     });
   }
-
-  useEffect(() => {
-    function handleScroll() {
-      setShowBackToTop(window.scrollY > 50);
-    }
-
-    window.addEventListener("scroll", handleScroll);
-    handleScroll();
-
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
 
   useEffect(() => {
     if (!statusMessage) return undefined;
@@ -418,27 +403,11 @@ export default function MarketPrepPlanner() {
     return () => window.clearTimeout(timer);
   }, [statusMessage]);
 
-  useEffect(() => {
-    if (!user) return;
-
-    const guideHidden = localStorage.getItem("hideModuleGuide_marketPrep") === "true";
-
-    if (!guideHidden) {
-      setShowGuide(true);
-    }
-  }, [user]);
 
   function scrollToSection(ref) {
     ref.current?.scrollIntoView({
       behavior: "smooth",
       block: "start"
-    });
-  }
-
-  function scrollToTop() {
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth"
     });
   }
 
@@ -503,7 +472,9 @@ export default function MarketPrepPlanner() {
     setLoadingProducts(true);
 
     try {
-      const [manualProducts, spiceRecipes, bakingSnapshot] = await Promise.all([
+      const [stock, customerOrders, manualProducts, spiceRecipes, bakingSnapshot] = await Promise.all([
+        getInventoryItems(user.uid).catch(() => null),
+        getOrders(user.uid).catch(() => null),
         getProducts(user.uid).catch((error) => {
           console.error(error);
           return [];
@@ -529,6 +500,8 @@ export default function MarketPrepPlanner() {
       ].sort((a, b) => a.label.localeCompare(b.label));
 
       setProductOptions(options);
+      setInventory(stock);
+      setOrders(customerOrders);
     } catch (error) {
       console.error(error);
       setStatusMessage("Could not load products from linked modules.");
@@ -544,10 +517,19 @@ export default function MarketPrepPlanner() {
     } else {
       setSavedPlans([]);
       setProductOptions([]);
+      setInventory(null);
+      setOrders(null);
     }
   }, [user]);
 
+  function resetDraft() {
+    setSelectedProductOptionId("");
+    setNewProduct({ name: "", category: "Produce", unitLabel: "", plannedUnits: "", unitAmount: "", amountUnit: "", bufferPct: 0, notes: "" });
+  }
+
   function hydratePlan(plan) {
+    if (saving || (hasUnsavedChanges && !window.confirm("Discard unsaved changes and load this plan?"))) return;
+    resetDraft();
     markSaved();
     setPlanId(plan.id || "");
     setMarketName(plan.marketName || "Farmers Market");
@@ -561,8 +543,12 @@ export default function MarketPrepPlanner() {
     scrollToSection(setupRef);
   }
 
+  useNewEntry(() => scrollToSection(setupRef), Boolean(user));
+
   function startNewPlan() {
-    markMarketPrepDirty();
+    if (saving || (hasUnsavedChanges && !window.confirm("Discard unsaved changes and start a new plan?"))) return;
+    markSaved();
+    resetDraft();
     const blank = createBlankPlan();
     setPlanId(blank.id);
     setMarketName(blank.marketName);
@@ -573,11 +559,10 @@ export default function MarketPrepPlanner() {
     setWeatherForecast(blank.weatherForecast);
     setProducts(blank.products);
     setStatusMessage("Started a new empty market plan.");
-    scrollToTop();
+    scrollToSection(setupRef);
   }
 
   function loadSampleProducts() {
-    markMarketPrepDirty();
     if (products.length > 0) {
       const confirmed = window.confirm(
         "This will add sample products to the current plan. Continue?"
@@ -586,6 +571,7 @@ export default function MarketPrepPlanner() {
       if (!confirmed) return;
     }
 
+    markMarketPrepDirty();
     setProducts((current) => [...current, ...createSampleProducts()]);
     setStatusMessage("Sample products added. You can edit or delete them anytime.");
     scrollToSection(packListRef);
@@ -601,6 +587,7 @@ export default function MarketPrepPlanner() {
 
     try {
       const forecast = await getMarketWeatherForecast(zipCode, marketDate);
+      markMarketPrepDirty();
       setWeatherForecast(forecast);
       if (!forecast.available) setStatusMessage(forecast.message);
     } catch (error) {
@@ -617,10 +604,25 @@ export default function MarketPrepPlanner() {
 
   async function savePlan() {
     if (!user) {
-      setStatusMessage("Sign in from the Farmers Hub sidebar to save market plans.");
+      setStatusMessage("Sign in from the Market Vendor Toolkit sidebar to save market plans.");
       return;
     }
 
+    if (newProduct.name.trim()) {
+      setStatusMessage("Add the product to your pack list or clear it before saving.");
+      scrollToSection(forecastRef);
+      return;
+    }
+    if (!marketName.trim() || !marketDate) {
+      setStatusMessage("Enter a market name and date.");
+      scrollToSection(setupRef);
+      return;
+    }
+    if (products.some(item => !item.name?.trim() || !item.unitLabel?.trim() || !(Number(item.plannedUnits) > 0) || !(Number(item.unitAmount) > 0) || Number(item.bufferPct) < 0)) {
+      setStatusMessage("Check the pack list for missing names, units or invalid quantities.");
+      scrollToSection(packListRef);
+      return;
+    }
     setSaving(true);
 
     const plan = {
@@ -650,7 +652,7 @@ export default function MarketPrepPlanner() {
   }
 
   async function removeSavedPlan(id) {
-    if (!user) return;
+    if (!user || saving || !window.confirm("Delete this saved market plan?")) return;
 
     try {
       await deleteMarketPrepPlan(user.uid, id);
@@ -666,9 +668,9 @@ export default function MarketPrepPlanner() {
         setWeatherNotes(blank.weatherNotes);
         setWeatherForecast(blank.weatherForecast);
         setProducts(blank.products);
+        resetDraft();
+        markSaved();
       }
-
-      markSaved();
       setStatusMessage("Saved plan deleted.");
       await loadSavedPlans();
     } catch (error) {
@@ -681,7 +683,7 @@ export default function MarketPrepPlanner() {
     markMarketPrepDirty();
     setProducts((current) =>
       current.map((product) =>
-        product.id === id ? { ...product, [field]: value } : product
+        product.id === id ? { ...product, [field]: value, packed: field === "notes" ? product.packed : false } : product
       )
     );
   }
@@ -703,7 +705,7 @@ export default function MarketPrepPlanner() {
   function applyProductOption(optionId) {
     setSelectedProductOptionId(optionId);
 
-    if (!optionId) return;
+    if (!optionId) return resetDraft();
 
     const option = productOptions.find((item) => item.id === optionId);
     if (!option) return;
@@ -724,7 +726,6 @@ export default function MarketPrepPlanner() {
   }
 
   function addProduct(event) {
-    markMarketPrepDirty();
     event.preventDefault();
 
     if (!newProduct.name.trim()) {
@@ -737,6 +738,7 @@ export default function MarketPrepPlanner() {
       return;
     }
 
+    markMarketPrepDirty();
     setProducts((current) => [
       ...current,
       {
@@ -757,20 +759,19 @@ export default function MarketPrepPlanner() {
       }
     ]);
 
-    setNewProduct({
-      name: "",
-      category: "Produce",
-      unitLabel: "",
-      plannedUnits: "",
-      unitAmount: "",
-      amountUnit: "",
-      bufferPct: 0,
-      notes: ""
-    });
-    setSelectedProductOptionId("");
-
-    setStatusMessage("Product added to market plan.");
+    resetDraft();
+    setStatusMessage("");
     scrollToSection(packListRef);
+  }
+
+  function referenceFor(item) {
+    if (!item.sourceProductId) return null;
+    if (loadingProducts) return <small>Checking linked data…</small>;
+    const { onHand, reserved } = prepReference(item, inventory, pickups, marketDate);
+    return <div className="prepReference">
+      <span>{!inventory ? "Stock unavailable" : onHand === null ? "No matching stock" : `${round(onHand, 4)} on hand`}</span>
+      <span>{!pickups ? "Orders unavailable" : reserved === null ? "No matching pickups" : `${round(reserved, 4)} for pickup`}</span>
+    </div>;
   }
 
   function printPlan() {
@@ -778,30 +779,10 @@ export default function MarketPrepPlanner() {
   }
 
   const sectionCards = [
-    {
-      title: "Market Setup",
-      description: "Set date, location, weather notes, and market context.",
-      icon: CalendarDays,
-      ref: setupRef
-    },
-    {
-      title: "Product Forecast",
-      description: "Plan any vendor product using custom units and categories.",
-      icon: Sprout,
-      ref: forecastRef
-    },
-    {
-      title: "Pack List",
-      description: "Calculate planned units and prep targets by product.",
-      icon: PackageCheck,
-      ref: packListRef
-    },
-    {
-      title: "Saved Plans",
-      description: "Load, update, print, and reuse market prep plans.",
-      icon: ClipboardList,
-      ref: savedPlansRef
-    }
+    { title: "Market Setup", icon: CalendarDays, ref: setupRef },
+    { title: "Add Product", icon: Sprout, ref: forecastRef },
+    { title: "Packed", count: `${packedCount}/${products.length}`, icon: PackageCheck, ref: packListRef },
+    { title: "Saved Plans", icon: ClipboardList, ref: savedPlansRef }
   ];
 
   if (!user) {
@@ -813,7 +794,7 @@ export default function MarketPrepPlanner() {
         <ModuleHero
           eyebrow="Market Prep Planner"
           title="Sign in to save market prep plans."
-          description="Build generalized product forecasts and pack lists locally, then sign in to save market plans to your Farmers Hub account."
+          description="Build generalized product forecasts and pack lists locally, then sign in to save market plans to your Market Vendor Toolkit account."
           accent="market"
           icon={PackageCheck}
           actions={[
@@ -835,80 +816,37 @@ export default function MarketPrepPlanner() {
       }}>
       <div className="marketPrepNoPrint">
         <ModuleHero
-          eyebrow="Market Prep Planner"
-          title="Plan packing, prep quantities, and inventory before market day."
-          description="Build a market plan by location and date, define your own unit labels, estimate product quantities, add buffers, save plans, and print a working prep sheet."
+          eyebrow="Market day"
+          title="Market Prep Planner"
+          description="Plan quantities, check pickup orders and pack for market day."
           accent="market"
           icon={PackageCheck}
           actions={[
-            {
-              label: "New Plan",
-              icon: Plus,
-              variant: "primary",
-              onClick: startNewPlan
-            },
-            {
-              label: "Load Samples",
-              icon: Sprout,
-              variant: "secondary",
-              onClick: loadSampleProducts
-            },
-            {
-              label: "Guide",
-              icon: CircleHelp,
-              variant: "secondary",
-              onClick: () => setShowGuide(true)
-            },
-            {
-              label: "Print",
-              icon: Printer,
-              variant: "secondary",
-              onClick: printPlan
-            },
-            {
-              label: saving ? "Saving..." : hasUnsavedChanges ? "Save Changes" : "Save",
-              icon: Save,
-              variant: hasUnsavedChanges ? "primary" : "secondary",
-              onClick: savePlan,
-              disabled: saving
-            }
+            { label: "Guide", icon: CircleHelp, variant: "secondary", onClick: () => setShowGuide(true) },
+            { label: "New Plan", icon: Plus, variant: "secondary", onClick: startNewPlan },
+            { label: saving ? "Saving…" : hasUnsavedChanges ? "Save Changes" : "Save Plan", icon: Save, onClick: savePlan, disabled: saving }
           ]}
         />
       </div>
 
       {statusMessage ? (
-        <div className="floatingStatus success marketPrepNoPrint">
+        <div className="floatingStatus marketPrepNoPrint" role="status">
           <span>ⓘ</span>
           <span>{statusMessage}</span>
-          <button type="button" onClick={() => setStatusMessage("")}>
+          <button type="button" aria-label="Dismiss message" onClick={() => setStatusMessage("")}>
             ×
           </button>
         </div>
       ) : null}
 
-      <section className="marketPrepQuickNav marketPrepNoPrint" aria-label="Market prep sections">
-        {sectionCards.map((card) => {
-          const Icon = card.icon;
+      <ModuleShortcuts
+        label="Market prep sections"
+        items={sectionCards.map(({ icon, title, count, ref }) => ({
+          label: title, icon, count, onClick: () => scrollToSection(ref)
+        }))}
+      />
 
-          return (
-            <button
-              className="marketPrepQuickNavCard"
-              key={card.title}
-              type="button"
-              onClick={() => scrollToSection(card.ref)}
-            >
-              <span className="marketPrepQuickNavIcon"><Icon size={18} /></span>
-              <span className="marketPrepQuickNavText">
-                <strong>{card.title}</strong>
-                <small>{card.description}</small>
-              </span>
-              <span className="marketPrepQuickNavArrow" aria-hidden="true">›</span>
-            </button>
-          );
-        })}
-      </section>
-
-      <section className="marketPrepTopGrid marketPrepSectionGrid">
+      <section className="marketPrepNoPrint marketPrepTopGrid marketPrepSectionGrid">
         <div className="workspacePanel compactPanel scrollAnchor marketPrepPrintDetails" ref={setupRef}>
           <div className="workspaceHeader compactPanelHeader">
             <div>
@@ -924,7 +862,7 @@ export default function MarketPrepPlanner() {
               <input
                 value={marketName}
                 onChange={(event) => setMarketName(event.target.value)}
-                placeholder="e.g., Downtown Farmers Market"
+                placeholder="Market name"
               />
             </label>
 
@@ -945,7 +883,7 @@ export default function MarketPrepPlanner() {
               <input
                 value={location}
                 onChange={(event) => setLocation(event.target.value)}
-                placeholder="e.g., Pavilion, Main Street, South Lot"
+                placeholder="Market location"
               />
             </label>
 
@@ -966,11 +904,13 @@ export default function MarketPrepPlanner() {
               <input
                 value={weatherNotes}
                 onChange={(event) => setWeatherNotes(event.target.value)}
-                placeholder="e.g., Hot day, holiday weekend, rain possible"
+                placeholder="Weather or demand notes"
               />
             </label>
           </div>
 
+          <details className="prepWeather marketPrepNoPrint">
+            <summary>Weather preview</summary>
           <div className="placeholderBox compactPlaceholder marketPrepNoPrint marketWeatherPanel">
             <div className="marketWeatherHeader">
               <div>
@@ -995,82 +935,32 @@ export default function MarketPrepPlanner() {
             <WeatherPreview forecast={weatherForecast} />
           </div>
 
-          <div className="hubStatGrid marketPrepStatsGrid marketPrepNoPrint marketPrepInlineStats">
-            <StatCard icon={PackageCheck} label="Products" value={totals.productCount} sub="Line items in this plan" accent="market" />
-            <StatCard icon={ClipboardList} label="Planned Units" value={totals.plannedUnits} sub="Total units before buffers" accent="pricing" />
-            <StatCard icon={Sprout} label="Buffered Items" value={totals.lineItemsWithBuffer} sub="Products with extra prep added" accent="sourdough" />
-          </div>
-
-          <div className="marketPrepMobileSummary marketPrepNoPrint">
-            <div>
-              <span>Products</span>
-              <strong>{totals.productCount}</strong>
-            </div>
-            <div>
-              <span>Units</span>
-              <strong>{totals.plannedUnits}</strong>
-            </div>
-            <div>
-              <span>Buffered</span>
-              <strong>{totals.lineItemsWithBuffer}</strong>
-            </div>
-          </div>
-
-          <div className="placeholderBox compactPlaceholder marketPrepNoPrint">
-            <strong>{marketName}</strong>
-            {location ? (
-              <>
-                {" "}
-                at <strong>{location}</strong>
-              </>
-            ) : null}{" "}
-            on <strong>{marketDate}</strong>
-            {zipCode ? ` • ${zipCode}` : ""}
-            {weatherNotes ? ` • ${weatherNotes}` : ""}
-          </div>
-
-          <div className="marketPrepPrintOnly marketPrepPrintDetailsCard">
-            <div>
-              <span>Market</span>
-              <strong>{marketName || "Farmers Market"}</strong>
-            </div>
-
-            <div>
-              <span>Date</span>
-              <strong>{marketDate || "No date selected"}</strong>
-            </div>
-
-            {location ? (
-              <div>
-                <span>Location</span>
-                <strong>{location}</strong>
-              </div>
-            ) : null}
-
-            {zipCode ? (
-              <div>
-                <span>Zip Code</span>
-                <strong>{zipCode}</strong>
-              </div>
-            ) : null}
-
-            {weatherNotes ? (
-              <div>
-                <span>Weather / Demand Notes</span>
-                <strong>{weatherNotes}</strong>
-              </div>
-            ) : null}
+          </details>
+          <div className="prepTotals"><strong>{packedCount} of {products.length} packed</strong>
+            <span>{round(totals.plannedUnits)} planned units</span>
+            <span>{totals.lineItemsWithBuffer} with buffer</span>
           </div>
         </div>
 
         <div className="workspacePanel compactPanel scrollAnchor marketPrepNoPrint" ref={savedPlansRef}>
           <div className="workspaceHeader compactPanelHeader">
             <div>
-              <p className="eyebrow">Saved</p>
-              <h3>Saved Market Plans</h3>
+              <p className="eyebrow">Schedule</p>
+              <h3>Pickups &amp; Saved Plans</h3>
             </div>
           </div>
 
+          <div className="pickupSummary">
+            <strong>Market pickups · {marketDate || "Select a date"}</strong>
+            {loadingProducts ? <p>Checking orders…</p> : !pickups ? <p>Orders unavailable. Refresh linked data below.</p> :
+              pickups.length ? <details>
+                <summary>{pickups.length} {pickups.length === 1 ? "order" : "orders"} across all markets</summary>
+                {pickups.map(order => <div key={order.id}>
+                  <strong>{order.orderNumber || order.customerSnapshot?.name || "Pickup"} · {order.status}</strong>
+                  {(order.lineItems || []).map((line, index) => <div key={line.id || index}>{line.quantity} {line.unitLabel} · {line.productName}</div>)}
+                </div>)}
+              </details> : <p>No confirmed, in-production or ready pickups for this date.</p>}
+          </div>
           <div className="savedList compactSavedList marketPrepSavedPlanList">
             {loadingPlans ? (
               <div className="placeholderBox compactPlaceholder">Loading saved plans...</div>
@@ -1108,13 +998,13 @@ export default function MarketPrepPlanner() {
                 </div>
               ))
             ) : (
-              <div className="placeholderBox compactPlaceholder">No saved market plans yet.</div>
+              <div className="placeholderBox compactPlaceholder">Enter a market name and date in Market Setup, then choose Save.</div>
             )}
           </div>
         </div>
       </section>
 
-      <section className="marketPrepForecastGrid marketPrepSectionGrid">
+      <section className="marketPrepNoPrint marketPrepForecastGrid marketPrepSectionGrid">
         <div className="workspacePanel compactPanel scrollAnchor marketPrepNoPrint" ref={forecastRef}>
           <div className="workspaceHeader compactPanelHeader">
             <div>
@@ -1123,21 +1013,22 @@ export default function MarketPrepPlanner() {
             </div>
 
             <div className="formActions compactActions">
-              <button className="secondaryButton compactButton" type="button" onClick={loadProductOptions}>
-                {loadingProducts ? "Refreshing..." : "Refresh Products"}
+              <button className="secondaryButton compactButton" type="button" disabled={loadingProducts} onClick={loadProductOptions}>
+                {loadingProducts ? "Refreshing..." : "Refresh linked data"}
               </button>
             </div>
           </div>
 
-          <form className="formGrid compactFormGrid marketPrepAddProductForm" onSubmit={addProduct}>
+          <p className="prepHint">Stock excludes archived items and lots past best-by on the market date. Pickups cover all markets that day. Neither changes your quantities.</p>
+          <form className="marketPrepAddProductForm" onSubmit={addProduct}>
             <label className="fullSpan">
-              Select Existing Product / Variant
+              Product directory
               <select
                 value={selectedProductOptionId}
                 onChange={(event) => applyProductOption(event.target.value)}
               >
                 <option value="">
-                  {loadingProducts ? "Loading products..." : "Choose a product or enter one manually"}
+                  {loadingProducts ? "Loading products..." : "Manual entry"}
                 </option>
                 {productOptions.map((option) => (
                   <option key={option.id} value={option.id}>
@@ -1147,6 +1038,7 @@ export default function MarketPrepPlanner() {
               </select>
             </label>
 
+            {selectedProductOptionId && <div className="fullSpan">{referenceFor(newProduct)}</div>}
             <label>
               Product / Item
               <input
@@ -1154,7 +1046,7 @@ export default function MarketPrepPlanner() {
                 onChange={(event) =>
                   setNewProduct((current) => ({ ...current, name: event.target.value }))
                 }
-                placeholder="e.g., Tomatoes, Eggs, Loaf, Starter Tray"
+                placeholder="e.g., Tomatoes"
               />
             </label>
 
@@ -1169,7 +1061,7 @@ export default function MarketPrepPlanner() {
                   }))
                 }
               >
-                {marketCategories.map((category) => (
+                {[...new Set([newProduct.category, ...marketCategories])].map((category) => (
                   <option key={category}>{category}</option>
                 ))}
               </select>
@@ -1185,7 +1077,7 @@ export default function MarketPrepPlanner() {
                     unitLabel: event.target.value
                   }))
                 }
-                placeholder="e.g., 1 lb bag, dozen, loaf, 4-pack, 0.2 oz pouch"
+                placeholder="1 lb bag"
               />
             </label>
 
@@ -1193,6 +1085,7 @@ export default function MarketPrepPlanner() {
               Planned Units
               <input
                 type="number"
+                required min="0.0001" step="any" inputMode="decimal"
                 value={newProduct.plannedUnits}
                 onChange={(event) =>
                   setNewProduct((current) => ({
@@ -1209,6 +1102,7 @@ export default function MarketPrepPlanner() {
               <input
                 type="number"
                 step="0.0001"
+                required min="0.0001" inputMode="decimal"
                 value={newProduct.unitAmount}
                 onChange={(event) =>
                   setNewProduct((current) => ({
@@ -1216,7 +1110,7 @@ export default function MarketPrepPlanner() {
                     unitAmount: event.target.value
                   }))
                 }
-                placeholder="e.g., 1, 0.2, 12"
+                placeholder="e.g., 1"
               />
             </label>
 
@@ -1230,7 +1124,7 @@ export default function MarketPrepPlanner() {
                     amountUnit: event.target.value
                   }))
                 }
-                placeholder="e.g., lb, oz, dozen, each, tray"
+                placeholder="lb, oz, each"
               />
             </label>
 
@@ -1238,6 +1132,7 @@ export default function MarketPrepPlanner() {
               Buffer %
               <input
                 type="number"
+                min="0" step="any" inputMode="decimal"
                 value={newProduct.bufferPct}
                 onChange={(event) =>
                   setNewProduct((current) => ({
@@ -1256,11 +1151,12 @@ export default function MarketPrepPlanner() {
                 onChange={(event) =>
                   setNewProduct((current) => ({ ...current, notes: event.target.value }))
                 }
-                placeholder="e.g., Best seller, sample item, keep cold"
+                placeholder="Keep cold"
               />
             </label>
 
             <div className="formActions fullSpan compactActions">
+              {newProduct.name && <button type="button" className="secondaryButton" onClick={resetDraft}>Clear</button>}
               <button className="primaryButton compactPrimary" type="submit">
                 <Plus size={15} />
                 Add Product
@@ -1284,7 +1180,7 @@ export default function MarketPrepPlanner() {
                   <div>
                     <h4>{category}</h4>
                     <p>
-                      {summary.items} items • {summary.units} planned units
+                      {summary.items} {summary.items === 1 ? "item" : "items"} • {summary.units} planned units
                     </p>
                   </div>
                 </div>
@@ -1298,7 +1194,7 @@ export default function MarketPrepPlanner() {
         </div>
       </section>
 
-      <section className="workspacePanel compactPanel scrollAnchor marketPrepPrintPackList" ref={packListRef}>
+      <section className="marketPrepNoPrint workspacePanel compactPanel scrollAnchor marketPrepPrintPackList" ref={packListRef}>
         <div className="workspaceHeader compactPanelHeader">
           <div>
             <p className="eyebrow">Pack List</p>
@@ -1328,256 +1224,46 @@ export default function MarketPrepPlanner() {
           </div>
         </div>
 
-        <div className="marketPrepPrintHeader">
-          <h2>{marketName}</h2>
-          <p>
-            {marketDate}
-            {location ? ` • ${location}` : ""}
-            {zipCode ? ` • ${zipCode}` : ""}
-            {weatherNotes ? ` • ${weatherNotes}` : ""}
-          </p>
+        <div className="prepProgress">
+          <progress aria-label="Packing progress" max={products.length || 1} value={packedCount} />
+          <strong>{packedCount} of {products.length} packed</strong>
         </div>
-
-        <div className="marketPrepMobilePackCards marketPrepNoPrint">
-          {products.length ? (
-            products.map((product) => {
-              const productTotals = getProductTotals(product);
-
-              return (
-                <article className="marketPrepMobilePackCard" key={`mobile-${product.id}`}>
-                  <div className="marketPrepMobilePackHeader">
-                    <label className="marketPrepMobileDone">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(product.packed)}
-                        onChange={() => togglePacked(product.id)}
-                      />
-                      <span>{product.packed ? "Packed" : "Pack"}</span>
-                    </label>
-
-                    <button
-                      className="iconButton danger"
-                      type="button"
-                      onClick={() => removeProduct(product.id)}
-                      aria-label={`Remove ${product.name || "product"}`}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-
-                  <div className="marketPrepMobileProductTitle">
-                    <strong>{product.name || "Untitled product"}</strong>
-                    <span>{productSummaryLine(product)}</span>
-                  </div>
-
-                  <div className="marketPrepMobileCardGrid">
-                    <label>
-                      Product
-                      <input
-                        value={product.name}
-                        onChange={(event) => updateProduct(product.id, "name", event.target.value)}
-                      />
-                    </label>
-
-                    <label>
-                      Category
-                      <select
-                        value={product.category}
-                        onChange={(event) => updateProduct(product.id, "category", event.target.value)}
-                      >
-                        {marketCategories.map((category) => (
-                          <option key={category}>{category}</option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label>
-                      Unit
-                      <input
-                        value={product.unitLabel}
-                        onChange={(event) => updateProduct(product.id, "unitLabel", event.target.value)}
-                      />
-                    </label>
-
-                    <label>
-                      Qty
-                      <input
-                        type="number"
-                        value={product.plannedUnits}
-                        onChange={(event) => updateProduct(product.id, "plannedUnits", event.target.value)}
-                      />
-                    </label>
-
-                    <label>
-                      Amount
-                      <input
-                        type="number"
-                        step="0.0001"
-                        value={product.unitAmount}
-                        onChange={(event) => updateProduct(product.id, "unitAmount", event.target.value)}
-                      />
-                    </label>
-
-                    <label>
-                      Amount Unit
-                      <input
-                        value={product.amountUnit}
-                        onChange={(event) => updateProduct(product.id, "amountUnit", event.target.value)}
-                      />
-                    </label>
-
-                    <label>
-                      Buffer %
-                      <input
-                        type="number"
-                        value={product.bufferPct}
-                        onChange={(event) => updateProduct(product.id, "bufferPct", event.target.value)}
-                      />
-                    </label>
-
-                    <label>
-                      Notes
-                      <input
-                        value={product.notes}
-                        onChange={(event) => updateProduct(product.id, "notes", event.target.value)}
-                      />
-                    </label>
-                  </div>
-
-                  <div className="marketPrepMobileTargets">
-                    <div>
-                      <span>Total</span>
-                      <strong>{formatAmount(productTotals.plannedAmount, product.amountUnit)}</strong>
-                    </div>
-                    <div>
-                      <span>Target</span>
-                      <strong>{formatAmount(productTotals.finalAmount, product.amountUnit)}</strong>
-                    </div>
-                  </div>
-                </article>
-              );
-            })
-          ) : (
-            <div className="placeholderBox compactPlaceholder">
-              No products in this market plan yet. Add a product above, or use
-              Load Samples to add editable sample products.
+        {products.map(product => {
+          const target = getProductTotals(product);
+          return <article key={product.id} className="prepLine" data-packed={Boolean(product.packed)}>
+            <label className="prepCheck">
+              <input type="checkbox" checked={Boolean(product.packed)} onChange={() => togglePacked(product.id)} />
+              <span>{product.name}<small>{product.notes}</small></span>
+            </label>
+            <label>Planned units
+              <input type="number" min="0" step="any" inputMode="decimal" value={product.plannedUnits}
+                onChange={event => updateProduct(product.id, "plannedUnits", event.target.value)} />
+            </label>
+            <div className="prepTarget">
+              <strong>{formatAmount(target.finalAmount, product.amountUnit)} target</strong>
+              <span>{target.plannedUnits} {product.unitLabel} · {product.bufferPct || 0}% buffer</span>
+              {referenceFor(product)}
             </div>
-          )}
-        </div>
-
-        <div className="batchTable compactBatchTable marketPrepCompactTable">
-          <div className="batchTableHeader marketPrepCompactHeader">
-            <span>Done</span>
-            <span>Product</span>
-            <span>Category</span>
-            <span>Unit</span>
-            <span>Qty</span>
-            <span>Amt / Unit</span>
-            <span>Total</span>
-            <span>Target</span>
-            <span>Notes</span>
-            <span className="marketPrepNoPrint"></span>
-          </div>
-
-          {products.length ? (
-            products.map((product) => {
-              const productTotals = getProductTotals(product);
-
-              return (
-                <div className="batchTableRow marketPrepCompactRow" key={product.id}>
-                  <span className="marketPrepCheckCell">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(product.packed)}
-                      onChange={() => togglePacked(product.id)}
-                    />
-                  </span>
-
-                  <span>
-                    <input
-                      value={product.name}
-                      onChange={(event) => updateProduct(product.id, "name", event.target.value)}
-                    />
-                  </span>
-
-                  <span>
-                    <select
-                      value={product.category}
-                      onChange={(event) => updateProduct(product.id, "category", event.target.value)}
-                    >
-                      {marketCategories.map((category) => (
-                        <option key={category}>{category}</option>
-                      ))}
-                    </select>
-                  </span>
-
-                  <span>
-                    <input
-                      value={product.unitLabel}
-                      onChange={(event) => updateProduct(product.id, "unitLabel", event.target.value)}
-                    />
-                  </span>
-
-                  <span>
-                    <input
-                      type="number"
-                      value={product.plannedUnits}
-                      onChange={(event) => updateProduct(product.id, "plannedUnits", event.target.value)}
-                    />
-                  </span>
-
-                  <span>
-                    <div className="amountUnitInline">
-                      <input
-                        type="number"
-                        step="0.0001"
-                        value={product.unitAmount}
-                        onChange={(event) => updateProduct(product.id, "unitAmount", event.target.value)}
-                      />
-                      <input
-                        value={product.amountUnit}
-                        onChange={(event) => updateProduct(product.id, "amountUnit", event.target.value)}
-                      />
-                    </div>
-                  </span>
-
-                  <span className="marketPrepCalculated">
-                    {round(productTotals.plannedAmount)} {product.amountUnit}
-                  </span>
-
-                  <span className="marketPrepCalculated">
-                    {round(productTotals.finalAmount)} {product.amountUnit}
-                    {Number(product.bufferPct) > 0 ? (
-                      <small>{product.bufferPct}% buffer</small>
-                    ) : null}
-                  </span>
-
-                  <span>
-                    <input
-                      value={product.notes}
-                      onChange={(event) => updateProduct(product.id, "notes", event.target.value)}
-                    />
-                  </span>
-
-                  <span className="marketPrepNoPrint">
-                    <button
-                      className="iconButton danger"
-                      type="button"
-                      onClick={() => removeProduct(product.id)}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </span>
-                </div>
-              );
-            })
-          ) : (
-            <div className="placeholderBox compactPlaceholder">
-              No products in this market plan yet. Add a product above, or use
-              Load Samples to add editable sample products.
-            </div>
-          )}
-        </div>
+            <details>
+              <summary>Edit details</summary>
+              <div className="prepEdit">
+                {Object.entries({name:"Product",unitLabel:"Unit label",unitAmount:"Amount per unit",amountUnit:"Amount unit",bufferPct:"Buffer %",notes:"Notes"}).map(([field, label]) => (
+                  <label key={field}>{label}
+                    <input type={["bufferPct","unitAmount"].includes(field) ? "number" : "text"} min="0" step="any"
+                      value={product[field] ?? ""} onChange={event => updateProduct(product.id, field, event.target.value)} />
+                  </label>
+                ))}
+                <label>Category
+                  <select value={product.category} onChange={event => updateProduct(product.id, "category", event.target.value)}>
+                    {[...new Set([product.category, ...marketCategories])].map(category => <option key={category}>{category}</option>)}
+                  </select>
+                </label>
+                <button type="button" className="dangerButton" onClick={() => removeProduct(product.id)}>Remove item</button>
+              </div>
+            </details>
+          </article>;
+        })}
+        <button type="button" className="secondaryButton" onClick={() => scrollToSection(forecastRef)}><Plus size={15}/>Add product</button>
       </section>
 
       <section className="marketPrepPrintSheet" aria-hidden="true">
@@ -1634,7 +1320,7 @@ export default function MarketPrepPlanner() {
                 <div key={category}>
                   <strong>{category}</strong>
                   <span>
-                    {summary.items} items • {summary.units} planned units
+                    {summary.items} {summary.items === 1 ? "item" : "items"} • {summary.units} planned units
                   </span>
                 </div>
               ))}
@@ -1667,7 +1353,7 @@ export default function MarketPrepPlanner() {
 
                   return (
                     <tr key={product.id}>
-                      <td>□</td>
+                      <td>{product.packed ? "✓" : "□"}</td>
                       <td>{product.name}</td>
                       <td>{product.category}</td>
                       <td>{product.unitLabel}</td>
@@ -1705,12 +1391,6 @@ export default function MarketPrepPlanner() {
         <MarketPrepGuideContent />
       </ModuleGuideModal>
 
-      {showBackToTop ? (
-        <button className="backToTopButton" type="button" onClick={scrollToTop}>
-          <ArrowUp size={18} />
-          Top
-        </button>
-      ) : null}
     </div>
   );
 }

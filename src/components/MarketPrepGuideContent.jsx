@@ -103,7 +103,7 @@ export default function MarketPrepGuideContent() {
           <span className="moduleGuideStepNumber">Step 3</span>
           <h3>Add Products to the Forecast.</h3>
           <p>
-            Choose an existing product from linked modules, or enter one manually.
+            Choose a directory product to see matching stock and pickup quantities. Matches use product IDs and units. Pickup orders cover every market on the selected date and do not change your plan.
             Add its unit label, planned quantity, amount per unit, and optional buffer.
           </p>
         </div>
@@ -179,7 +179,7 @@ export default function MarketPrepGuideContent() {
           <h3>Build the Pack List.</h3>
           <p>
             Review each product line, adjust quantities, add notes, and check items off as packed.
-            The planner calculates total target amounts with buffers included.
+            Targets include your buffer. Changing the quantity clears the packed checkmark. Save your plan to keep packing progress.
           </p>
         </div>
 

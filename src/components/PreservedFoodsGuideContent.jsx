@@ -24,11 +24,8 @@ export default function PreservedFoodsGuideContent() {
       <section className="moduleGuideSection">
         <div className="moduleGuideStepText">
           <span className="moduleGuideStepNumber">Overview</span>
-          <h3>Start with the dashboard cards.</h3>
-          <p>
-            These summarize saved ingredients, recipes, logged batches, and finished
-            jars from preserved food production.
-          </p>
+          <h3>Start with Recipes.</h3>
+          <p>Search by name, type or ingredient. Select a recipe to edit it, or choose New Recipe. Manage supplies in Pantry. Open Batches for the brine calculator and batch log.</p>
         </div>
 
         <div className="moduleGuidePreview moduleGuideStatPreview">

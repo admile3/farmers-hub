@@ -175,7 +175,7 @@ export default function CustomersGuideContent() {
           <span className="moduleGuideStepNumber">Step 5</span>
           <h3>Search and filter the directory.</h3>
           <p>
-            Use search, customer type, and status filters to quickly find customers,
+            Use the shortcuts to show follow-ups, wholesale buyers, or customers with open orders. Search and filter by type or status to find
             leads, wholesale accounts, or records needing follow-up.
           </p>
         </div>
@@ -214,7 +214,7 @@ export default function CustomersGuideContent() {
           <h3>Update or delete records.</h3>
           <p>
             Open any customer from the directory to edit contact details, update status,
-            add notes, change follow-up dates, or remove the record.
+            review linked order history, change follow-up dates, or remove the record. New Order starts a draft with that customer selected.
           </p>
         </div>
 

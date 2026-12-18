@@ -1,3 +1,4 @@
+import { stockChange } from "../lib/inventory.js";
 import {
   addDoc,
   collection,
@@ -6,6 +7,7 @@ import {
   getDocs,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc
 } from "firebase/firestore";
@@ -214,4 +216,16 @@ export async function addQuantityToMatchedInventoryItem({
   });
 
   return inventoryItem.id;
+}
+
+// Read the latest count and update only stock fields, even if another device just edited this item.
+export async function adjustInventoryStock(userId, itemId, change) {
+  const ref = doc(inventoryCollection(userId), itemId);
+  return runTransaction(db, async transaction => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists()) throw new Error("Inventory item no longer exists");
+    const patch = stockChange(snapshot.data(), change);
+    transaction.update(ref, { ...patch, updatedAt: serverTimestamp() });
+    return patch;
+  });
 }

@@ -1,8 +1,11 @@
+import { usePreferences } from "../WorkspacePreferences.jsx";
+import MarketDay from "../components/MarketDay";
 import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   Archive,
   ArrowRight,
+  Eye,
   Beef,
   BookOpen,
   Calculator,
@@ -25,7 +28,6 @@ import {
   Users,
   Check,
   GripVertical,
-  Plus,
   Settings2,
   X,
   Wheat
@@ -102,7 +104,7 @@ const modules = [
     key: "flower-studio",
     title: "Flower Studio",
     description:
-      "Build flower pantries, import zone-friendly stems, create arrangements, calculate production, and add finished bouquets to inventory.",
+      "Plan your Flower Garden, import zone-friendly stems, create arrangements, calculate production, and add finished bouquets to inventory.",
     path: "/flower-studio",
     icon: Flower2,
     accent: "flowers"
@@ -220,15 +222,10 @@ const modules = [
 const DASHBOARD_STAT_LIMIT = 5;
 const DEFAULT_DASHBOARD_STAT_KEYS = [
   "customers",
-  "trialDays",
   "savedRecipes",
   "upcomingPermits",
   "openTasks"
 ];
-
-function getDashboardStatStorageKey(userId) {
-  return userId ? `dashboardStatCards_${userId}` : "dashboardStatCards_guest";
-}
 
 function normalizeDashboardStatKeys(savedKeys, availableKeys, fallbackToDefaults = true) {
   const unique = Array.isArray(savedKeys)
@@ -250,7 +247,7 @@ function toDate(value) {
   if (!value) return null;
   if (value.toDate) return value.toDate();
 
-  const parsed = new Date(value);
+  const parsed = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value + "T00:00:00" : value);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
@@ -263,7 +260,7 @@ function daysUntil(date) {
   const target = new Date(date);
   target.setHours(0, 0, 0, 0);
 
-  return Math.ceil((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  return Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 function formatShortDate(date) {
@@ -312,13 +309,28 @@ export default function Dashboard({
     accountLoading,
     daysRemaining,
     isTrial,
+    hasAccess,
+    canAccessModule,
+    isAdmin,
     accessStatus
   } = useAuth();
 
   const [showWelcomePricing, setShowWelcomePricing] = useState(true);
+  const [search, setSearch] = useState("");
+  const { values, setPreference } = usePreferences();
+  const pins = values.pins || [];
+  const recent = values.recent || [];
+  const shortcuts = [...new Set([...pins, ...recent, "/sales", "/orders", "/market-prep", "/pricing"])]
+    .map(path => modules.find(item => item.path === path)).filter(Boolean).slice(0, 4);
+  const matches = modules.filter(item =>
+    (item.title + " " + item.description).toLowerCase().includes(search.trim().toLowerCase())
+  );
   const [showGuide, setShowGuide] = useState(false);
   const [showStatPicker, setShowStatPicker] = useState(false);
-  const [selectedStatKeys, setSelectedStatKeys] = useState(DEFAULT_DASHBOARD_STAT_KEYS);
+  const selectedStatKeys = values.stats || DEFAULT_DASHBOARD_STAT_KEYS;
+  function setSelectedStatKeys(next) {
+    setPreference("stats", typeof next === "function" ? next(selectedStatKeys) : next);
+  }
   const [dashboardData, setDashboardData] = useState({
     spiceRecipes: [],
     bakingRecipes: [],
@@ -331,64 +343,6 @@ export default function Dashboard({
   const shouldShowWelcomePricing =
     !authLoading && !accountLoading && !user && showWelcomePricing;
 
-  useEffect(() => {
-    if (!user || shouldShowWelcomePricing) return;
-
-    const guideHidden = localStorage.getItem("hideModuleGuide_dashboard") === "true";
-
-    if (!guideHidden) {
-      setShowGuide(true);
-    }
-  }, [user, shouldShowWelcomePricing]);
-
-  useEffect(() => {
-    const availableKeys = [
-      "customers",
-      "trialDays",
-      "savedRecipes",
-      "upcomingPermits",
-      "openTasks",
-      "spiceRecipes",
-      "bakingRecipes",
-      "lists",
-      "permitRecords",
-      "recentActivity",
-      "bakingPlanner",
-      "butcherBoard",
-      "calendar",
-      "farmApothecary",
-      "flowerStudio",
-      "herdTracker",
-      "inventory",
-      "marketPrep",
-      "orders",
-      "plantingScheduler",
-      "preservedFoods",
-      "productsPricing",
-      "sales",
-      "thermalPrinter"
-    ];
-    const storageKey = getDashboardStatStorageKey(user?.uid || "guest");
-
-    try {
-      const saved = window.localStorage.getItem(storageKey);
-      const parsed = saved ? JSON.parse(saved) : null;
-      setSelectedStatKeys(normalizeDashboardStatKeys(parsed, availableKeys));
-    } catch (error) {
-      console.warn("Could not load dashboard stat card preferences:", error);
-      setSelectedStatKeys(normalizeDashboardStatKeys(DEFAULT_DASHBOARD_STAT_KEYS, availableKeys));
-    }
-  }, [user?.uid]);
-
-  useEffect(() => {
-    const storageKey = getDashboardStatStorageKey(user?.uid || "guest");
-
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(selectedStatKeys));
-    } catch (error) {
-      console.warn("Could not save dashboard stat card preferences:", error);
-    }
-  }, [selectedStatKeys, user?.uid]);
 
   useEffect(() => {
     async function loadDashboardData() {
@@ -431,7 +385,7 @@ export default function Dashboard({
         });
       } catch (error) {
         console.error("Could not load dashboard data:", error);
-        setDashboardData((current) => ({ ...current, loading: false }));
+        setDashboardData((current) => ({ ...current, failed: true, loading: false }));
       }
     }
 
@@ -445,7 +399,7 @@ export default function Dashboard({
     "there";
 
   const trialDaysDisplay =
-    isTrial ? daysRemaining : accessStatus.status === "active" ? "Active" : "15";
+    isTrial ? daysRemaining : isAdmin ? "Admin" : accessStatus.status === "active" ? "Active" : user ? "Expired" : "15";
 
   const savedRecipeCount =
     dashboardData.spiceRecipes.length + dashboardData.bakingRecipes.length;
@@ -582,9 +536,9 @@ export default function Dashboard({
       {
         key: "trialDays",
         icon: CalendarDays,
-        label: "Trial Days",
+        label: isTrial || !user ? "Trial Days" : "Access",
         value: trialDaysDisplay,
-        sub: isTrial ? "days remaining" : "available to new users",
+        sub: isTrial ? "days remaining" : user ? "account status" : "available to new users",
         accent: "sourdough",
         source: "Account"
       },
@@ -795,6 +749,7 @@ export default function Dashboard({
       dashboardData.lists.length,
       dashboardData.permitItems.length,
       trialDaysDisplay,
+      user,
       isTrial,
       savedRecipeCount,
       upcomingPermitsCount,
@@ -897,7 +852,7 @@ export default function Dashboard({
                 <p className="eyebrow">Dashboard Stats</p>
                 <h3>Choose up to 5 stat cards</h3>
                 <p className="dashboardStatPickerHint">
-                  Pick the cards that match the modules you actually use. Your choices are saved on this device.
+                  Pick the cards that match the modules you actually use. Your choices are saved to your account.
                 </p>
               </div>
 
@@ -916,6 +871,41 @@ export default function Dashboard({
               <span>of {DASHBOARD_STAT_LIMIT} selected</span>
             </div>
 
+            {selectedDashboardStats.map((stat, index) => (
+              <div className="toolkitSort" key={stat.key}>
+                <strong>{stat.label}</strong>
+            <div className="dashboardStatSlotActions">
+              <button
+                type="button"
+                onClick={() => moveDashboardStat(stat.key, "left")}
+                disabled={index === 0}
+                aria-label={`Move ${stat.label} left`}
+                title="Move left"
+              >
+                ←
+              </button>
+
+              <button
+                type="button"
+                onClick={() => moveDashboardStat(stat.key, "right")}
+                disabled={index === selectedDashboardStats.length - 1}
+                aria-label={`Move ${stat.label} right`}
+                title="Move right"
+              >
+                →
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleDashboardStat(stat.key)}
+                aria-label={`Remove ${stat.label}`}
+                title="Remove"
+              >
+                ×
+              </button>
+            </div>
+              </div>
+            ))}
             <div className="dashboardStatPickerGrid">
               {dashboardStatOptions.map((stat) => {
                 const isSelected = normalizedSelectedStatKeys.includes(stat.key);
@@ -982,7 +972,7 @@ export default function Dashboard({
         <ModuleHero
           eyebrow="Market Vendor Toolkit"
           title={user ? `Welcome back, ${displayName}` : "One toolkit for market vendors."}
-          description="Manage recipes, products, pricing, customers, deadlines, prep plans, inventory, production records, and business activity from one dashboard."
+          description="Plan your next market and keep track of today’s work."
           icon={Sprout}
           accent="dashboardHero"
           className="dashboardSharedHero"
@@ -999,7 +989,7 @@ export default function Dashboard({
         <div className="workspacePanel compactPanel dashboardAccountSummaryPanel">
           <div>
             <p className="eyebrow">Account</p>
-            <h3>{isTrial ? `${daysRemaining} trial days left` : "15-day free trial"}</h3>
+            <h3>{isAdmin ? "Administrator" : isTrial ? `${daysRemaining} trial days left` : user ? "Your account" : "15-day free trial"}</h3>
             <p>
               {user
                 ? "Manage account, subscription, and saved tools."
@@ -1014,6 +1004,20 @@ export default function Dashboard({
         </div>
       </section>
 
+      {hasAccess && user && (
+        <MarketDay key={user.uid} uid={user.uid} Link={GuardedLink}
+          deadlines={dashboardDeadlines} loading={dashboardData.loading} failed={dashboardData.failed} />
+      )}
+      {user && <div className="toolkitShortcutHeader">
+        <strong>My tools</strong>
+        <GuardedLink to="/calendar">Today’s calendar →</GuardedLink>
+      </div>}
+      {user && <nav className="toolkitQuick" aria-label="Pinned and recent tools">
+        {shortcuts.map(({path, title, icon: Icon}) => (
+          <GuardedLink key={path} to={path}><Icon size={18} />{title}</GuardedLink>
+        ))}
+      </nav>}
+
       <section className="dashboardOverviewGrid dashboardOverviewGridOptimized dashboardCustomStatGrid">
         {selectedDashboardStats.map((stat, index) => (
           <div className="dashboardStatSlot" key={stat.key}>
@@ -1025,49 +1029,9 @@ export default function Dashboard({
               accent={stat.accent}
             />
 
-            <div className="dashboardStatSlotActions">
-              <button
-                type="button"
-                onClick={() => moveDashboardStat(stat.key, "left")}
-                disabled={index === 0}
-                aria-label={`Move ${stat.label} left`}
-                title="Move left"
-              >
-                ←
-              </button>
 
-              <button
-                type="button"
-                onClick={() => moveDashboardStat(stat.key, "right")}
-                disabled={index === selectedDashboardStats.length - 1}
-                aria-label={`Move ${stat.label} right`}
-                title="Move right"
-              >
-                →
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleDashboardStat(stat.key)}
-                aria-label={`Remove ${stat.label}`}
-                title="Remove"
-              >
-                ×
-              </button>
-            </div>
           </div>
         ))}
-
-        {selectedDashboardStats.length < DASHBOARD_STAT_LIMIT ? (
-          <button
-            className="dashboardAddStatCard"
-            type="button"
-            onClick={() => setShowStatPicker(true)}
-          >
-            <Plus size={24} />
-            <span>Add Stat</span>
-          </button>
-        ) : null}
 
         <button
           className="dashboardCustomizeStatsButton"
@@ -1083,15 +1047,20 @@ export default function Dashboard({
         <div className="sectionHeader dashboardPanelHeader">
           <div>
             <p className="eyebrow">Workspaces</p>
-            <h2>Jump back in</h2>
+            <h2>All tools</h2>
+            {user && <p>Star up to four tools to keep them at the top.</p>}
+            <input type="search" placeholder="Search tools" aria-label="Search tools"
+              value={search} onChange={event => setSearch(event.target.value)} />
           </div>
         </div>
 
         <div className="dashboardWorkspaceGrid">
-          {modules.map((module) => {
+          {!matches.length && <p>No matching tools. Try another name.</p>}
+          {matches.map((module) => {
             const Icon = module.icon;
 
             return (
+              <div className="toolkitTool" key={module.path}>
               <GuardedLink
                 to={module.path}
                 className={`dashboardWorkspaceCard ${module.accent}`}
@@ -1109,9 +1078,18 @@ export default function Dashboard({
                 </div>
 
                 <span className="dashboardWorkspaceArrow">
-                  <ArrowRight size={18} />
+                  {canAccessModule(module.key) ? <ArrowRight size={18} /> : <Eye size={18} aria-label="Preview" />}
                 </span>
               </GuardedLink>
+                {user && <button type="button" aria-label={"Pin " + module.title}
+                  aria-pressed={pins.includes(module.path)}
+                  disabled={pins.length >= 4 && !pins.includes(module.path)}
+                  title="Pin up to four tools" onClick={() => {
+                    const next = pins.includes(module.path)
+                      ? pins.filter(path => path !== module.path) : [...pins, module.path];
+                    setPreference("pins", next);
+                  }}>{pins.includes(module.path) ? "★" : "☆"}</button>}
+              </div>
             );
           })}
         </div>
@@ -1196,7 +1174,7 @@ export default function Dashboard({
         </div>
       </section>
 
-      <section className="dashboardFooterBanner dashboardSubscriptionBanner">
+      {!isAdmin && <section className="dashboardFooterBanner dashboardSubscriptionBanner">
         <div className="dashboardFooterCopy">
           <p className="eyebrow">Subscription</p>
           <h3>{isTrial ? "Need more time?" : "Keep your Market Vendor Toolkit active."}</h3>
@@ -1215,7 +1193,7 @@ export default function Dashboard({
             Upgrade Now
           </GuardedLink>
         </div>
-      </section>
+      </section>}
     </>
   );
 

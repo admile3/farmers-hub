@@ -27,7 +27,7 @@ export default function ThermalPrinterGuideContent() {
           <h3>Upload your PNG labels.</h3>
           <p>
             Use Upload PNGs or drag labels into the drop zone. Each uploaded file
-            becomes a printable label row with its own quantity.
+            appears in the print queue with one copy. The queue clears when you leave this tool.
           </p>
         </div>
 
@@ -124,8 +124,8 @@ export default function ThermalPrinterGuideContent() {
           <span className="moduleGuideStepNumber">Step 4</span>
           <h3>Set label size and image fit.</h3>
           <p>
-            Enter your label width, label height, DPI, and whether the PNG should
-            fit inside the label or cover the full label area.
+            Enter dimensions in inches. Fit entire image keeps the edges visible. Fill and crop may cut off text or barcodes.
+            Select Preview to check each design. In Direct mode, match the resolution to your printer.
           </p>
         </div>
 
@@ -202,7 +202,7 @@ export default function ThermalPrinterGuideContent() {
       <div className="moduleGuideTip">
         <Printer size={18} />
         <p>
-          Tip: start with Universal Print first. Use Direct Print only when your
+          Choose a Test design and select Print one test label to check alignment. The full batch keeps its original quantities. In Universal mode, set copies to 1. Use Direct Print only when your
           browser and printer support WebUSB or Web Bluetooth TSPL printing.
         </p>
       </div>

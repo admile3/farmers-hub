@@ -1,3 +1,4 @@
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -23,7 +24,7 @@ import {
   Cloud,
   Package
 } from "lucide-react";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getDocFromServer, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../AuthContext.jsx";
 import { useUnsavedChanges } from "../UnsavedChangesContext.jsx";
@@ -582,19 +583,6 @@ function calculatePlanIngredientCost(plan, pantryItems, starterLabel, includeBuf
   };
 }
 
-
-function loadFromStorage(key, fallback) {
-  try {
-    const saved = localStorage.getItem(key);
-    return saved ? JSON.parse(saved) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function saveToStorage(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
-}
 
 function round(value, digits = 0) {
   const factor = Math.pow(10, digits);
@@ -1461,32 +1449,41 @@ function TextInput({ label, value, onChange, placeholder = "" }) {
   );
 }
 
-export default function BakingPlanner() {
-  const { user } = useAuth();
+function sampleRecipes() {
+  return ["Country sourdough", "Whole wheat boule", "Olive oil focaccia"].map((name, i) => normalizeRecipe({
+    id: "bread-" + i, name, category: "Bread", unitsLabel: i === 2 ? "pans" : "loaves",
+    vesselType: i === 2 ? "Tray / Pan" : "Dutch Oven",
+    preBakeUnitWeight: [850, 750, 600][i], bakeLossPct: 12,
+    flourTypes: i === 1 ? [{name:"Bread Flour", pct:70}, {name:"Whole Wheat Flour", pct:30}] : [{name:"Bread Flour", pct:100}],
+    ingredientMode: "percentage", hydrationPct: [72, 76, 80][i], starterPct: 20,
+    saltPct: 2, starterHydrationPct: 100, ovenCapacityUnits: 6, batchMaxDoughG: 7000,
+    otherIngredients: [], process: { mixMin: 10, bulkMin: 240, foldCount: 3, foldIntervalMin: 30,
+      foldDurationMin: 5, divideAndPreshapeMin: 10, benchRestMin: 20, finalShapeMin: 10,
+      finalProofMin: 90, bakeTempF: 450, bakeMin: 35, coolMin: 60 }
+  }));
+}
+
+export default function BakingPlanner({ preview = false }) {
+  const auth = useAuth();
+  const user = preview ? null : auth.user;
   const { isDirty: hasUnsavedChanges, markUnsaved, markSaved } = useUnsavedChanges();
 
-  const [activeTab, setActiveTab] = useState("recipes");
+  const [activeTab, setActiveTab] = useState(preview ? "planner" : "recipes");
   const [cloudLoading, setCloudLoading] = useState(false);
-  const [cloudStatus, setCloudStatus] = useState("Local only");
+  const [cloudStatus, setCloudStatus] = useState("Waiting for Firebase");
 
-  const [recipes, setRecipes] = useState(() =>
-    loadFromStorage("bakingPlannerRecipes", []).map(normalizeRecipe)
-  );
-  const [settings, setSettings] = useState(() =>
-    loadFromStorage("bakingPlannerSettings", defaultSettings)
-  );
-  const [env, setEnv] = useState(() =>
-    loadFromStorage("bakingPlannerEnv", { tempF: 74, humidityPct: 52 })
-  );
-  const [productionDate, setProductionDate] = useState(() =>
-    loadFromStorage("bakingPlannerProductionDate", "")
-  );
-  const [productionItems, setProductionItems] = useState(() =>
-    loadFromStorage("bakingPlannerProductionItems", [])
-  );
-  const [pantryItems, setPantryItems] = useState(() =>
-    loadFromStorage("bakingPlannerPantryItems", []).map(normalizePantryItem)
-  );
+  const [recipes, setRecipes] = useState(preview ? sampleRecipes : []);
+  const [settings, setSettings] = useState(preview ? { ...defaultSettings, bakingPlannerMode: "advanced" } : defaultSettings);
+  const [env, setEnv] = useState({ tempF: 74, humidityPct: 52 });
+  const [productionDate, setProductionDate] = useState(preview ? getTodayISODate : "");
+  const [productionItems, setProductionItems] = useState(preview ? [
+    {recipeId:"bread-0", quantity:18}, {recipeId:"bread-1", quantity:6}
+  ] : []);
+  const [pantryItems, setPantryItems] = useState(preview ?
+    ["Bread Flour", "Whole Wheat Flour", "Salt"].map((name,i) => ({
+      ...blankPantryItem, id:"sample-"+i, name, packageSize:5, packageCost:5+i,
+      trackInventory:true, quantityOnHand: [30,10,4][i], lowStockThreshold:5
+    })) : []);
   const [pantryDraft, setPantryDraft] = useState(blankPantryItem);
   const [quickRecipeIngredient, setQuickRecipeIngredient] = useState(blankPantryItem);
   const [showQuickRecipeIngredient, setShowQuickRecipeIngredient] = useState(false);
@@ -1495,9 +1492,7 @@ export default function BakingPlanner() {
     recipes[0]?.id || ""
   );
   const [lastSavedAt, setLastSavedAt] = useState("");
-  const [productionCompletions, setProductionCompletions] = useState(() =>
-    loadFromStorage("bakingPlannerProductionCompletions", [])
-  );
+  const [productionCompletions, setProductionCompletions] = useState([]);
   const [showProductionCompletionModal, setShowProductionCompletionModal] = useState(false);
   const [productionCompletionRows, setProductionCompletionRows] = useState([]);
   const [productionCompletionNotes, setProductionCompletionNotes] = useState("");
@@ -1506,21 +1501,43 @@ export default function BakingPlanner() {
   const [guideSelectedMode, setGuideSelectedMode] = useState(
     settings.bakingPlannerMode || "basic"
   );
-  const [hasHandledInitialGuide, setHasHandledInitialGuide] = useState(false);
-  const [hasLoadedCloudData, setHasLoadedCloudData] = useState(false);
+  const [hasLoadedCloudData, setHasLoadedCloudData] = useState(preview);
+
+  const [recipeSearch, setRecipeSearch] = useState("");
+  const recipePicker = React.useRef(null);
+  const latestSave = React.useRef(null);
+  React.useLayoutEffect(() => { latestSave.current = savePlannerData; });
+
+  // Capture only fields saved by the planner, excluding search and navigation.
+  const draft = useMemo(() => JSON.stringify([
+    settings, recipes, env, pantryItems, productionItems, productionDate
+  ]), [settings, recipes, env, pantryItems, productionItems, productionDate]);
+  const [savedDraft, setSavedDraft] = useState(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+
+  useEffect(() => {
+    if (!savingDraft && hasUnsavedChanges && savedDraft === draft) {
+      markSaved();
+      setSavedDraft(null);
+    }
+  }, [draft, savedDraft, savingDraft, hasUnsavedChanges, markSaved]);
 
   function markBakingDirty() {
+    if (preview) return;
+    if (!hasUnsavedChanges) setSavedDraft(draft);
     markUnsaved({
       source: "Baking Planner",
-      onSave: savePlannerData
+      onSave: async () => {
+        return await latestSave.current();
+      }
     });
   }
 
   useEffect(() => {
     async function loadCloudData() {
+      if (preview) return;
       if (!user) {
-        setCloudStatus("Local only");
-        setHasLoadedCloudData(true);
+        setCloudStatus("Waiting for Firebase");
         return;
       }
 
@@ -1529,7 +1546,7 @@ export default function BakingPlanner() {
 
       try {
         const ref = doc(db, "users", user.uid, "bakingPlanner", "main");
-        const snapshot = await getDoc(ref);
+        const snapshot = await getDocFromServer(ref);
 
         if (snapshot.exists()) {
           const data = snapshot.data();
@@ -1554,10 +1571,8 @@ export default function BakingPlanner() {
 
           if (Array.isArray(data.productionCompletions)) {
             setProductionCompletions(data.productionCompletions);
-            saveToStorage("bakingPlannerProductionCompletions", data.productionCompletions);
           } else {
             setProductionCompletions([]);
-            saveToStorage("bakingPlannerProductionCompletions", []);
           }
 
           if (Array.isArray(data.pantryItems)) {
@@ -1575,32 +1590,22 @@ export default function BakingPlanner() {
           setPantryItems([]);
           setCloudStatus("No cloud save yet");
         }
+        setHasLoadedCloudData(true);
       } catch (error) {
         console.error(error);
         setCloudStatus("Cloud load failed");
       } finally {
         setCloudLoading(false);
-        setHasLoadedCloudData(true);
       }
     }
 
     loadCloudData();
-  }, [user]);
+  }, [user, preview]);
 
   useEffect(() => {
     setGuideSelectedMode(settings.bakingPlannerMode || "basic");
   }, [settings.bakingPlannerMode]);
 
-  useEffect(() => {
-    if (!hasLoadedCloudData) return;
-
-    const guideHidden = localStorage.getItem("hideModuleGuide_bakingPlanner") === "true";
-
-    if (settings.bakingPlannerMode && !guideHidden && !hasHandledInitialGuide) {
-      setShowGuide(true);
-      setHasHandledInitialGuide(true);
-    }
-  }, [settings.bakingPlannerMode, hasHandledInitialGuide, hasLoadedCloudData]);
 
   const productionRecipes = useMemo(() => {
     return productionItems
@@ -1775,7 +1780,6 @@ export default function BakingPlanner() {
         bakingPlannerMode: mode
       };
 
-      saveToStorage("bakingPlannerSettings", next);
       return next;
     });
   }
@@ -1788,7 +1792,6 @@ export default function BakingPlanner() {
     };
 
     setSettings(nextSettings);
-    saveToStorage("bakingPlannerSettings", nextSettings);
 
     if (!user) return;
 
@@ -2013,6 +2016,7 @@ export default function BakingPlanner() {
   }
 
   async function savePlannerData() {
+    if (preview) return false;
     const normalizedPantryItems = pantryItems.map(normalizePantryItem);
 
     const normalizedRecipes = recipes.map((recipe) => {
@@ -2051,28 +2055,16 @@ export default function BakingPlanner() {
       };
     });
 
-    saveToStorage("bakingPlannerRecipes", normalizedRecipes);
-    saveToStorage("bakingPlannerSettings", settings);
-    saveToStorage("bakingPlannerEnv", env);
-    saveToStorage("bakingPlannerProductionDate", productionItems.length ? productionDate : "");
-    saveToStorage("bakingPlannerProductionItems", productionItems);
-    saveToStorage("bakingPlannerProductionCompletions", productionCompletions);
-    saveToStorage("bakingPlannerPantryItems", normalizedPantryItems);
 
     const savedTime = new Date().toLocaleTimeString("en-US", {
       hour: "numeric",
       minute: "2-digit"
     });
 
-    setLastSavedAt(savedTime);
-
-    if (!user) {
-      setCloudStatus("Saved locally");
-      markSaved();
-      return;
-    }
+    if (!user || !hasLoadedCloudData) return false;
 
     setCloudLoading(true);
+    setSavingDraft(true);
     setCloudStatus("Saving to cloud...");
 
     try {
@@ -2084,7 +2076,7 @@ export default function BakingPlanner() {
           recipes: normalizedRecipes,
           settings,
           env,
-          productionDate: productionItems.length ? productionDate : "",
+          productionDate: productionDate,
           productionItems,
           productionCompletions,
           pantryItems: normalizedPantryItems,
@@ -2093,12 +2085,16 @@ export default function BakingPlanner() {
         { merge: true }
       );
 
+      setLastSavedAt(savedTime);
       setCloudStatus(`Cloud saved at ${savedTime}`);
-      markSaved();
+      // New edits during the request must stay pending.
+      setSavedDraft(draft);
     } catch (error) {
       console.error(error);
       setCloudStatus("Cloud save failed");
+      return false;
     } finally {
+      setSavingDraft(false);
       setCloudLoading(false);
     }
   }
@@ -2471,8 +2467,8 @@ export default function BakingPlanner() {
   }
 
   function addRecipeToCycle(recipeId) {
-    markBakingDirty();
     if (!recipeId) return;
+    markBakingDirty();
 
     setProductionItems((prev) => {
       if (prev.some((item) => item.recipeId === recipeId)) return prev;
@@ -2485,7 +2481,7 @@ export default function BakingPlanner() {
     setProductionItems((prev) =>
       prev.map((item) =>
         item.recipeId === recipeId
-          ? { ...item, quantity: Number(quantity) }
+          ? { ...item, quantity: Math.max(0, Number(quantity) || 0) }
           : item
       )
     );
@@ -2497,11 +2493,14 @@ export default function BakingPlanner() {
   }
 
   function clearCycle() {
+    if (!productionItems.length || !window.confirm("Clear all products and the date from this bake plan? Saved recipes will stay in your library.")) return;
+    setProductionDate("");
     markBakingDirty();
     setProductionItems([]);
   }
 
   function addRecipe() {
+    setRecipeSearch("");
     markBakingDirty();
     const id = `recipe-${Date.now()}`;
 
@@ -2555,6 +2554,7 @@ export default function BakingPlanner() {
   }
 
   function duplicateRecipe() {
+    setRecipeSearch("");
     markBakingDirty();
     const id = `${selectedRecipe.id}-copy-${Date.now()}`;
     setRecipes((prev) => [
@@ -2565,6 +2565,7 @@ export default function BakingPlanner() {
   }
 
   function deleteRecipe(id) {
+    if (!window.confirm("Delete this recipe from the library and the current bake plan?")) return;
     markBakingDirty();
     const remainingRecipes = recipes.filter((r) => r.id !== id);
 
@@ -2668,6 +2669,7 @@ export default function BakingPlanner() {
   }
 
   async function saveProductionCompletion({ addToInventory = false } = {}) {
+    if (preview) return;
     if (!productionCompletionRows.length) return;
 
     if (addToInventory && !user) {
@@ -2734,8 +2736,6 @@ export default function BakingPlanner() {
 
       const nextCompletions = [completionRecord, ...productionCompletions].slice(0, 75);
 
-      setProductionCompletions(nextCompletions);
-      saveToStorage("bakingPlannerProductionCompletions", nextCompletions);
 
       if (user) {
         const ref = doc(db, "users", user.uid, "bakingPlanner", "main");
@@ -2750,10 +2750,10 @@ export default function BakingPlanner() {
         );
       }
 
+      setProductionCompletions(nextCompletions);
       setShowProductionCompletionModal(false);
       setProductionCompletionRows([]);
       setProductionCompletionNotes("");
-      markSaved();
       setCloudStatus(
         addToInventory
           ? "Production completed and inventory updated"
@@ -2787,7 +2787,6 @@ export default function BakingPlanner() {
   }
 
   function closeBakingGuide() {
-    setHasHandledInitialGuide(true);
 
     if (!settings.bakingPlannerMode) {
       setBakingPlannerModePreference(guideSelectedMode || "basic");
@@ -2796,14 +2795,19 @@ export default function BakingPlanner() {
     setShowGuide(false);
   }
 
-  const tabButton = (id, label, Icon) => (
-    <button
-      onClick={() => setActiveTab(id)}
-      className={activeTab === id ? "tab active" : "tab"}
-      type="button"
-    >
-      <Icon size={18} /> {label}
-    </button>
+  const visibleRecipes = recipes.filter(recipe =>
+    [recipe.name, recipe.category].some(text =>
+      String(text || "").toLowerCase().includes(recipeSearch.trim().toLowerCase())
+    )
+  );
+
+  if (!hasLoadedCloudData) return (
+    <section className="workspacePanel" role="status">
+      {cloudStatus === "Cloud load failed" ? <>
+        <p>Could not load Baking Planner. Your Firebase data has not been changed.</p>
+        <button className="primaryButton" onClick={() => window.location.reload()}>Retry</button>
+      </> : "Loading Baking Planner…"}
+    </section>
   );
 
   return (
@@ -3025,7 +3029,7 @@ export default function BakingPlanner() {
               <Button
                 className={hasUnsavedChanges ? "dirtySaveButton" : ""}
                 onClick={savePlannerData}
-                disabled={cloudLoading}
+                disabled={preview || cloudLoading}
               >
                 <Save size={16} /> {cloudLoading ? "Saving..." : "Save Changes"}
               </Button>
@@ -3125,49 +3129,41 @@ export default function BakingPlanner() {
 
       <div className="page">
         <ModuleHero
-          eyebrow="Baking Planner"
+          eyebrow="Production"
           accent="sourdough"
           icon={Wheat}
-          title="Plan consistent baking days with fewer surprises."
-          description="Scale baking recipes by pre-baked dough weight, adjust for temperature, humidity, and altitude, then generate a practical production sheet for your bake day."
+          title="Baking Planner"
+          description="Scale recipes, plan your bake and print a production sheet."
           actions={[
-            {
-              label: "Settings",
-              icon: Settings,
-              variant: activeTab === "settings" ? "primary" : "secondary",
-              onClick: () => setActiveTab("settings")
-            },
-            {
-              label: "Guide",
-              icon: CircleHelp,
-              variant: "secondary",
-              onClick: () => setShowGuide(true)
-            }
+            { label: "Guide", icon: CircleHelp, variant: "secondary", onClick: () => setShowGuide(true) },
+            { label: "Production Sheet", icon: Printer, onClick: () => setActiveTab("sheet") }
           ]}
         />
+        <ModuleShortcuts label="Baking planner sections" items={[
+          ["pantry", "Pantry", Package], ["recipes", "Recipes", BookOpen],
+          ["starter", "Starter", FlaskConical], ["planner", "Bake Plan", ClipboardList]
+        ].map(([id, label, icon]) => ({
+          label, icon, pressed: activeTab === id, onClick: () => setActiveTab(id)
+        }))} />
 
-        <div className="bakingPlannerCloudStatus">
-          <Cloud size={15} />
-          <span>{user?.displayName || user?.email || "Local user"}</span>
-          <strong>{cloudStatus}</strong>
-        </div>
+        <section className="hubStatGrid catalogStats" aria-label="Baking overview">
+          <StatCard icon={BookOpen} label="Recipes" value={recipes.length} sub="in library" accent="sourdough" />
+          <StatCard icon={Package} label="Pantry" value={pantryItems.length} sub="ingredients" accent="market" />
+          <StatCard icon={ChefHat} label="Bake Plan" value={totals.units} sub="units planned" accent="pricing" />
+          <StatCard icon={Scale} label="Total dough" value={formatGrams(totals.doughWeight)} sub="before baking" accent="grant" />
+        </section>
 
-        <div className="mobileTabShell">
-          <span className="mobileTabArrow" aria-hidden="true">
-            ‹
-          </span>
-
-          <nav className="tabs" aria-label="Baking planner sections">
-            {tabButton("pantry", "Pantry", Package)}
-            {tabButton("recipes", "Recipes", BookOpen)}
-            {tabButton("starter", "Starter", FlaskConical)}
-            {tabButton("planner", "Bake Plan", ClipboardList)}
-            {tabButton("sheet", "Production Sheet", Printer)}
-          </nav>
-
-          <span className="mobileTabArrow" aria-hidden="true">
-            ›
-          </span>
+        <div className="bakeTools">
+          <span role="status"><Cloud size={15} />{preview ? "Sample bake · Changes reset when you leave" : cloudStatus}{hasUnsavedChanges && " · Unsaved changes"}</span>
+          <button type="button" className="secondaryButton compactButton" aria-pressed={activeTab === "settings"} onClick={() => setActiveTab("settings")}>
+            <Settings size={15}/> Settings
+          </button>
+          <button type="button"
+            className={`primaryButton compactPrimary bakeSave${hasUnsavedChanges ? " dirtySaveButton" : ""}`}
+            disabled={preview || cloudLoading || !hasLoadedCloudData}
+            onClick={savePlannerData}>
+            <Save size={15} /> {savingDraft ? "Saving…" : hasUnsavedChanges ? "Save Changes" : "Save"}
+          </button>
         </div>
 
         {activeTab === "planner" && (
@@ -3184,10 +3180,10 @@ export default function BakingPlanner() {
                       </p>
                     </div>
                     <div className="button-row">
-                      <Button onClick={() => addRecipeToCycle(availableRecipesForCycle[0]?.id)}>
+                      <Button disabled={!availableRecipesForCycle.length} onClick={() => { recipePicker.current?.focus(); if (window.self === window.top) recipePicker.current?.showPicker?.(); }}>
                         <Plus size={16} /> Add Product
                       </Button>
-                      <Button variant="outline" onClick={clearCycle}>
+                      <Button variant="outline" disabled={!productionItems.length} onClick={clearCycle}>
                         <Trash2 size={16} /> Clear Cycle
                       </Button>
                     </div>
@@ -3197,7 +3193,7 @@ export default function BakingPlanner() {
                     <div className="grid two">
                       <label className="field">
                         <span>Add Recipe to This Bake Cycle</span>
-                        <select
+                        <select ref={recipePicker}
                           className="text-field"
                           value=""
                           onChange={(e) => addRecipeToCycle(e.target.value)}
@@ -3211,16 +3207,11 @@ export default function BakingPlanner() {
                         </select>
                       </label>
 
-                      <div className="field">
-                        <span>Cycle Status</span>
-                        <div className="pill">
-                          {productionItems.length === 0
-                            ? "No products added to this bake cycle yet."
-                            : `${productionItems.length} product${
-                                productionItems.length === 1 ? "" : "s"
-                              } in this bake cycle.`}
-                        </div>
-                      </div>
+                      <label className="field">
+                        <span>Production Date</span>
+                        <input className="text-field" type="date" value={productionDate}
+                          onChange={e => { markBakingDirty(); setProductionDate(e.target.value); }} />
+                      </label>
                     </div>
                   </div>
 
@@ -3326,13 +3317,7 @@ export default function BakingPlanner() {
             </div>
 
             <aside className="stack">
-              <StatCard
-                icon={Scale}
-                label="Total Dough"
-                value={`${round(totals.doughWeight / 1000, 1)} kg`}
-                sub="before bake loss"
-                accent="sourdough"
-              />
+
               <StatCard
                 icon={Wheat}
                 label={starterNeededLabel}
@@ -3389,18 +3374,22 @@ export default function BakingPlanner() {
           <div className="layout recipe-layout">
             <Card>
               <CardContent className="panel">
-                <div className="section-head">
+                <div className="section-head bakeLibraryHeading">
                   <h2>Recipe Library</h2>
                   <Button onClick={addRecipe}>
-                    <Plus size={16} />
+                    <Plus size={16} /> New Recipe
                   </Button>
                 </div>
 
-                <div className="stack">
-                  {recipes.map((recipe) => (
+                <input type="search" className="text-field" aria-label="Search recipes"
+                  placeholder="Search recipes or categories" value={recipeSearch}
+                  onChange={e => setRecipeSearch(e.target.value)} />
+                <div className="stack bakeLibrary">
+                  {!visibleRecipes.length && <p>{recipes.length ? "No matching recipes." : "Choose New Recipe to get started."}</p>}
+                  {visibleRecipes.map((recipe) => (
                     <button
                       key={recipe.id}
-                      onClick={() => setSelectedRecipeId(recipe.id)}
+                      onClick={() => { setSelectedRecipeId(recipe.id); setRecipeSearch(""); }}
                       className={
                         selectedRecipeId === recipe.id
                           ? "recipe-select active"
@@ -3460,12 +3449,6 @@ export default function BakingPlanner() {
                       <span>Percentages</span>
                     </label>
 
-                    <Button
-                      className={hasUnsavedChanges ? "dirtySaveButton" : ""}
-                      onClick={savePlannerData}
-                    >
-                      <Save size={16} /> {hasUnsavedChanges ? "Save Changes" : "Save"}
-                    </Button>
                     <Button variant="outline" onClick={duplicateRecipe}>
                       <Copy size={16} /> Duplicate
                     </Button>
@@ -4433,18 +4416,10 @@ export default function BakingPlanner() {
                   <div>
                     <h2>Pantry</h2>
                     <p>
-                      Save ingredient package sizes, sources, and costs. This will
-                      become the foundation for package pull estimates and batch costing.
+                      Save package sizes, sources and costs for ingredient pulls and batch costing.
                     </p>
                   </div>
 
-                  <Button
-                    className={hasUnsavedChanges ? "dirtySaveButton" : ""}
-                    onClick={savePlannerData}
-                    disabled={cloudLoading}
-                  >
-                    <Save size={16} /> {hasUnsavedChanges ? "Save Changes" : "Save"}
-                  </Button>
                 </div>
 
                 <div className="soft-panel">
@@ -4754,7 +4729,7 @@ export default function BakingPlanner() {
         )}
 
         {activeTab === "sheet" && (
-          <div className="layout">
+          <div className="layout bakePrintSheet">
             <Card>
               <CardContent className="panel">
                 <div className="section-head production-sheet-head">
@@ -4786,12 +4761,12 @@ export default function BakingPlanner() {
                     <Button
                       className="completeProductionButton"
                       onClick={openProductionCompletionModal}
-                      disabled={!planCostRows.length}
+                      disabled={preview || !planCostRows.length}
                     >
                       <CheckCircle2 size={16} /> Complete Production
                     </Button>
 
-                    <Button onClick={() => window.print()}>
+                    <Button disabled={preview} onClick={() => window.print()}>
                       <Printer size={16} /> Print
                     </Button>
                   </div>
@@ -5258,9 +5233,9 @@ export default function BakingPlanner() {
                 <div className="soft-panel">
                   <div className="inline-head">
                     <Save size={16} />
-                    <strong>Cloud Sync Active</strong>
+                    <strong>{preview ? "Sample workspace" : "Cloud Sync Active"}</strong>
                   </div>
-                  {user
+                  {preview ? "Changes here only affect this demo and reset when you leave." : user
                     ? "Signed in data can now be saved to Firestore and opened from another device after signing into the same Google account."
                     : "Sign in with Google to save recipes, settings, and bake cycles to the cloud."}
                 </div>

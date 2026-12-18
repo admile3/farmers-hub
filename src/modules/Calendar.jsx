@@ -1,6 +1,10 @@
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
+import { localDateKey } from "../lib/routines.js";
+import { daysUntil } from "../lib/inventory.js";
+import { shiftPeriod } from "../lib/calendarNavigation.js";
 import { useEffect, useMemo, useState } from "react";
 import {
-  CalendarDays,
+  CalendarDays, CalendarCheck, CalendarRange, CalendarClock,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -63,10 +67,6 @@ const defaultBakingSettings = {
   defaultStartTime: "06:00"
 };
 
-function todayISO() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function monthKey(date) {
   return `${date.getFullYear()}-${date.getMonth()}`;
 }
@@ -87,14 +87,6 @@ function formatDisplayDate(dateString) {
     month: "short",
     day: "numeric"
   });
-}
-
-function daysUntil(dateString) {
-  const date = parseLocalDate(dateString);
-  if (!date) return null;
-
-  const today = parseLocalDate(todayISO());
-  return Math.ceil((date.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 function formatDue(days) {
@@ -146,9 +138,9 @@ function getMonthDays(viewDate) {
 
     days.push({
       date,
-      iso: date.toISOString().slice(0, 10),
+      iso: localDateKey(date),
       isCurrentMonth: date.getMonth() === month,
-      isToday: date.toISOString().slice(0, 10) === todayISO()
+      isToday: localDateKey(date) === localDateKey()
     });
   }
 
@@ -165,9 +157,9 @@ function getWeekDays(viewDate) {
 
     return {
       date,
-      iso: date.toISOString().slice(0, 10),
+      iso: localDateKey(date),
       isCurrentMonth: date.getMonth() === viewDate.getMonth(),
-      isToday: date.toISOString().slice(0, 10) === todayISO()
+      isToday: localDateKey(date) === localDateKey()
     };
   });
 }
@@ -176,9 +168,9 @@ function getDayViewDate(viewDate) {
   return [
     {
       date: viewDate,
-      iso: viewDate.toISOString().slice(0, 10),
+      iso: localDateKey(viewDate),
       isCurrentMonth: true,
-      isToday: viewDate.toISOString().slice(0, 10) === todayISO()
+      isToday: localDateKey(viewDate) === localDateKey()
     }
   ];
 }
@@ -790,11 +782,11 @@ export default function Calendar() {
   const [manualEvents, setManualEvents] = useState([]);
   const [syncedModuleEvents, setSyncedModuleEvents] = useState([]);
   const [importedEvents, setImportedEvents] = useState([]);
-  const [selectedDate, setSelectedDate] = useState(todayISO());
+  const [selectedDate, setSelectedDate] = useState(localDateKey());
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [isEventFormOpen, setIsEventFormOpen] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
-  const [eventForm, setEventForm] = useState({ ...blankEvent, date: todayISO() });
+  const [eventForm, setEventForm] = useState({ ...blankEvent, date: localDateKey() });
   const [statusMessage, setStatusMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -868,16 +860,6 @@ export default function Calendar() {
     return () => window.clearTimeout(timer);
   }, [statusMessage]);
 
-  useEffect(() => {
-    if (!user) return;
-
-    const hasSeenGuide = window.localStorage.getItem("farmersHubCalendarGuideSeen");
-
-    if (!hasSeenGuide) {
-      setIsGuideOpen(true);
-      window.localStorage.setItem("farmersHubCalendarGuideSeen", "true");
-    }
-  }, [user]);
 
   const allEvents = useMemo(() => {
     return [...manualEvents, ...syncedModuleEvents, ...importedEvents].sort((a, b) => {
@@ -915,9 +897,7 @@ export default function Calendar() {
         ...event,
         days: daysUntil(event.date)
       }))
-      .filter((event) => event.days !== null && event.days >= 0)
-      .sort((a, b) => a.days - b.days)
-      .slice(0, 8);
+      .filter((event) => event.days !== null && event.days >= 0);
   }, [allEvents]);
 
   const monthEventsCount = useMemo(() => {
@@ -930,30 +910,16 @@ export default function Calendar() {
   }, [allEvents, viewDate]);
 
   function shiftCalendar(direction) {
-    setViewDate((current) => {
-      const next = new Date(current);
-
-      if (calendarView === "day") {
-        next.setDate(current.getDate() + direction);
-        setSelectedDate(next.toISOString().slice(0, 10));
-        return next;
-      }
-
-      if (calendarView === "week") {
-        next.setDate(current.getDate() + direction * 7);
-        setSelectedDate(next.toISOString().slice(0, 10));
-        return next;
-      }
-
-      next.setMonth(current.getMonth() + direction);
-      return next;
-    });
+    const anchor = calendarView === "week" ? parseLocalDate(selectedDate) : viewDate;
+    const next = shiftPeriod(anchor, calendarView, direction);
+    setViewDate(next);
+    setSelectedDate(localDateKey(next));
   }
 
   function goToToday() {
     const today = new Date();
     setViewDate(today);
-    setSelectedDate(todayISO());
+    setSelectedDate(localDateKey());
   }
 
   function changeCalendarView(nextView) {
@@ -968,7 +934,7 @@ export default function Calendar() {
   function openNewEvent(date = selectedDate) {
     setEventForm({
       ...blankEvent,
-      date: date || todayISO()
+      date: date || localDateKey()
     });
     setSelectedEvent(null);
     setIsEventFormOpen(true);
@@ -984,7 +950,7 @@ export default function Calendar() {
       id: event.id || "",
       title: event.title || "",
       type: event.type || "Market",
-      date: event.date || todayISO(),
+      date: event.date || localDateKey(),
       startTime: event.startTime || "",
       endTime: event.endTime || "",
       location: event.location || "",
@@ -1019,9 +985,11 @@ export default function Calendar() {
         notes: eventForm.notes.trim()
       });
 
+      setSelectedDate(eventForm.date);
+      setViewDate(parseLocalDate(eventForm.date));
       setStatusMessage("Calendar event saved.");
       setIsEventFormOpen(false);
-      setEventForm({ ...blankEvent, date: todayISO() });
+      setEventForm({ ...blankEvent, date: localDateKey() });
       await loadCalendarData();
     } catch (error) {
       console.error(error);
@@ -1050,7 +1018,7 @@ export default function Calendar() {
     return (
       <div className="modulePage calendarModule calendarSharedModule">
         <ModuleHero
-          eyebrow="Calendar"
+          eyebrow="Planning"
           accent="calendar"
           icon={CalendarDays}
           title="Sign in to view your vendor calendar."
@@ -1079,11 +1047,11 @@ export default function Calendar() {
       ) : null}
 
       <ModuleHero
-        eyebrow="Calendar"
+        eyebrow="Planning"
         accent="calendar"
         icon={CalendarDays}
-        title="See every dated vendor task in one place."
-        description="Market plans, permit deadlines, grant renewals, baking production dates, synced module tasks, and manually added events appear together on your calendar."
+        title="Calendar"
+        description="Plan market days, production and deadlines alongside your own events."
         actions={[
           {
             label: "Guide",
@@ -1099,10 +1067,17 @@ export default function Calendar() {
         ]}
       />
 
-      <section className="hubStatGrid calendarStatGrid">
+      <ModuleShortcuts label="Calendar views" items={[
+        { label: "Today", icon: CalendarCheck, onClick: goToToday },
+        { label: "Day", icon: CalendarClock, pressed: calendarView === "day", onClick: () => changeCalendarView("day") },
+        { label: "Week", icon: CalendarRange, pressed: calendarView === "week", onClick: () => changeCalendarView("week") },
+        { label: "Month", icon: CalendarDays, pressed: calendarView === "month", onClick: () => changeCalendarView("month") }
+      ]} />
+
+      <section className="hubStatGrid catalogStats" aria-label="Calendar totals">
         <StatCard
           icon={CalendarDays}
-          label="This Month"
+          label={viewDate.toLocaleDateString("en-US", {month:"long", year:"numeric"})}
           value={loading ? "..." : monthEventsCount}
           sub="calendar items"
           accent="calendar"
@@ -1112,7 +1087,7 @@ export default function Calendar() {
           icon={Clock}
           label="Upcoming"
           value={loading ? "..." : upcomingEvents.length}
-          sub="next visible events"
+          sub="today and later"
           accent="sourdough"
         />
 
@@ -1128,7 +1103,7 @@ export default function Calendar() {
           icon={Plus}
           label="Manual"
           value={loading ? "..." : manualEvents.length}
-          sub="custom calendar events"
+          sub="custom events"
           accent="pricing"
         />
       </section>
@@ -1145,21 +1120,6 @@ export default function Calendar() {
           title={calendarViewLabel}
           className="calendarMainPanel"
           toolbar={
-            <div className="calendarToolbar calendarToolbarV2">
-              <div className="calendarToolbarControls">
-              <div className="calendarViewToggle" aria-label="Calendar view">
-                {["day", "week", "month"].map((view) => (
-                  <button
-                    key={view}
-                    type="button"
-                    className={calendarView === view ? "selected" : ""}
-                    onClick={() => changeCalendarView(view)}
-                  >
-                    {view.charAt(0).toUpperCase() + view.slice(1)}
-                  </button>
-                ))}
-              </div>
-
               <div className="calendarToolbarActions">
                 <button
                   type="button"
@@ -1173,26 +1133,15 @@ export default function Calendar() {
                 <button
                   type="button"
                   className="secondaryButton compactButton"
-                  onClick={goToToday}
-                >
-                  Today
-                </button>
-
-                <button
-                  type="button"
-                  className="secondaryButton compactButton"
                   onClick={() => shiftCalendar(1)}
                   aria-label="Next calendar period"
                 >
                   <ChevronRight size={16} />
                 </button>
               </div>
-              </div>
-            </div>
           }
         >
-
-          {calendarView !== "day" ? (
+          {calendarView === "month" ? (
             <div className="calendarWeekHeader">
               {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
                 <span key={day}>{day}</span>
@@ -1206,8 +1155,7 @@ export default function Calendar() {
               const isSelected = selectedDate === day.iso;
 
               return (
-                <button
-                  type="button"
+                <div
                   key={day.iso}
                   className={[
                     "calendarDay",
@@ -1217,24 +1165,24 @@ export default function Calendar() {
                   ]
                     .filter(Boolean)
                     .join(" ")}
-                  onClick={() => {
-                    setSelectedDate(day.iso);
-                    if (calendarView === "day") {
-                      setViewDate(day.date);
-                    }
-                  }}
-                  onDoubleClick={() => openNewEvent(day.iso)}
                 >
-                  <span className="calendarDayNumber">
-                    {calendarView === "month"
-                      ? day.date.getDate()
-                      : day.date.toLocaleDateString("en-US", {
-                          weekday: "short",
-                          month: "short",
-                          day: "numeric"
-                        })}
-                  </span>
-
+                  <button type="button" className="calendarDateButton"
+                    aria-pressed={isSelected}
+                    aria-label={formatDisplayDate(day.iso) + ", " + dayEvents.length + " events"}
+                    onClick={() => setSelectedDate(day.iso)}
+                    onDoubleClick={() => openNewEvent(day.iso)}
+                  >
+                    <span className="calendarDayNumber">
+                      {calendarView === "month"
+                        ? day.date.getDate()
+                        : day.date.toLocaleDateString("en-US", {
+                            weekday: "short",
+                            month: "short",
+                            day: "numeric"
+                          })}
+                    </span>
+                    {dayEvents.length > 0 && <span className="calendarDateCount">{dayEvents.length}</span>}
+                  </button>
                   <div className="calendarDayEvents">
                     {dayEvents.slice(0, calendarView === "month" ? 3 : 8).map((event) => (
                       <button
@@ -1257,7 +1205,7 @@ export default function Calendar() {
                       </small>
                     ) : null}
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -1305,11 +1253,11 @@ export default function Calendar() {
             </div>
           </WorkspacePanel>
 
-          <WorkspacePanel eyebrow="Agenda" title="Upcoming" className="calendarSidePanel">
+          <WorkspacePanel eyebrow="Agenda" title={upcomingEvents.length > 8 ? "Next 8 events" : "Upcoming"} className="calendarSidePanel">
 
             <div className="calendarAgendaList">
               {upcomingEvents.length ? (
-                upcomingEvents.map((event) => (
+                upcomingEvents.slice(0, 8).map((event) => (
                   <button
                     type="button"
                     key={event.id}
@@ -1532,7 +1480,7 @@ export default function Calendar() {
                         id: selectedEvent.id || "",
                         title: selectedEvent.title || "",
                         type: selectedEvent.type || "Market",
-                        date: selectedEvent.date || todayISO(),
+                        date: selectedEvent.date || localDateKey(),
                         startTime: selectedEvent.startTime || "",
                         endTime: selectedEvent.endTime || "",
                         location: selectedEvent.location || "",
