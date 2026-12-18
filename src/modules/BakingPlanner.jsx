@@ -1,3 +1,5 @@
+import Walkthrough, { useWalkthrough } from "../components/Walkthrough.jsx";
+import { bakingGuide, bakingStep } from "../lib/bakingWalkthrough.js";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
@@ -42,9 +44,9 @@ function CardContent({ children, className = "" }) {
   return <div className={className}>{children}</div>;
 }
 
-function Button({ children, onClick, className = "", variant, size, disabled }) {
+function Button({ walk, children, onClick, className = "", variant, size, disabled }) {
   return (
-    <button
+    <button data-walk={walk}
       onClick={onClick}
       disabled={disabled}
       className={`btn ${variant || ""} ${size || ""} ${className}`}
@@ -1417,9 +1419,9 @@ function ProgressBar({ label, value, max, suffix = "", warningAt = 90 }) {
   );
 }
 
-function NumberInput({ label, value, onChange, suffix, min = 0, step = "any" }) {
+function NumberInput({ walk, label, value, onChange, suffix, min = 0, step = "any" }) {
   return (
-    <label className="field">
+    <label data-walk={walk} className="field">
       <span>{label}</span>
       <div className="input-wrap">
         <input
@@ -1497,7 +1499,12 @@ export default function BakingPlanner({ preview = false }) {
   const [productionCompletionRows, setProductionCompletionRows] = useState([]);
   const [productionCompletionNotes, setProductionCompletionNotes] = useState("");
   const [savingProductionCompletion, setSavingProductionCompletion] = useState(false);
-  const [showGuide, setShowGuide] = useState(false);
+  const flow = useWalkthrough(bakingGuide, preview);
+  const plannerRoot = React.useRef(null);
+  function switchTab(tab) {
+    flow.pause();
+    setActiveTab(tab);
+  }
   const [guideSelectedMode, setGuideSelectedMode] = useState(
     settings.bakingPlannerMode || "basic"
   );
@@ -2085,6 +2092,7 @@ export default function BakingPlanner({ preview = false }) {
         { merge: true }
       );
 
+      flow.signal("save");
       setLastSavedAt(savedTime);
       setCloudStatus(`Cloud saved at ${savedTime}`);
       // New edits during the request must stay pending.
@@ -2180,6 +2188,7 @@ export default function BakingPlanner({ preview = false }) {
   }
 
   function updateRecipeField(field, value) {
+    if (field === "name" && value.trim()) flow.signal("name");
     markBakingDirty();
     if (!selectedRecipe) return;
 
@@ -2477,6 +2486,7 @@ export default function BakingPlanner({ preview = false }) {
   }
 
   function updateCycleQuantity(recipeId, quantity) {
+    if (Number(quantity) > 0) flow.signal("scale");
     markBakingDirty();
     setProductionItems((prev) =>
       prev.map((item) =>
@@ -2548,6 +2558,7 @@ export default function BakingPlanner({ preview = false }) {
       }
     });
 
+    flow.signal("library");
     setRecipes((prev) => [...prev, base]);
     setSelectedRecipeId(id);
     setActiveTab("recipes");
@@ -2599,6 +2610,7 @@ export default function BakingPlanner({ preview = false }) {
     setPantryItems((previous) =>
       [...previous, item].sort((a, b) => a.name.localeCompare(b.name))
     );
+    flow.signal("pantry", cleanName + (preview ? " added to the sample." : " added. Use Save Changes to keep this draft."));
     setPantryDraft(blankPantryItem);
   }
 
@@ -2750,6 +2762,7 @@ export default function BakingPlanner({ preview = false }) {
         );
       }
 
+      flow.signal("finish", addToInventory ? "Production saved and stock updated." : "Completion logged without adding stock.");
       setProductionCompletions(nextCompletions);
       setShowProductionCompletionModal(false);
       setProductionCompletionRows([]);
@@ -2778,7 +2791,7 @@ export default function BakingPlanner({ preview = false }) {
     }
 
     if (!row?.isNonCosted) {
-      setActiveTab("pantry");
+      switchTab("pantry");
       setPantryDraft((previous) => ({
         ...previous,
         name: row?.name || ""
@@ -2789,10 +2802,11 @@ export default function BakingPlanner({ preview = false }) {
   function closeBakingGuide() {
 
     if (!settings.bakingPlannerMode) {
+      flow.setMenu("home");
       setBakingPlannerModePreference(guideSelectedMode || "basic");
     }
 
-    setShowGuide(false);
+
   }
 
   const visibleRecipes = recipes.filter(recipe =>
@@ -2811,34 +2825,32 @@ export default function BakingPlanner({ preview = false }) {
   );
 
   return (
-    <div className="modulePage bakingPlanner bakingPlannerShared">
+    <div ref={plannerRoot} className="modulePage bakingPlanner bakingPlannerShared">
       {hasLoadedCloudData && !cloudLoading && !settings.bakingPlannerMode ? (
         <ModuleGuideModal
           isOpen={!settings.bakingPlannerMode}
           moduleKey="bakingPlanner"
-          title="How to Use Baking Planner"
+          title="Choose your baking workflow"
           onClose={closeBakingGuide}
         >
-          <BakingPlannerGuideContent
+          <p>Pick a mode, then choose Got It to open the guide. You can change modes later in Settings.</p>
+          <BakingPlannerGuideContent modeOnly
             selectedMode={guideSelectedMode}
             onSelectMode={setGuideSelectedMode}
           />
         </ModuleGuideModal>
       ) : null}
 
-      {settings.bakingPlannerMode ? (
-        <ModuleGuideModal
-          isOpen={showGuide}
-          moduleKey="bakingPlanner"
-          title="How to Use Baking Planner"
-          onClose={closeBakingGuide}
-        >
-          <BakingPlannerGuideContent
-            selectedMode={guideSelectedMode}
-            onSelectMode={setGuideSelectedMode}
-          />
-        </ModuleGuideModal>
-      ) : null}
+      {settings.bakingPlannerMode && <Walkthrough
+        flow={flow} root={plannerRoot} view={activeTab} changeView={setActiveTab}
+        dirty={hasUnsavedChanges} suspended={showProductionCompletionModal || !!activePantryEditItem}
+        reference={<BakingPlannerGuideContent />}
+        step={flow.id && bakingStep(flow.id, {
+          recipe: selectedRecipe, hasRecipes: recipes.length > 0, hasUnits: totals.units > 0,
+          weights: getRecipeIngredientMode(selectedRecipe) === "weight", preview,
+          unmatched: selectedRecipeCostPreview?.unmatchedRows?.map(row => row.name) || []
+        })}
+      />}
 
       {activePantryEditItem ? (
         <div className="pantryEditOverlay" role="dialog" aria-modal="true">
@@ -3135,15 +3147,15 @@ export default function BakingPlanner({ preview = false }) {
           title="Baking Planner"
           description="Scale recipes, plan your bake and print a production sheet."
           actions={[
-            { label: "Guide", icon: CircleHelp, variant: "secondary", onClick: () => setShowGuide(true) },
-            { label: "Production Sheet", icon: Printer, onClick: () => setActiveTab("sheet") }
+            { label: "Guide", icon: CircleHelp, variant: "secondary", onClick: () => { flow.pause(); flow.setMenu("home"); } },
+            { label: "Production Sheet", icon: Printer, onClick: () => switchTab("sheet") }
           ]}
         />
         <ModuleShortcuts label="Baking planner sections" items={[
           ["pantry", "Pantry", Package], ["recipes", "Recipes", BookOpen],
           ["starter", "Starter", FlaskConical], ["planner", "Bake Plan", ClipboardList]
         ].map(([id, label, icon]) => ({
-          label, icon, pressed: activeTab === id, onClick: () => setActiveTab(id)
+          label, icon, pressed: activeTab === id, onClick: () => switchTab(id)
         }))} />
 
         <section className="hubStatGrid catalogStats" aria-label="Baking overview">
@@ -3155,11 +3167,11 @@ export default function BakingPlanner({ preview = false }) {
 
         <div className="bakeTools">
           <span role="status"><Cloud size={15} />{preview ? "Sample bake · Changes reset when you leave" : cloudStatus}{hasUnsavedChanges && " · Unsaved changes"}</span>
-          <button type="button" className="secondaryButton compactButton" aria-pressed={activeTab === "settings"} onClick={() => setActiveTab("settings")}>
+          <button type="button" className="secondaryButton compactButton" aria-pressed={activeTab === "settings"} onClick={() => switchTab("settings")}>
             <Settings size={15}/> Settings
           </button>
           <button type="button"
-            className={`primaryButton compactPrimary bakeSave${hasUnsavedChanges ? " dirtySaveButton" : ""}`}
+            data-walk="save" className={`primaryButton compactPrimary bakeSave${hasUnsavedChanges ? " dirtySaveButton" : ""}`}
             disabled={preview || cloudLoading || !hasLoadedCloudData}
             onClick={savePlannerData}>
             <Save size={15} /> {savingDraft ? "Saving…" : hasUnsavedChanges ? "Save Changes" : "Save"}
@@ -3189,7 +3201,7 @@ export default function BakingPlanner({ preview = false }) {
                     </div>
                   </div>
 
-                  <div className="soft-panel">
+                  <div data-walk="scale" className="soft-panel">
                     <div className="grid two">
                       <label className="field">
                         <span>Add Recipe to This Bake Cycle</span>
@@ -3374,7 +3386,7 @@ export default function BakingPlanner({ preview = false }) {
           <div className="layout recipe-layout">
             <Card>
               <CardContent className="panel">
-                <div className="section-head bakeLibraryHeading">
+                <div data-walk="library" className="section-head bakeLibraryHeading">
                   <h2>Recipe Library</h2>
                   <Button onClick={addRecipe}>
                     <Plus size={16} /> New Recipe
@@ -3389,7 +3401,7 @@ export default function BakingPlanner({ preview = false }) {
                   {visibleRecipes.map((recipe) => (
                     <button
                       key={recipe.id}
-                      onClick={() => { setSelectedRecipeId(recipe.id); setRecipeSearch(""); }}
+                      onClick={() => { setSelectedRecipeId(recipe.id); setRecipeSearch(""); flow.signal("library"); }}
                       className={
                         selectedRecipeId === recipe.id
                           ? "recipe-select active"
@@ -3462,7 +3474,7 @@ export default function BakingPlanner({ preview = false }) {
                 </div>
 
                 <div className="grid two">
-                  <label className="field span-two">
+                  <label data-walk="name" className="field span-two">
                     <span>Product Name</span>
                     <input
                       className="text-field"
@@ -3520,7 +3532,7 @@ export default function BakingPlanner({ preview = false }) {
                   </label>
 
 
-                  <NumberInput
+                  <NumberInput walk="formula"
                     label={
                       selectedRecipePreviewPlan
                         ? `${getRecipeIngredientMode(selectedRecipe) === "weight" ? "Base Water" : "Base Hydration"} (${
@@ -3711,7 +3723,7 @@ export default function BakingPlanner({ preview = false }) {
                   />
                 </div>
 
-                <div className="soft-panel">
+                <div data-walk="cost" className="soft-panel">
                   <div className="section-head">
                     <div>
                       <h3>Recipe Cost Preview</h3>
@@ -4279,7 +4291,7 @@ export default function BakingPlanner({ preview = false }) {
           <div className="layout starterLayout">
             <Card className="starterSettingsCard">
               <CardContent className="panel">
-                <h2>{starterBuilderTitle}</h2>
+                <h2 data-walk="starter">{starterBuilderTitle}</h2>
                 <p>{starterBuilderDescription}</p>
 
                 <div className="stack">
@@ -4375,7 +4387,7 @@ export default function BakingPlanner({ preview = false }) {
               </CardContent>
             </Card>
 
-            <div className="hubStatGrid starterStatsGrid">
+            <div data-walk="feed" className="hubStatGrid starterStatsGrid">
               <StatCard
                 icon={FlaskConical}
                 label={`Total Mature ${starterDisplayName}`}
@@ -4422,7 +4434,7 @@ export default function BakingPlanner({ preview = false }) {
 
                 </div>
 
-                <div className="soft-panel">
+                <div data-walk="pantry" className="soft-panel">
                   <h3>Add Pantry Item</h3>
                   <div className="grid three">
                     <TextInput
@@ -4732,7 +4744,7 @@ export default function BakingPlanner({ preview = false }) {
           <div className="layout bakePrintSheet">
             <Card>
               <CardContent className="panel">
-                <div className="section-head production-sheet-head">
+                <div data-walk="sheet" className="section-head production-sheet-head">
                   <div>
                     <h2>Bake Day Production Sheet</h2>
                     <p className="production-date-display">
@@ -4759,7 +4771,7 @@ export default function BakingPlanner({ preview = false }) {
                     </label>
 
                     <Button
-                      className="completeProductionButton"
+                      walk="finish" className="completeProductionButton"
                       onClick={openProductionCompletionModal}
                       disabled={preview || !planCostRows.length}
                     >
@@ -5009,7 +5021,7 @@ export default function BakingPlanner({ preview = false }) {
                   )}
                 </div>
 
-                <div className="soft-panel">
+                <div data-walk="schedule" className="soft-panel">
                   <h3>Resource-Aware Production Timeline</h3>
                   <p className="muted small">
                     This schedule prioritizes shared phases: all autolyse steps

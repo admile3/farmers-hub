@@ -10,9 +10,10 @@ import {
   Wheat
 } from "lucide-react";
 
-export default function BakingPlannerGuideContent({ selectedMode, onSelectMode }) {
+export default function BakingPlannerGuideContent({ selectedMode, onSelectMode, modeOnly = false }) {
   return (
     <div className="moduleGuideContent">
+      {!modeOnly && <>
       <section className="moduleGuideIntro">
         <p>
           Baking Planner helps you build ingredient costs, save recipes, calculate starter needs,
@@ -341,7 +342,8 @@ export default function BakingPlannerGuideContent({ selectedMode, onSelectMode }
         </p>
       </div>
 
-      <section className="bakingGuideModeSelector">
+      </>}
+      {modeOnly && <section className="bakingGuideModeSelector">
         <div>
           <p className="eyebrow">Builder Mode</p>
           <h3>Choose your Baking Planner mode.</h3>
@@ -378,7 +380,7 @@ export default function BakingPlannerGuideContent({ selectedMode, onSelectMode }
             </span>
           </button>
         </div>
-      </section>
+      </section>}
     </div>
   );
 }

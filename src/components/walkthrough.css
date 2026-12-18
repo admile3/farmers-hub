@@ -1,0 +1,44 @@
+body:has(.walkMenu[open]) { overflow:hidden; }
+.walkMenu,.walkCoach { color:#1b301d; background:#fffefa; border:1px solid #dfe2d7; border-radius:22px; box-shadow:0 16px 58px #14280f36; line-height:1.45; }
+.walkMenu { padding:0; width:min(94vw,620px); max-height:88dvh; margin:auto; overflow:hidden; }
+.walkMenu::backdrop { background:#10241694; backdrop-filter:blur(4px); }
+.walkMenu>div { display:flex; flex-direction:column; max-height:87dvh; }
+.walkMenu header,.walkCoach header,.walkCoach footer { display:flex; gap:8px; align-items:center; }
+.walkMenu header { padding:18px 22px; border-bottom:1px solid #e7e5da; }
+.walkMenu h2,.walkCoach h3 { font:700 26px/1.16 Georgia,serif; letter-spacing:-.035em; margin:0; }
+.walkMenu header button,.walkCoach button { display:inline-flex; align-items:center; justify-content:center; gap:6px; border-radius:24px; padding:8px; border:1px solid #d9decf; background:white; color:#34512d; font:700 14px/1.25 system-ui,sans-serif; cursor:pointer; }
+.walkMenu header svg,.walkCoach header svg { width:18px; height:18px; }
+.walkMenu header button:last-child { margin-left:auto; }
+.walkBody { margin:8px; padding:8px 14px 15px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#98a78a transparent; }
+.walkBody>p,.walkCoach p { margin:4px 0 15px; color:#46563e; }
+.walkChoice { display:flex; gap:14px; align-items:center; width:100%; border:1px solid #dce0d5; background:white; padding:16px; margin:8px 0; border-radius:15px; font:700 16px/1.4 system-ui,sans-serif; color:#213a21; text-align:left; cursor:pointer; }
+.walkChoice>svg:first-child { color:#986716; background:#f7eed7; padding:9px; border-radius:12px; box-sizing:content-box; }
+.walkChoice svg { flex:none; }
+.walkChoice svg:last-child { width:18px; margin-left:auto; }
+.walkChoice small { display:block; font-weight:400; margin-top:3px; color:#56644f; }
+.walkChoice:hover,.walkChoice.resume,.walkMenu header button:hover,.walkCoach button:hover { background:#eaf1e0; border-color:#a6b699; }
+.walkBody>input { width:100%; font-size:16px; padding:12px; border:1px solid #c8cebe; border-radius:12px; }
+.walkBody>details { padding:14px 4px; border-bottom:1px solid #e5e6df; }
+.walkBody summary { cursor:pointer; font-weight:700; }
+.walkRing { position:fixed; z-index:105; pointer-events:none; border-radius:14px; outline:3px solid #bb7c11; box-shadow:0 0 0 5px #fffefa,0 0 0 100vmax #10251533; }
+.walkCoach { position:fixed; z-index:106; bottom:18px; right:18px; width:min(376px,94vw); max-height:55dvh; overflow:auto; scrollbar-width:thin; padding:14px 17px; border-top:4px solid #9f701b; }
+.walkCoach.walkLeft { left:18px; right:auto; }
+.walkCoach .walkLocate { border:none; margin-right:auto; background:#edf2e4; padding:8px 12px; }
+.walkCoach h3 { font-size:22px; margin:12px 0 6px; }
+.walkCoach p { font-size:15px; margin-bottom:12px; }
+.walkCoach .walkDone { display:flex; gap:8px; color:#315d2d; font-weight:650; }
+.walkDone svg { flex:none; }
+.walkCoach footer button { padding:9px 15px; }
+.walkCoach .walkNext { margin-left:auto; background:#34552c; color:white; border-color:#34552c; }
+.walkCoach .walkNext:hover { background:#24421d; }
+.walkCoach button:disabled { cursor:default; opacity:.45; }
+@media(max-width:760px) {
+  .walkCoach { bottom:0; left:0; right:0; width:100%; max-height:43dvh; border-radius:18px 18px 0 0; padding:10px 14px max(12px,env(safe-area-inset-bottom)); }
+  .walkCoach h3 { font-size:20px; margin-top:8px; }
+  .walkCoach p { font-size:14px; }
+  .walkCoach footer button { padding:8px 10px; }
+  .walkChoice { padding:12px; gap:9px; }
+  .walkMenu h2 { font-size:22px; }
+  .walkMenu header { padding:13px; }
+}
+@media print { .walkCoach,.walkRing,.walkMenu { display:none!important; } }
