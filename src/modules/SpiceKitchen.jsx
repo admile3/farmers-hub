@@ -85,7 +85,7 @@ const emptyRecipe = {
   notes: "",
   listInProductDirectory: false,
   productPackages: [],
-  ingredients: []
+  ingredients: [createBlankRecipeLine()]
 };
 
 function createBlankRecipeLine() {
@@ -607,7 +607,9 @@ export default function SpiceKitchen() {
   function removeRecipeLine(index) {
     setRecipeForm((current) => ({
       ...current,
-      ingredients: current.ingredients.filter((_, lineIndex) => lineIndex !== index)
+      ingredients: current.ingredients.length === 1
+        ? [createBlankRecipeLine()]
+        : current.ingredients.filter((_, lineIndex) => lineIndex !== index)
     }));
   }
 
@@ -666,17 +668,16 @@ export default function SpiceKitchen() {
       const updatedIngredients = await getSpiceIngredients(user.uid);
       setIngredients(updatedIngredients);
 
-      setRecipeForm((current) => ({
-        ...current,
-        ingredients: [
-          ...current.ingredients,
-          {
-            ingredientId: newId,
-            ingredientName: cleanIngredient.name,
-            parts: ""
-          }
-        ]
-      }));
+      setRecipeForm((current) => {
+        const lines = [...current.ingredients];
+        const blank = lines.findIndex(line => !line.ingredientId && !line.ingredientName && !line.parts);
+        lines[blank === -1 ? lines.length : blank] = {
+          ingredientId: newId,
+          ingredientName: cleanIngredient.name,
+          parts: ""
+        };
+        return { ...current, ingredients: lines };
+      });
 
       setQuickIngredient(emptyIngredient);
       setQuickAddOpen(false);

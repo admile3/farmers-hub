@@ -124,7 +124,7 @@ export const moduleGuides = {
   spiceKitchen: guide("spiceKitchen", "Spice Kitchen", [
     ["Build a seasoning blend",
       ["pantry", ".spicePantryPanel", "Price pantry ingredients", "Enter a spice, package size, unit and cost. Save the ingredient and repeat for the rest of the blend. Check saved ingredients first to avoid duplicates.", "Pantry"],
-      ["blend", ".spiceBuilderPanel", "Build a recipe by parts", "Name the recipe and add pantry ingredients. Try a ratio of 2 parts paprika to 1 part garlic. Parts describe the ratio, so the batch can be any size. Save the recipe when ready.", "Recipe Builder"],
+      ["blend", ".spiceBuilderPanel", "Build a recipe by parts", "Name your blend. Select a pantry ingredient in the first row and enter its parts. Use the “Add Line” button for each additional ingredient. If an ingredient is missing, use “Quick Add Ingredient” to add it to your pantry and recipe.", "Recipe Builder"],
       ["review", ".spiceLibraryPanel", "Review the saved formula", "Search for the blend and expand it. Check cost per finished ounce, ingredient ratios and whether it appears in the product directory.", "Recipes"]],
     ["Scale a recipe",
       ["scale", ".spiceCalculatorPanel", "Prepare a larger batch", "Choose a saved recipe and set the target amount. For a 12 oz blend in a 2 to 1 ratio, expect 8 oz and 4 oz. Check the scaled amounts before weighing ingredients.", "Batch Scaler"]]
