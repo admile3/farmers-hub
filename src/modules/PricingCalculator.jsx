@@ -611,6 +611,7 @@ export default function PricingCalculator() {
 
   const directoryRef = useRef(null);
   const detailsRef = useRef(null);
+  const [guideAction, setGuideAction] = useState(null);
   const fieldsRef = useRef(null);
   const navigate = useNavigate();
   const [pricingFilter, setPricingFilter] = useState("All products");
@@ -871,6 +872,7 @@ export default function PricingCalculator() {
     setSelectedProductId("");
     setSelectedVariantId("");
     setForm(blankProduct());
+    setGuideAction({ step: "start" });
     markSaved();
     setStatusMessage("");
     scrollToSection(detailsRef);
@@ -1582,7 +1584,7 @@ export default function PricingCalculator() {
             <input
               value={form.name}
               onChange={(event) => updateField("name", event.target.value)}
-              placeholder="e.g. Sourdough loaf"
+              placeholder="Enter your product name"
             />
           </label>
 
@@ -1806,6 +1808,7 @@ export default function PricingCalculator() {
       />
 
       <ModuleWalkthrough
+        action={guideAction}
         result={statusMessage}
         isOpen={showGuide}
         moduleKey="pricing"

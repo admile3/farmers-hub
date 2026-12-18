@@ -24,3 +24,12 @@ test("save confirmations map to known steps and exclude errors", () => {
     }
   }
 });
+
+test("pricing moves from Add Product to the editor before confirming a save", () => {
+  const { start, name, cost, save } = moduleGuides.pricing.steps;
+  assert.equal(start.completedSelector, ".pricingProductDetailsPanel");
+  assert.match(start.confirmation, /opened/);
+  assert.doesNotMatch([start, name, cost, save].map(step => step.text).join(" "), /bread|loa(f|ves)|baking/i);
+  assert.equal(save.selector, ".pricingProductDetailsPanel > .formActions:last-child");
+  assert.ok(confirmations.pricing.save.includes("Product saved."));
+});

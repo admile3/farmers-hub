@@ -7,8 +7,8 @@ const panel = ".workspacePanel";
 function guide(id, title, chapters) {
   const steps = {};
   const tasks = chapters.map(([task, ...rows]) => [task, ...rows.map(
-    ([key, selector, title, text, view, fallback]) => {
-      steps[key] = { selector, title, text, view, fallback };
+    ([key, selector, title, text, view, options]) => {
+      steps[key] = { selector, title, text, view, ...options };
       return key;
     }
   )]);
@@ -18,11 +18,14 @@ function guide(id, title, chapters) {
 export const moduleGuides = {
   pricing: guide("pricing", "Products & Pricing", [
     ["Price a product",
-      ["start", hero, "Start a product", "Choose Add Product for a new item. If you already have a draft, keep working on it. The next steps use one loaf as the selling unit."],
-      ["name", ".pricingProductDetailsGrid", "Define one selling unit", "Enter the product name, category and unit label. For bread sold by the loaf, use loaf. Enter retail and wholesale prices for one unit."],
-      ["cost", ".pricingProductDetailsGrid ~ .pricingProductDetailsGrid", "Calculate the unit cost", "Enter the batch cost and yield. A $32 batch of 16 loaves starts at $2 per loaf. Add packaging per unit, labor hours, hourly rate and overhead per batch."],
-      ["margin", ".priceReview", "Compare both margins", "Check the profit at each price. If wholesale loses money, revisit the price or costs. A $3 unit cost at $6 retail leaves $3 profit, a 50% margin."],
-      ["save", ".pricingProductDetailsPanel .formActions:last-child", "Keep your product", "Choose Save Product once the details are accurate. Wait for confirmation before leaving the editor. Skip saving if you used practice numbers."]],
+      ["start", hero, "Start your product", "Choose Add Product to enter something you sell. If you already have a draft open, choose Next to continue with it.", undefined, {
+        confirmation: "Product Details opened. Enter your product name, then choose Next to set your unit and prices.",
+        completedSelector: ".pricingProductDetailsPanel"
+      }],
+      ["name", ".pricingProductDetailsGrid", "Describe what you sell", "Enter your product name and category. Use Unit Label for the amount a customer buys at one price, such as a bunch, jar, pound or dozen. Enter your retail price for that unit and a wholesale price if you offer one."],
+      ["cost", ".pricingProductDetailsGrid ~ .pricingProductDetailsGrid", "Calculate your unit cost", "Enter what you spend on ingredients or materials and how many selling units that produces. For a single item, enter 1. Add packaging per unit, labor and overhead if you know them. You can come back to costs later."],
+      ["margin", ".priceReview", "Check your margins", "Compare unit cost with the prices you entered. Each margin shows the share of that selling price left after costs. If a figure is missing, check your prices and costs or continue to save your product."],
+      ["save", ".pricingProductDetailsPanel > .formActions:last-child", "Save your product", "Choose Save Product to add this item to your directory. Wait for confirmation before leaving."]],
     ["Find missing prices",
       ["filter", tabs, "Find products to review", "Choose Needs pricing to find incomplete entries, or Below cost to spot losses. All products clears the shortcut filter."],
       ["directory", ".pricingDirectoryPanel", "Review your directory", "Search by product name and select a product to edit it. Refresh reloads the directory. Check existing entries before adding another copy."]]
