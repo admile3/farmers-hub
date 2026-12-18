@@ -15905,19 +15905,12 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
 .permitViewerBody button { margin: 12px auto 0; }
 
 .modernNavLink .previewEye { margin-left: auto; opacity: .72; flex-shrink: 0; }
-.toolPreview .previewScenario, .toolPreview .previewOffer { padding: clamp(16px, 2vw, 26px); }
-.toolPreview h3 { margin: 6px 0 8px; display: flex; gap: 8px; align-items: center; }
-.toolPreview p:not(.eyebrow) { margin: 6px 0; line-height: 1.5; color: #52634c; }
-.previewScenario dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 18px 0 0; }
-.previewScenario dl div { padding: 14px 18px; background: #f4f7ef; border: 1px solid #dae3d0; border-radius: 14px; }
-.previewScenario dt { font-weight: 800; text-transform: uppercase; font-size: .76rem; letter-spacing: .05em; color: #506445; }
-.previewScenario dd { margin: 4px 0 0; font-size: 1.25rem; font-weight: 750; overflow-wrap: anywhere; }
+.toolPreview .previewOffer { padding: clamp(16px, 2vw, 26px); }
+.previewOffer h3 { margin: 6px 0 8px; display: flex; gap: 8px; align-items: center; }
+.previewOffer p:not(.eyebrow) { margin: 6px 0; line-height: 1.5; color: #52634c; }
 .previewOffer, .previewLinks { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .previewLinks { justify-content: flex-start; }
 @media (max-width: 680px) {
-  .previewScenario dl { grid-template-columns: 1fr; gap: 6px; }
-  .previewScenario dl div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px; }
-  .previewScenario dd { margin: 0; font-size: 1rem; text-align: right; }
   .previewLinks > a { width: 100%; }
 }
 .previewPrices { display: flex; flex-wrap: wrap; gap: 6px 20px; list-style: none; margin: 12px 0 0; padding: 0; font-size: .9rem; }
@@ -15966,3 +15959,28 @@ dialog.customersModal {padding:0; margin:auto; color:var(--ink); width:min(860px
 .thermalTest .secondaryButton, .thermalPreview .thermalPreviewTest { background: #e2ecd9; color: #294d20; border-color: #aac299; min-height: 42px; }
 .thermalPreview .thermalPreviewTest { display: flex; margin: 0 auto 14px; }
 .thermalPrintNote [role=alert] { color: #943717; }
+
+.tourBanner { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:16px; margin-bottom:14px; }
+.tourBanner > div { flex:1 1 320px; line-height:1.6; }
+.tourLayout { display:grid; grid-template-columns:minmax(245px,28%) minmax(0,1fr); align-items:center; gap:clamp(18px,3vw,46px); padding:clamp(16px,2vw,34px); }
+.tourLayout h1 { margin:10px 0 22px; font:700 clamp(30px,3vw,52px)/1.08 Georgia,serif; letter-spacing:-.035em; }
+.tourLayout p[aria-live] { line-height:1.6; color:#475643; margin:16px 0 0; min-height:4.8em; }
+.tourSteps { display:grid; gap:8px; }
+.tourSteps button,.tourScreen span { display:flex; align-items:center; gap:10px; font:inherit; font-weight:750; color:#27422a; background:#fafbf6; border:1px solid #dce4d2; padding:10px 14px; border-radius:14px; text-align:left; cursor:pointer; }
+.tourSteps span { background:white; border-radius:50%; width:28px; height:28px; display:grid; place-items:center; flex:none; }
+.tourSteps button:hover,.tourSteps button[aria-pressed=true] { background:#e0ebd5; border-color:#789c64; }
+.tourSteps button[aria-pressed=true] span,.tourScreen span { background:#325532; color:white; }
+.tourScreen { display:block; overflow:hidden; width:100%; padding:0; position:relative; border:1px solid #dedfd7; border-radius:16px; box-shadow:0 10px 35px #19341c14; cursor:zoom-in; }
+.tourScreen img { width:100%; height:auto; display:block; }
+.tourScreen span { position:absolute; bottom:10px; right:10px; padding:8px 13px; font-size:13px; border-radius:28px; }
+.tourZoom { margin:auto; padding:0; width:min(96vw,1400px); max-height:92dvh; border:none; border-radius:20px; overflow:hidden; }
+.tourZoom::backdrop { background:#132815aa; }
+.tourZoom > div { display:flex; align-items:center; justify-content:space-between; padding:12px 18px; }
+.tourZoom section { max-height:calc(92dvh - 76px); overflow:auto; scrollbar-width:thin; }
+.tourZoom img { width:100%; min-width:1050px; display:block; max-width:none; }
+body:has(.tourZoom[open]) { overflow:hidden; }
+@media(max-width:1050px) {
+  .tourLayout { grid-template-columns:minmax(0,1fr); }
+  .tourSteps { grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); }
+  .tourLayout p[aria-live] { min-height:0; }
+}

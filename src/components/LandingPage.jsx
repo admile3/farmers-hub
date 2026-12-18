@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { Sprout, ArrowRight, ArrowDown, X, Maximize2, PackageCheck, ShoppingBasket, CalendarDays, Wheat, Store } from "lucide-react";
+import { Sprout, ArrowUp, ArrowRight, ArrowDown, X, Maximize2, PackageCheck, ShoppingBasket, CalendarDays, Wheat, Store } from "lucide-react";
 import "./landing.css";
 
 const tour = [
@@ -9,6 +9,13 @@ const tour = [
 ];
 
 export default function LandingPage({ signedIn, tools, plans, AuthBox }) {
+  const [showTop, setShowTop] = useState(false);
+  useEffect(() => {
+    const update = () => setShowTop(window.scrollY > 420);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
   const [panel, setPanel] = useState(null);
   const dialog = useRef(null);
   useEffect(() => {
@@ -21,14 +28,14 @@ export default function LandingPage({ signedIn, tools, plans, AuthBox }) {
 
   function shot(id, label) {
     return <button className="lpShot" onClick={() => setPanel({id,label})} aria-label={"Enlarge " + label}>
-      <img loading={id === "dashboard" ? "eager" : "lazy"} src={"/tour/"+id+".webp"} alt={label}/>
+      <img width={id === "dashboard" ? 1660 : 1340} height={id === "dashboard" ? 620 : 820} loading={id === "dashboard" ? "eager" : "lazy"} src={"/tour/"+id+".webp"} alt={label}/>
       <Maximize2 size={34}/>
     </button>;
   }
 
   return <main className="lp">
     <div className="lpHero">
-      <nav aria-label="Main navigation">
+      <nav tabIndex={-1} aria-label="Main navigation">
         <strong><Sprout/> Market Vendor Toolkit</strong>
         <a href="#tour">Product tour</a><a href="#tools">Tools</a><a href="#pricing">Pricing</a>
         {signedIn ? <Link to="/">Dashboard</Link> : <button onClick={() => setPanel({mode:"signin"})}>Sign in</button>}
@@ -52,13 +59,13 @@ export default function LandingPage({ signedIn, tools, plans, AuthBox }) {
       {tour.map(([id,label,title,text]) => <div className="lpFeature" key={id}>
         {shot(id,label+" with sample market data")}
         <div><b>{label}</b><h2>{title}</h2><p>{text}</p>
-          <Link to={"/"+id}>Explore {label} <ArrowRight size={17}/></Link>
+          <Link to={"/welcome/"+id}>Explore {label} <ArrowRight size={17}/></Link>
         </div>
       </div>)}
     </section>
     <section id="tools"><b>Inside the toolkit</b><h2>Find the tools for your stand.</h2>
       <div className="lpGrid">{tools.map(({key,icon:Icon,path,title}) =>
-        <Link to={path} key={key}><Icon size={19}/>{title}<ArrowRight size={15}/></Link>)}</div>
+        <Link to={"/welcome" + path} key={key}><Icon size={19}/>{title}<ArrowRight size={15}/></Link>)}</div>
     </section>
     <section id="pricing"><b>Monthly plans</b><h2>Try every tool for 15 days.</h2>
       <p>Choose a plan after your trial. You won’t be charged automatically.</p>
@@ -66,6 +73,11 @@ export default function LandingPage({ signedIn, tools, plans, AuthBox }) {
         <h3>{plan.eyebrow}</h3><strong>{plan.price}</strong><p>{plan.description}</p>
       </article>)}</div>{start}
     </section>
+    {showTop && <button className="lpTop" aria-label="Back to top" title="Back to top"
+      onClick={() => {
+        document.querySelector(".lp nav").focus({preventScroll:true});
+        window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+      }}><ArrowUp size={21}/></button>}
     <footer><Sprout/> Market Vendor Toolkit <a href="#tour">Back to tour ↑</a></footer>
     <dialog ref={dialog} aria-label={panel?.label || "Account access"} className={panel?.id ? "lpZoom" : ""} onClose={() => setPanel(null)}>
       <button className="lpClose" aria-label="Close" onClick={() => dialog.current.close()}><X size={20}/></button>

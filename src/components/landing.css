@@ -20,7 +20,7 @@ main.lp{background:#fffdf7;color:#183a2c;text-align:center;overflow:clip;width:1
 .lpHero small{color:#dae8d7}
 .lpShowcase{position:relative;max-width:1060px;width:85%;margin:56px auto 0}
 .lp .lpShot{display:block;padding:0;width:100%;position:relative;box-shadow:0 20px 55px #122f261f;overflow:hidden;border-radius:16px;cursor:zoom-in}
-.lpShot img{width:100%;display:block}
+.lpShot img{width:100%;height:auto;display:block}
 .lpShot svg{position:absolute;right:10px;bottom:10px;background:#183a2c;color:white;padding:8px;border-radius:50%}
 .lpShowcase span{position:absolute;top:32%;left:-8%;transform:rotate(-7deg);border-radius:14px;box-shadow:0 10px 35px #192d2840;background:white;color:#204535;padding:16px;pointer-events:none}
 .lpShowcase span:last-child{top:53%;right:-8%;left:auto;transform:rotate(6deg)}
@@ -67,3 +67,6 @@ body:has(.lp dialog[open]){overflow:hidden}
 .lp footer{font-size:13px}
 .lpActions{flex-wrap:wrap}
 }
+.lp .lpTop{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:12;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#21482f;color:white;border:2px solid #fffdf7;box-shadow:0 4px 14px #102f2640}
+.lp .lpTop:hover{background:#376843}
+.lp footer{padding-right:max(6%,76px)}

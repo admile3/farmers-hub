@@ -474,7 +474,9 @@ function ScrollToTop() {
   const location = useLocation();
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (location.hash === "#tools" && document.getElementById("tools")) {
+      document.getElementById("tools").scrollIntoView({ behavior: "instant" });
+    } else window.scrollTo(0, 0);
   }, [location.pathname]);
 
   return null;
@@ -1448,6 +1450,14 @@ function DashboardRoute({ welcome = false }) {
   );
 }
 
+function TourRoute({ tool }) {
+  const { user, accountProfile, canAccessModule } = useAuth();
+  return <AppShell preview>
+    <ToolPreview key={tool.key} tool={tool} paid={accountProfile?.subscriptionStatus === "active"}
+      signedIn={!!user} available={!!user && canAccessModule(tool.key)} Link={GuardedLink} />
+  </AppShell>;
+}
+
 function NotFound() {
   return (
     <AppShell>
@@ -1487,6 +1497,7 @@ export default function App() {
 
       <Routes>
         <Route path="/" element={<DashboardRoute />} />
+        {modules.map(tool => <Route key={tool.key} path={"/welcome" + tool.path} element={<TourRoute tool={tool} />} />)}
         <Route path="/welcome" element={<DashboardRoute welcome />} />
 
         <Route path="/onboarding" element={<OnboardingRoute />} />
