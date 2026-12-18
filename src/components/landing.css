@@ -45,7 +45,15 @@ main.lp{background:#fffdf7;color:#183a2c;text-align:center;overflow:clip;width:1
 .lp dialog{border:0;border-radius:22px;width:min(94%,560px);padding:54px 14px 16px;max-height:90dvh;scrollbar-width:thin;margin:auto}
 .lp dialog::backdrop{background:#102f26a8;backdrop-filter:blur(5px)}
 .lp .lpClose{position:absolute;right:14px;top:10px;display:grid;place-items:center;width:38px;height:38px;border:1px solid #ccd7c8;border-radius:50%}
-.lp .trialSignupBox{margin:0;text-align:left;box-shadow:none;border:0}
+.lp dialog:not(.lpZoom){width:min(94%,480px);padding:24px}
+.lp dialog:not(.lpZoom) .lpClose{top:16px;right:16px}
+.lp .trialSignupBox{margin:0;padding:0;text-align:left;box-shadow:none;border:0}
+.lp .trialSignupBox h3{margin:0 42px 0 0;line-height:1.2}
+.lp .trialSignupBox .authSwitchButton{padding:0;margin:6px 0 18px;color:#34562c}
+.lp .trialSignupBox .trialEmailForm{grid-template-columns:1fr;gap:12px;margin-top:16px}
+.lp .trialSignupBox .trialEmailForm::before{content:"or use email";text-align:center;font-size:13px;color:#52634c;background:linear-gradient(#dde3da,#dde3da) left center/ calc(50% - 52px) 1px no-repeat,linear-gradient(#dde3da,#dde3da) right center/ calc(50% - 52px) 1px no-repeat}
+.lp .trialSignupBox .fullButton{min-height:42px}
+@media(max-width:480px){.lp dialog:not(.lpZoom){padding:20px}.lp .trialSignupBox input{font-size:16px}}
 .lp .trialSignupBox .primaryButton{background:#34562c;color:white}
 .lp .trialSignupBox .secondaryButton{border:1px solid #ccd7c8}
 .lp dialog.lpZoom{width:96vw}
