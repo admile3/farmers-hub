@@ -5,6 +5,9 @@ import {
   Bluetooth,
   CircleHelp,
   FileImage,
+  Copy,
+  Eye,
+  X,
   PlugZap,
   Printer,
   RotateCcw,
@@ -15,7 +18,8 @@ import {
 } from "lucide-react";
 
 import ModuleHero from "../components/ModuleHero.jsx";
-import EmptyState from "../components/EmptyState.jsx";
+import { createPortal, flushSync } from "react-dom";
+import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
 import StatCard from "../components/StatCard.jsx";
 import WorkspacePanel from "../components/WorkspacePanel.jsx";
@@ -55,21 +59,6 @@ function concatBytes(parts) {
   });
 
   return output;
-}
-
-function readFileAsImage(file) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const image = new Image();
-
-    image.onload = () => resolve({ image, url });
-    image.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error(`Could not read ${file.name}.`));
-    };
-
-    image.src = url;
-  });
 }
 
 function imageDataToTsplBitmapBytes(imageData, threshold = 160, invert = false) {
@@ -128,7 +117,9 @@ async function buildTsplJob({
   ];
 
   for (const label of labels) {
-    const { image } = await readFileAsImage(label.file);
+    const image = new Image();
+    image.src = label.url;
+    await image.decode();
 
     const canvas = document.createElement("canvas");
     canvas.width = targetWidth;
@@ -331,7 +322,7 @@ export default function ThermalPrinter() {
   const [dropActive, setDropActive] = useState(false);
 
   const totalLabels = useMemo(
-    () => labels.reduce((sum, label) => sum + label.quantity, 0),
+    () => labels.reduce((sum, label) => sum + Number(label.quantity), 0),
     [labels]
   );
 
@@ -340,99 +331,44 @@ export default function ThermalPrinter() {
     typeof navigator !== "undefined" && "bluetooth" in navigator;
   const directPrintSupported = directMethod === "usb" ? webUsbSupported : webBluetoothSupported;
 
-  const sectionTightStyle = {
-    marginTop: 0,
-    marginBottom: 10
-  };
+  const currentLabels = useRef([]);
+  const settingsRef = useRef(null);
+  const preview = useRef(null);
+  const [selected, setSelected] = useState(0);
+  const [printPages, setPrintPages] = useState(false);
+  const width = toPositiveNumber(labelWidth, DEFAULT_LABEL_WIDTH);
+  const height = toPositiveNumber(labelHeight, DEFAULT_LABEL_HEIGHT);
+  const size = `${width} × ${height} in`;
+  const direct = printMode === "direct";
+  const connected = Boolean(directMethod === "usb" ? usbDevice : bluetoothCharacteristic);
+  const invalidSize = !(Number(labelWidth) >= 0.5 && Number(labelHeight) >= 0.5);
+  const ready = labels.length > 0 && labels.every(label => label.quantity > 0) && !printing && !invalidSize &&
+    (!direct || (connected && Number(threshold) >= 1 && Number(threshold) <= 254));
+  const active = labels[selected];
 
-  const thermalActionCardStyle = {
-    borderLeftColor: "#3f6f7d",
-    "--tool-accent": "#3f6f7d",
-    "--module-accent": "#3f6f7d"
-  };
-
-  const thermalActionIconStyle = {
-    color: "#3f6f7d"
-  };
-
-  const selectedModeStyle = {
-    background: "rgba(63, 111, 125, 0.12)",
-    borderColor: "rgba(63, 111, 125, 0.72)",
-    boxShadow: "0 0 0 3px rgba(63, 111, 125, 0.14), 0 10px 24px rgba(31, 56, 64, 0.08)"
-  };
-
-  const labelRowStyle = {
-    display: "grid",
-    gridTemplateColumns: "300px minmax(0, 1fr) 340px",
-    gap: 16,
-    alignItems: "center",
-    minHeight: 178,
-    overflow: "visible"
-  };
-
-  const labelThumbStyle = {
-    width: 300,
-    height: 158,
-    padding: 10,
-    overflow: "visible",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center"
-  };
-
-  const labelThumbImageStyle = {
-    width: "auto",
-    height: "auto",
-    maxWidth: "100%",
-    maxHeight: "100%",
-    objectFit: "contain",
-    display: "block"
-  };
-
-  const labelControlsStyle = {
-    display: "grid",
-    gridTemplateRows: "16px 40px",
-    justifyContent: "end",
-    alignItems: "center",
-    gap: 4
-  };
-
-  const labelControlsRowStyle = {
-    display: "grid",
-    gridTemplateColumns: "auto 150px 40px",
-    alignItems: "center",
-    justifyContent: "end",
-    gap: 10
-  };
-
-  const moveButtonsStyle = {
-    display: "flex",
-    alignItems: "center",
-    gap: 6,
-    height: 40
-  };
-
-  const quantityHeadingStyle = {
-    gridColumn: "2 / 3",
-    fontSize: "0.8rem",
-    fontWeight: 800,
-    lineHeight: "16px",
-    margin: 0
-  };
-
-  const quantityInputStyle = {
-    width: 150,
-    height: 40,
-    lineHeight: "40px",
-    textAlign: "center",
-    margin: 0
-  };
+  function openPreview(index) {
+    if (!labels.length) return;
+    setSelected(index);
+    preview.current.showModal();
+  }
 
   useEffect(() => {
-    const root = document.documentElement;
-    root.style.setProperty("--thermal-label-width", `${labelWidth || DEFAULT_LABEL_WIDTH}in`);
-    root.style.setProperty("--thermal-label-height", `${labelHeight || DEFAULT_LABEL_HEIGHT}in`);
-  }, [labelWidth, labelHeight]);
+    currentLabels.current = labels;
+  }, [labels]);
+
+  useEffect(() => {
+    const before = () => {
+      if (currentLabels.current.length) flushSync(() => setPrintPages(true));
+    };
+    const after = () => setPrintPages(false);
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+      currentLabels.current.forEach(label => URL.revokeObjectURL(label.url));
+    };
+  }, []);
 
   useEffect(() => {
     if (!statusMessage) return undefined;
@@ -440,12 +376,6 @@ export default function ThermalPrinter() {
     const timer = window.setTimeout(() => setStatusMessage(""), 3500);
     return () => window.clearTimeout(timer);
   }, [statusMessage]);
-
-  useEffect(() => {
-    return () => {
-      labels.forEach((label) => URL.revokeObjectURL(label.url));
-    };
-  }, [labels]);
 
   useEffect(() => {
     if (!webUsbSupported) return undefined;
@@ -497,26 +427,23 @@ export default function ThermalPrinter() {
     const newLabels = pngFiles.map((file) => ({
       id: makeId(),
       name: file.name,
-      file,
       url: URL.createObjectURL(file),
       quantity: 1
     }));
 
     setLabels((current) => [...current, ...newLabels]);
-    showStatus(`${newLabels.length} PNG ${newLabels.length === 1 ? "label" : "labels"} added.`);
+    if (pngFiles.length !== fileList.length) showStatus("Only PNG files were added.", "error");
+    else setStatusMessage("");
   }
 
   function removeLabel(labelId) {
-    setLabels((current) => {
-      const target = current.find((label) => label.id === labelId);
-      if (target) URL.revokeObjectURL(target.url);
-
-      return current.filter((label) => label.id !== labelId);
-    });
+    const target = labels.find(label => label.id === labelId);
+    if (target) URL.revokeObjectURL(target.url);
+    setLabels(current => current.filter(label => label.id !== labelId));
   }
 
   function updateQuantity(labelId, value) {
-    const quantity = sanitizeQuantity(value);
+    const quantity = value === "" ? "" : sanitizeQuantity(value);
 
     setLabels((current) =>
       current.map((label) =>
@@ -564,6 +491,7 @@ export default function ThermalPrinter() {
   }
 
   function clearAllLabels() {
+    if (!window.confirm("Remove all labels from this print queue?")) return;
     labels.forEach((label) => URL.revokeObjectURL(label.url));
     setLabels([]);
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -670,15 +598,20 @@ export default function ThermalPrinter() {
     }
   }
 
-  function handleUniversalPrint() {
-    if (!labels.length) {
-      showStatus("Upload at least one PNG before printing.", "error");
-      return;
-    }
-
-    window.setTimeout(() => {
+  async function handleUniversalPrint() {
+    setPrinting(true);
+    try {
+      await Promise.all(labels.map(({ url }) => {
+        const image = new Image();
+        image.src = url;
+        return image.decode();
+      }));
       window.print();
-    }, 150);
+    } catch {
+      showStatus("Could not prepare the labels. Check each PNG in Preview.", "error");
+    } finally {
+      setPrinting(false);
+    }
   }
 
   async function handleDirectPrint() {
@@ -736,6 +669,7 @@ export default function ThermalPrinter() {
   }
 
   function handlePrint() {
+    if (!ready) return;
     if (printMode === "universal") {
       handleUniversalPrint();
       return;
@@ -755,305 +689,103 @@ export default function ThermalPrinter() {
 
   const connectedPrinterLabel =
     directMethod === "usb"
-      ? usbDevice?.productName || usbDevice?.manufacturerName || "Not connected"
-      : bluetoothDevice?.name || "Not connected";
+      ? usbDevice?.productName || usbDevice?.manufacturerName || (connected ? "USB printer" : "Not connected")
+      : connected ? bluetoothDevice?.name || "Bluetooth printer" : "Not connected";
 
   return (
-    <div className="modulePage thermalPrinterModule">
+    <div className="modulePage thermalPrinterModule" style={{ "--paper-ratio": width / height }}>
       {statusMessage ? (
-        <div className={`floatingStatus ${statusType}`}>
+        <div role="status" className={`floatingStatus ${statusType}`}>
           <span>ⓘ</span>
           <span>{statusMessage}</span>
-          <button type="button" onClick={() => setStatusMessage("")}>
+          <button type="button" aria-label="Dismiss" onClick={() => setStatusMessage("")}>
             ×
           </button>
         </div>
       ) : null}
 
-      <ModuleHero
-        eyebrow="Thermal Printer"
-        title="Batch print PNG labels with universal and direct print modes."
-        description="Upload multiple PNG labels, set quantities, reorder the batch, then print through the browser or try direct TSPL printing with speed and density controls on compatible printers."
-        accent="thermal"
-        icon={Printer}
-        actions={[
-          {
-            label: "Upload PNGs",
-            icon: Upload,
-            onClick: () => fileInputRef.current?.click()
-          },
-          {
-            label: "Guide",
-            icon: CircleHelp,
-            variant: "secondary",
-            onClick: () => setShowGuide(true)
-          }
-        ]}
-      />
+      <ModuleHero eyebrow="Labels & packaging" title="Thermal Printer" accent="thermal" icon={Printer}
+        description="Arrange PNG labels, set quantities and print a batch."
+        actions={[{ label: "Guide", icon: CircleHelp, variant: "secondary", onClick: () => setShowGuide(true) }]} />
 
-      <section className="hubStatGrid thermalPrinterStatGrid" style={sectionTightStyle}>
-        <StatCard
-          icon={Printer}
-          label="Mode"
-          value={printMode === "universal" ? "Universal" : "Direct"}
-          sub={printMode === "universal" ? "browser print" : directMethod}
-          accent="pricing"
-        />
-        <StatCard
-          icon={FileImage}
-          label="Uploaded"
-          value={labels.length}
-          sub="PNG files"
-          accent="orders"
-        />
-        <StatCard
-          icon={Printer}
-          label="To Print"
-          value={totalLabels}
-          sub="total labels"
-          accent="market"
-        />
-        <StatCard
-          icon={Settings2}
-          label="Speed / Density"
-          value={printMode === "direct" ? `${printSpeed} / ${printDensity}` : "Driver"}
-          sub={printMode === "direct" ? "TSPL controls" : "browser controlled"}
-          accent="spice"
-        />
+      <ModuleShortcuts label="Label printing" items={[
+        { label: "Upload PNGs", icon: Upload, onClick: () => fileInputRef.current.click(), disabled: printing },
+        { label: "Preview", icon: Eye, onClick: () => openPreview(0), disabled: !labels.length },
+        { label: "Print settings", icon: Settings2, onClick: () => {
+          settingsRef.current.focus({ preventScroll: true });
+          settingsRef.current.scrollIntoView({ block: "start" });
+        } },
+        { label: printing ? "Printing…" : "Print batch", icon: Printer, onClick: handlePrint, disabled: !ready }
+      ]} />
+      <section className="hubStatGrid catalogStats" aria-label="Batch summary" aria-live="polite">
+        <StatCard icon={FileImage} label="Designs" value={labels.length} accent="orders" />
+        <StatCard icon={Copy} label="Total labels" value={totalLabels} accent="market" />
+        <StatCard icon={Settings2} label="Label size" value={size} accent="pricing" />
+        <StatCard icon={Printer} label="Print mode" value={!direct ? "Universal" : directMethod === "usb" ? "USB" : "Bluetooth"} accent="thermal" />
       </section>
+      <input ref={fileInputRef} className="hiddenFileInput" type="file" aria-label="PNG labels"
+        accept=".png,image/png" multiple onChange={event => {
+          addFiles(event.target.files);
+          event.target.value = "";
+        }} />
 
-      <section className="toolGrid compactToolGrid" style={sectionTightStyle}>
-        <button
-          className="toolCard compactToolCard clickableToolCard"
-          style={thermalActionCardStyle}
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-        >
-          <Upload size={22} style={thermalActionIconStyle} />
-          <h3>Upload Labels</h3>
-          <p>Select or drag in one or more PNG files.</p>
-        </button>
-
-        <button
-          className="toolCard compactToolCard clickableToolCard"
-          style={thermalActionCardStyle}
-          type="button"
-          onClick={resetQuantities}
-          disabled={!labels.length}
-        >
-          <RotateCcw size={22} style={thermalActionIconStyle} />
-          <h3>Reset Quantities</h3>
-          <p>Set every uploaded label quantity back to 1.</p>
-        </button>
-
-        <button
-          className="toolCard compactToolCard clickableToolCard"
-          style={thermalActionCardStyle}
-          type="button"
-          onClick={handlePrint}
-          disabled={!labels.length || printing}
-        >
-          <Printer size={22} style={thermalActionIconStyle} />
-          <h3>{printing ? "Printing..." : "Print Batch"}</h3>
-          <p>Print the current labels in the order shown.</p>
-        </button>
-      </section>
-
-      <WorkspacePanel
-        eyebrow="Print Mode"
-        title="Choose how Market Vendor Toolkit should print"
-        className="thermalModePanel"
-      >
-        <div className="thermalModeGrid">
-          <button
-            type="button"
-            className={`thermalModeCard ${printMode === "universal" ? "selected" : ""}`}
-            style={printMode === "universal" ? selectedModeStyle : undefined}
-            onClick={() => setPrintMode("universal")}
-          >
-            <Printer size={22} />
-            <strong>Universal Print</strong>
-            <span>Works for most users through the browser print dialog. Speed and density are handled by the printer driver.</span>
+      <section className="thermalPrinterLayout" inert={printing || undefined}>
+        <WorkspacePanel eyebrow="Batch" title="Print queue" className="thermalBatchPanel"
+          actions={labels.length ? [
+            { label: "Reset quantities", icon: RotateCcw, variant: "secondary", onClick: resetQuantities },
+            { label: "Clear all", icon: Trash2, variant: "secondary", onClick: clearAllLabels }
+          ] : []}>
+          <button type="button" className={`thermalDropzone ${dropActive ? "dragover" : ""}`}
+            onClick={() => fileInputRef.current.click()}
+            onDragOver={event => { event.preventDefault(); setDropActive(true); }}
+            onDragLeave={() => setDropActive(false)} onDrop={handleDrop}>
+            <Upload size={24} />
+            <strong>{labels.length ? "Add more PNGs" : "Drop PNG labels here"}</strong>
+            <span>or browse files</span>
           </button>
-
-          <button
-            type="button"
-            className={`thermalModeCard ${printMode === "direct" ? "selected" : ""}`}
-            style={printMode === "direct" ? selectedModeStyle : undefined}
-            onClick={() => setPrintMode("direct")}
-          >
-            <PlugZap size={22} />
-            <strong>Direct Print, Experimental</strong>
-            <span>Sends TSPL commands with speed and density through WebUSB or Web Bluetooth when compatible.</span>
-          </button>
-        </div>
-      </WorkspacePanel>
-
-      <input
-        ref={fileInputRef}
-        className="hiddenFileInput"
-        type="file"
-        accept=".png,image/png"
-        multiple
-        onChange={(event) => addFiles(event.target.files)}
-      />
-
-      <section className="thermalPrinterLayout">
-        <WorkspacePanel
-          eyebrow="Batch"
-          title="Label Uploads"
-          className="thermalBatchPanel"
-          actions={[
-            {
-              label: "Upload PNGs",
-              icon: Upload,
-              variant: "secondary",
-              onClick: () => fileInputRef.current?.click()
-            },
-            {
-              label: "Clear All",
-              icon: Trash2,
-              variant: "secondary",
-              onClick: clearAllLabels,
-              disabled: !labels.length
-            },
-            {
-              label: printing ? "Printing..." : "Print",
-              icon: Printer,
-              onClick: handlePrint,
-              disabled: !labels.length || printing
-            }
-          ]}
-        >
-
-          <div
-            className={`thermalDropzone ${dropActive ? "dragover" : ""}`}
-            onDragEnter={(event) => {
-              event.preventDefault();
-              setDropActive(true);
-            }}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setDropActive(true);
-            }}
-            onDragLeave={(event) => {
-              event.preventDefault();
-              setDropActive(false);
-            }}
-            onDrop={handleDrop}
-          >
-            <Upload size={28} />
-            <strong>Drop PNG labels here</strong>
-            <span>or use the Upload PNGs button above.</span>
-          </div>
-
-          <div className="thermalLabelList">
-            {labels.length ? (
-              labels.map((label, index) => (
-                <div
-                  className="thermalLabelItem"
-                  style={labelRowStyle}
-                  key={label.id}
-                  draggable
-                  onDragStart={() => setDraggedId(label.id)}
-                  onDragEnd={() => setDraggedId("")}
-                  onDragOver={(event) => event.preventDefault()}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    reorderLabels(draggedId, label.id);
-                  }}
-                >
-                  <div className="thermalLabelThumb" style={labelThumbStyle}>
-                    <img src={label.url} alt={label.name} style={labelThumbImageStyle} />
+          {labels.length ? <>
+            <p>Drag to reorder or use the arrows. Select a thumbnail to preview.</p>
+            <ol className="thermalQueue">
+              {labels.map((label, index) => (
+                <li key={label.id} draggable onDragStart={event => {
+                  event.dataTransfer.setData("text/plain", label.id);
+                  setDraggedId(label.id);
+                }} onDragEnd={() => setDraggedId("")}
+                  onDragOver={event => event.preventDefault()}
+                  onDrop={event => { event.preventDefault(); reorderLabels(draggedId, label.id); }}>
+                  <button className="thermalThumb" aria-label={"Preview " + label.name} onClick={() => openPreview(index)}>
+                    <img src={label.url} draggable={false} alt="" />
+                  </button>
+                  <div className="thermalFile"><small>Design {index + 1}</small><strong>{label.name}</strong></div>
+                  <div className="thermalControls">
+                    <button className="iconButton" disabled={!index} onClick={() => moveLabel(label.id,"up")}
+                      aria-label={"Move up " + label.name}><ArrowUp size={16}/></button>
+                    <button className="iconButton" disabled={index === labels.length - 1} onClick={() => moveLabel(label.id,"down")}
+                      aria-label={"Move down " + label.name}><ArrowDown size={16}/></button>
+                    <label>Qty<input type="number" min="1" step="1" value={label.quantity}
+                      aria-label={"Quantity for " + label.name} onWheel={event => event.currentTarget.blur()}
+                      onBlur={event => { if (!event.target.value) updateQuantity(label.id, "1"); }}
+                      onChange={event => updateQuantity(label.id,event.target.value)} /></label>
+                    <button className="iconButton danger" aria-label={"Remove " + label.name}
+                      onClick={() => removeLabel(label.id)}><Trash2 size={16}/></button>
                   </div>
-
-                  <div className="thermalLabelMeta">
-                    <strong>{label.name}</strong>
-                    <span>Print sequence #{index + 1}</span>
-                    <small>Drag this row, or use the up and down buttons.</small>
-                  </div>
-
-                  <div className="thermalLabelControls" style={labelControlsStyle}>
-                    <span style={quantityHeadingStyle}>Qty</span>
-
-                    <div style={labelControlsRowStyle}>
-                      <div className="thermalMoveButtons" style={moveButtonsStyle}>
-                        <button
-                          className="iconButton"
-                          type="button"
-                          onClick={() => moveLabel(label.id, "up")}
-                          disabled={index === 0}
-                          aria-label="Move label up"
-                        >
-                          <ArrowUp size={15} />
-                        </button>
-
-                        <button
-                          className="iconButton"
-                          type="button"
-                          onClick={() => moveLabel(label.id, "down")}
-                          disabled={index === labels.length - 1}
-                          aria-label="Move label down"
-                        >
-                          <ArrowDown size={15} />
-                        </button>
-                      </div>
-
-                      <input
-                        className="thermalQuantityInput"
-                        style={quantityInputStyle}
-                        type="number"
-                        min="1"
-                        step="1"
-                        value={label.quantity}
-                        onChange={(event) => updateQuantity(label.id, event.target.value)}
-                        onWheel={(event) => event.currentTarget.blur()}
-                        aria-label={`Quantity for ${label.name}`}
-                      />
-
-                      <button
-                        className="iconButton danger"
-                        type="button"
-                        onClick={() => removeLabel(label.id)}
-                        aria-label="Remove label"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <EmptyState
-                icon={FileImage}
-                title="No PNG labels uploaded"
-                message="Upload the QR label PNGs you want to print, or drag them into the upload area."
-                actionLabel="Upload PNGs"
-                onAction={() => fileInputRef.current?.click()}
-              />
-            )}
-          </div>
+                </li>
+              ))}
+            </ol>
+          </> : <p>Choose one or more files. Each design starts with one copy.</p>}
         </WorkspacePanel>
 
-        <WorkspacePanel
-          eyebrow="Printer"
-          title={printMode === "direct" ? "Direct Print Settings" : "Universal Print Settings"}
-          className="thermalSettingsPanel"
-          actions={[
-            {
-              label: directPrintSupported ? "Supported Browser" : "Browser Not Supported",
-              icon: Settings2,
-              variant: "secondary",
-              disabled: true
-            }
-          ]}
-        >
-
-          {printMode === "direct" ? (
+        <div ref={settingsRef} tabIndex={-1} className="thermalSetup">
+          <WorkspacePanel eyebrow="Printer" title="Print settings" className="thermalSettingsPanel">
+            <div className="thermalTabs" role="group" aria-label="Print mode">
+              <button aria-pressed={!direct} onClick={() => setPrintMode("universal")}><Printer size={16}/> Universal</button>
+              <button aria-pressed={direct} onClick={() => setPrintMode("direct")}><PlugZap size={16}/> Direct</button>
+            </div>
+            {direct ? (
             <div className="thermalDirectConnectPanel">
-              <div className="thermalDirectMethodTabs">
+              <div className="thermalTabs" role="group" aria-label="Connection">
                 <button
-                  className={directMethod === "usb" ? "active" : ""}
+                  aria-pressed={directMethod === "usb"}
                   type="button"
                   onClick={() => setDirectMethod("usb")}
                 >
@@ -1061,7 +793,7 @@ export default function ThermalPrinter() {
                   WebUSB
                 </button>
                 <button
-                  className={directMethod === "bluetooth" ? "active" : ""}
+                  aria-pressed={directMethod === "bluetooth"}
                   type="button"
                   onClick={() => setDirectMethod("bluetooth")}
                 >
@@ -1070,10 +802,10 @@ export default function ThermalPrinter() {
                 </button>
               </div>
 
-              <div className="placeholderBox compactPlaceholder thermalPrintNote">
+              <div className="thermalPrintNote">
                 <strong>{connectedPrinterLabel}</strong>
                 <span>
-                  {directMethod === "usb"
+                  {connected ? "Connected and ready." : directMethod === "usb"
                     ? webUsbSupported
                       ? "Connect a USB printer and approve browser access."
                       : "WebUSB is not supported in this browser."
@@ -1086,13 +818,13 @@ export default function ThermalPrinter() {
               <button
                 className="secondaryButton compactButton fullButton"
                 type="button"
-                onClick={directMethod === "usb" ? connectUsbPrinter : connectBluetoothPrinter}
+                disabled={!directPrintSupported} onClick={directMethod === "usb" ? connectUsbPrinter : connectBluetoothPrinter}
               >
                 {directMethod === "usb" ? <Usb size={16} /> : <Bluetooth size={16} />}
                 Connect {directMethod === "usb" ? "USB" : "Bluetooth"} Printer
               </button>
 
-              {directMethod === "usb" ? (
+              {directMethod === "usb" && webUsbSupported ? (
                 <button
                   className="secondaryButton compactButton fullButton"
                   type="button"
@@ -1102,63 +834,48 @@ export default function ThermalPrinter() {
                   Restore Approved USB Printer
                 </button>
               ) : null}
+              <p>Experimental · Requires a compatible TSPL printer. Use Universal if the connection is unavailable.</p>
             </div>
-          ) : (
-            <div className="placeholderBox compactPlaceholder thermalPrintNote">
-              <strong>Universal mode:</strong>
-              <span>
-                Uses the browser print dialog. It cannot force speed or density,
-                but it is the most compatible option for all Market Vendor Toolkit users.
-              </span>
-            </div>
-          )}
+          ) : <p>Use your browser’s print dialog. Choose the matching paper size, 100% scale and no margins.</p>}
 
-          <div className="placeholderBox compactPlaceholder thermalCompatibilityNote">
-            <strong>Direct Print compatibility:</strong>
-            <span>Browser direct printing works only when Chrome or Edge can claim the printer interface. If Windows, macOS, or the printer driver blocks access, Universal Print is the recommended plug-and-play path.</span>
-          </div>
-
-          <div className="formGrid compactFormGrid">
+          <div className="thermalFields">
             <label>
-              Label Width, inches
+              Width (in)
               <input
                 type="number"
                 min="0.5"
-                step="0.1"
+                step="any"
                 value={labelWidth}
                 onChange={(event) => setLabelWidth(event.target.value)}
               />
             </label>
 
             <label>
-              Label Height, inches
+              Height (in)
               <input
                 type="number"
                 min="0.5"
-                step="0.1"
+                step="any"
                 value={labelHeight}
                 onChange={(event) => setLabelHeight(event.target.value)}
               />
             </label>
 
             <label>
-              DPI
-              <select value={dpi} onChange={(event) => setDpi(event.target.value)}>
-                <option value="203">203 DPI</option>
-                <option value="300">300 DPI</option>
-              </select>
-            </label>
-
-            <label>
-              Image Fit
+              Image fit
               <select value={fitMode} onChange={(event) => setFitMode(event.target.value)}>
-                <option value="contain">Contain entire PNG</option>
-                <option value="cover">Fill label area</option>
+                <option value="contain">Fit entire image</option>
+                <option value="cover">Fill and crop</option>
               </select>
             </label>
 
             {printMode === "direct" ? (
               <>
+                <label>Resolution
+                  <select value={dpi} onChange={event => setDpi(event.target.value)}>
+                    <option value="203">203 DPI</option><option value="300">300 DPI</option>
+                  </select>
+                </label>
                 <label>
                   Speed
                   <select
@@ -1211,40 +928,41 @@ export default function ThermalPrinter() {
             ) : null}
           </div>
 
-          <div className="placeholderBox compactPlaceholder thermalPrintNote">
-            <strong>{printMode === "direct" ? "TSPL job settings:" : "Browser print settings:"}</strong>
-            <span>
-              {printMode === "direct"
-                ? `SIZE ${labelWidth || DEFAULT_LABEL_WIDTH} x ${labelHeight || DEFAULT_LABEL_HEIGHT}, SPEED ${printSpeed}, DENSITY ${printDensity}, ${dpi} DPI.`
-                : `Use ${labelWidth || DEFAULT_LABEL_WIDTH} x ${labelHeight || DEFAULT_LABEL_HEIGHT} inch paper, 100 percent scale, no margins, and landscape if your label is wider than tall.`}
-            </span>
-          </div>
-
-          <button
-            className="primaryButton compactPrimary fullButton"
-            type="button"
-            onClick={handlePrint}
-            disabled={!labels.length || printing}
-          >
-            <Printer size={16} />
-            {printing ? "Printing..." : `Print ${totalLabels || 0} Labels`}
+          {invalidSize && <p role="alert">Enter a width and height of at least 0.5 inches.</p>}
+          {direct && !(Number(threshold) >= 1 && Number(threshold) <= 254) &&
+            <p role="alert">Enter a threshold between 1 and 254.</p>}
+          <button className="primaryButton fullButton" onClick={handlePrint} disabled={!ready}>
+            <Printer size={16} />{printing ? "Printing…" : totalLabels ? `Print ${totalLabels} label${totalLabels === 1 ? "" : "s"}` : "Print batch"}
           </button>
-        </WorkspacePanel>
+          </WorkspacePanel>
+        </div>
       </section>
 
-      <div className="thermalPrintRoot" aria-hidden="true">
-        {labels.flatMap((label) =>
-          Array.from({ length: label.quantity }, (_, index) => (
-            <div className="thermalPrintPage" key={`${label.id}-${index}`}>
-              <img
-                src={label.url}
-                alt=""
-                className={fitMode === "cover" ? "cover" : "contain"}
-              />
-            </div>
-          ))
-        )}
-      </div>
+      <dialog className="thermalPreview" ref={preview} aria-label="Label preview">
+        {active && <>
+          <header><strong>{active.name}</strong><button className="iconButton" aria-label="Close preview"
+            onClick={() => preview.current.close()}><X size={18}/></button></header>
+          <div className="thermalCanvas">
+            <img src={active.url} alt={active.name} style={{ objectFit: fitMode }} />
+          </div>
+          <p>{size} · Qty {active.quantity} · {fitMode === "cover" ? "Fill and crop" : "Fit entire image"}</p>
+          <footer>
+            <button className="secondaryButton" disabled={!selected} onClick={() => setSelected(selected - 1)}>Previous</button>
+            <strong>{selected + 1} of {labels.length}</strong>
+            <button className="secondaryButton" disabled={selected === labels.length - 1} onClick={() => setSelected(selected + 1)}>Next</button>
+          </footer>
+        </>}
+      </dialog>
+
+      {createPortal(<div className="thermalPrintRoot" aria-hidden="true">
+        <style>{`@page thermalLabel { size: ${width}in ${height}in; margin: 0; }`}</style>
+        {printPages && labels.flatMap(label => Array.from({ length: label.quantity }, (_, index) => (
+          <div className="thermalPrintPage" key={label.id + "-" + index}
+            style={{ width: width + "in", height: height + "in" }}>
+            <img src={label.url} alt="" style={{ objectFit: fitMode }} />
+          </div>
+        )))}
+      </div>, document.body)}
 
       <ModuleGuideModal
         isOpen={showGuide}
