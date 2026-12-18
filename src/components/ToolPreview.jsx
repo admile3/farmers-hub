@@ -60,9 +60,9 @@ export default function ToolPreview({ tool, paid, signedIn, Link, available = fa
           <p>{paid ? "This tool isn’t included in your plan. To review upgrade options, select Manage Billing in Account Settings." :
             signedIn ? "Choose a plan to start using this tool with your own data." : "Try all tools free for 15 days."}</p>
           <ul className="previewPrices">
-            <li><b>Basic</b> 2 tools · $5/month</li>
-            <li><b>Growth</b> 4 tools · $10/month</li>
-            <li><b>Pro</b> All tools · $15/month</li>
+            <li><b>Basic</b> Choose any 2 modules · $5/month</li>
+            <li><b>Growth</b> Choose any 4 modules · $10/month</li>
+            <li><b>Pro</b> All modules · $15/month</li>
           </ul>
         </div>
         <div className="previewLinks">

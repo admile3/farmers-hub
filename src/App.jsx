@@ -245,14 +245,14 @@ const pricingPlans = [
     eyebrow: "Basic",
     price: "$5/month",
     description:
-      "Includes 2 modules after your trial. Best for vendors who only need a couple of essential tools."
+      "Choose any 2 modules. For example, pair Baking Planner with Products & Pricing."
   },
   {
     plan: "growth",
     eyebrow: "Growth",
     price: "$10/month",
     description:
-      "Includes 4 modules after your trial. Best for vendors managing regular production."
+      "Choose any 4 modules. For example, combine Inventory, Orders, Market Prep Planner and Sales."
   },
   {
     plan: "pro",
@@ -1407,8 +1407,7 @@ function Subscribe() {
           <p className="eyebrow">Choose your plan</p>
           <h2>Keep Market Vendor Toolkit active after your trial.</h2>
           <p>
-            Choose the plan that fits your workflow. Basic includes 2 modules, Growth
-            includes 4 modules, and Pro unlocks every Market Vendor Toolkit module.
+            Choose any 2 modules with Basic or any 4 with Growth. Pro includes every module.
           </p>
         </div>
       </section>
