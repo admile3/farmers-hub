@@ -118,7 +118,8 @@ function Coach({ flow, step, root, view, changeView }) {
     };
     draw();
     const top = innerWidth <= 760 ? 132 : 82;
-    const rect = el.getBoundingClientRect();
+    const anchor = el.querySelector('[data-walk="' + id + '"]') || el;
+    const rect = anchor.getBoundingClientRect();
     window.scrollBy({ top: rect.top - top, behavior:"instant" });
     draw();
     // Keep the first editable row and newly appended rows above the guide.

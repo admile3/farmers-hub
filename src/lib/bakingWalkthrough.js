@@ -1,10 +1,16 @@
+const addIngredient = "For blueberries already in your pantry, choose Add Pantry Ingredient and select Blueberries in the new row. Otherwise use Quick Add, enter the name, package size, unit and cost, then choose Add to Pantry and Recipe.";
+const timingSteps = ["mix", "folds", "proof", "bake"];
+const recipeSteps = ["name", "formula", "extras", ...timingSteps, "cost"];
+
 export const bakingGuide = {
   id: "bakingGuide",
   title: "Baking Planner",
-  tour: ["pantry", "library", "name", "formula", "cost", "scale", "starter", "feed", "sheet", "schedule", "save", "finish"],
+  tour: ["pantry", "library", ...recipeSteps, "scale", "starter", "feed", "sheet", "schedule", "save", "finish"],
   tasks: [
     ["Add an ingredient", "pantry", "save"],
-    ["Create a recipe", "library", "name", "formula", "cost", "save"],
+    ["Create a recipe", "library", ...recipeSteps, "save"],
+    ["Add blueberries or other ingredients", "library", "extras", "save"],
+    ["Set process timing", "library", ...timingSteps, "save"],
     ["Understand hydration", "formula"],
     ["Check the cost per loaf", "cost", "pantry"],
     ["Scale a bake", "scale", "save"],
@@ -32,6 +38,26 @@ export const bakingGuide = {
     formula: {
       view: "recipes", title: "Set the water amount",
       text: "In percentage mode, flour is 100%. For 700 g of water per 1,000 g of flour, enter 70 for Base Hydration. In Fixed Weights mode, enter the actual water weight instead."
+    },
+    extras: {
+      view: "recipes", title: "Added Ingredients", target: "extras",
+      text: addIngredient + " Set Percent to 10 for 50 g per 500 g flour, or Weight to 50 g per loaf in Fixed Weights."
+    },
+    mix: {
+      view: "recipes", target: "timing", title: "Process Timing · Rest and mix",
+      text: "Enter the initial rest in Autolyse / Rest or Method Rest. Use 0 if you skip it. Set Mix to your mixing time and Bulk to the length of bulk fermentation. For example, enter 240 minutes for a four-hour bulk that includes your folds."
+    },
+    folds: {
+      view: "recipes", target: "timing", title: "Schedule stretch and folds",
+      text: "For three sets of stretch and folds every 30 minutes, enter 3 for Fold Count and 30 for Fold Interval. That targets minutes 30, 60 and 90 from the start of bulk. Fold Duration is the time each set takes, for example 2 minutes. Use a count of 0 to skip folds."
+    },
+    proof: {
+      view: "recipes", target: "timing", title: "Shape, rest and proof",
+      text: "Enter the minutes for Divide / Pre-shape. Bench Rest is the pause before Final Shape, for example 20 minutes. Enter shaping time separately, then set Final Proof to the rest after shaping and before baking."
+    },
+    bake: {
+      view: "recipes", target: "timing", title: "Set baking and cooling times",
+      text: "Enter Bake Temp in °F and Bake Time in minutes. For example, if your recipe calls for 35 minutes at 425°F, enter 425 and 35. Set Cool Time to the minutes you need before packaging so the schedule includes that wait."
     },
     cost: {
       view: "recipes", title: "Check the cost per unit",
@@ -74,10 +100,14 @@ export const bakingGuide = {
 export function bakingStep(id, { recipe, hasRecipes, hasUnits, preview, unmatched, weights }) {
   const step = bakingGuide.steps[id];
   if (preview && id === "pantry") return { ...step, text: step.text + " Changes in this sample are temporary." };
-  if (["name", "formula", "cost"].includes(id) && !recipe)
+  if (recipeSteps.includes(id) && !recipe)
     return { ...step, target: "library", text: "Choose a recipe or select New Recipe in the library first. This step will follow you into the editor." };
   if (id === "scale" && !hasRecipes)
     return { ...step, view: "recipes", target: "library", text: "Choose New Recipe first. We’ll open Bake Plan once you’ve created a recipe." };
+  if (id === "extras") {
+    const amount = weights ? "Set Weight to 50 for 50 g per finished unit." : "Set Percent to 10 for 50 g of berries per 500 g of flour.";
+    return { ...step, text: addIngredient + " " + amount };
+  }
   if (id === "formula" && weights)
     return { ...step, text: "You’re using Fixed Weights. Enter water in grams. For example, 350 g of water with 500 g of flour gives 70% hydration." };
   if (id === "cost" && unmatched.length)

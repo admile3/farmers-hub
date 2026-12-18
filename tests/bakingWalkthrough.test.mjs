@@ -29,3 +29,15 @@ test("sample guidance explains saving and inventory limits", () => {
   assert.match(bakingStep("save", context).text, /resets/);
   assert.match(bakingStep("finish", context).text, /cannot change stock/);
 });
+
+test("recipe creation covers added ingredients and the full timing sequence", () => {
+  const create = bakingGuide.tasks.find(([label]) => label === "Create a recipe");
+  for (const route of [create, bakingGuide.tour]) {
+    const start = route.indexOf("formula");
+    assert.deepEqual(route.slice(start + 1, start + 6), ["extras", "mix", "folds", "proof", "bake"]);
+  }
+  for (const id of ["extras", "mix", "folds", "proof", "bake"])
+    assert.equal(bakingStep(id, {}).target, "library");
+  assert.match(bakingStep("extras", { recipe: true, weights: true }).text, /50 g per finished unit/);
+  assert.match(bakingStep("extras", { recipe: true }).text, /Percent to 10/);
+});

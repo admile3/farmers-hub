@@ -3957,7 +3957,7 @@ export default function BakingPlanner({ preview = false }) {
                   </div>
                 </div>
 
-                <div className="soft-panel bakingRecipeIngredientsPanel">
+                <div data-walk="extras" className="soft-panel bakingRecipeIngredientsPanel">
                   <div className="section-head">
                     <div>
                       <h3>Added Ingredients</h3>
@@ -4102,6 +4102,7 @@ export default function BakingPlanner({ preview = false }) {
 
                     {selectedRecipe.otherIngredients.map((ingredient, index) => (
                       <div
+                        data-walk-anchor=""
                         key={`ingredient-${index}`}
                         className="recipe-row editable-row bakingIngredientRow"
                       >
@@ -4175,7 +4176,7 @@ export default function BakingPlanner({ preview = false }) {
                   </div>
                 </div>
 
-                <div>
+                <div data-walk="timing">
                   <h3>Process Timing</h3>
                   <div className="grid four">
                     <NumberInput
@@ -4200,7 +4201,7 @@ export default function BakingPlanner({ preview = false }) {
                       onChange={(v) => updateRecipeProcess("bulkMin", v)}
                       suffix="min"
                     />
-                    <NumberInput
+                    <NumberInput walk="folds"
                       label="Fold Count"
                       value={selectedRecipe.process.foldCount}
                       onChange={(v) => updateRecipeProcess("foldCount", v)}
@@ -4222,7 +4223,7 @@ export default function BakingPlanner({ preview = false }) {
                       }
                       suffix="min"
                     />
-                    <NumberInput
+                    <NumberInput walk="proof"
                       label="Divide / Pre-shape"
                       value={selectedRecipe.process.divideAndPreshapeMin}
                       onChange={(v) =>
@@ -4248,7 +4249,7 @@ export default function BakingPlanner({ preview = false }) {
                       onChange={(v) => updateRecipeProcess("finalProofMin", v)}
                       suffix="min"
                     />
-                    <NumberInput
+                    <NumberInput walk="bake"
                       label="Bake Temp"
                       value={selectedRecipe.process.bakeTempF}
                       onChange={(v) => updateRecipeProcess("bakeTempF", v)}
