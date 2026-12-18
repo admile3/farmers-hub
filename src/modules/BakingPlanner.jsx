@@ -40,8 +40,8 @@ function Card({ children, className = "" }) {
   return <div className={`card ${className}`}>{children}</div>;
 }
 
-function CardContent({ children, className = "" }) {
-  return <div className={className}>{children}</div>;
+function CardContent({ children, walk, className = "" }) {
+  return <div data-walk={walk} className={className}>{children}</div>;
 }
 
 function Button({ walk, children, onClick, className = "", variant, size, disabled }) {
@@ -3182,7 +3182,7 @@ export default function BakingPlanner({ preview = false }) {
           <div className="layout two-col">
             <div className="stack">
               <Card>
-                <CardContent className="panel">
+                <CardContent walk="scale" className="panel">
                   <div className="section-head">
                     <div>
                       <h2>Production Quantities</h2>
@@ -3201,7 +3201,7 @@ export default function BakingPlanner({ preview = false }) {
                     </div>
                   </div>
 
-                  <div data-walk="scale" className="soft-panel">
+                  <div className="soft-panel">
                     <div className="grid two">
                       <label className="field">
                         <span>Add Recipe to This Bake Cycle</span>
@@ -3243,7 +3243,7 @@ export default function BakingPlanner({ preview = false }) {
                       if (!recipe) return null;
 
                       return (
-                        <div key={item.recipeId} className="recipe-row editable-row">
+                        <div data-walk-anchor="" key={item.recipeId} className="recipe-row editable-row">
                           <div>
                             <p className="recipe-title">{recipe.name}</p>
                             <p className="muted small">
@@ -3385,8 +3385,8 @@ export default function BakingPlanner({ preview = false }) {
         {activeTab === "recipes" && (
           <div className="layout recipe-layout">
             <Card>
-              <CardContent className="panel">
-                <div data-walk="library" className="section-head bakeLibraryHeading">
+              <CardContent walk="library" className="panel">
+                <div className="section-head bakeLibraryHeading">
                   <h2>Recipe Library</h2>
                   <Button onClick={addRecipe}>
                     <Plus size={16} /> New Recipe
@@ -3473,8 +3473,8 @@ export default function BakingPlanner({ preview = false }) {
                   </div>
                 </div>
 
-                <div className="grid two">
-                  <label data-walk="name" className="field span-two">
+                <div data-walk="name" className="grid two">
+                  <label className="field span-two">
                     <span>Product Name</span>
                     <input
                       className="text-field"
@@ -4290,8 +4290,8 @@ export default function BakingPlanner({ preview = false }) {
         {activeTab === "starter" && (
           <div className="layout starterLayout">
             <Card className="starterSettingsCard">
-              <CardContent className="panel">
-                <h2 data-walk="starter">{starterBuilderTitle}</h2>
+              <CardContent walk="starter" className="panel">
+                <h2>{starterBuilderTitle}</h2>
                 <p>{starterBuilderDescription}</p>
 
                 <div className="stack">
@@ -4743,8 +4743,8 @@ export default function BakingPlanner({ preview = false }) {
         {activeTab === "sheet" && (
           <div className="layout bakePrintSheet">
             <Card>
-              <CardContent className="panel">
-                <div data-walk="sheet" className="section-head production-sheet-head">
+              <CardContent walk="sheet" className="panel">
+                <div className="section-head production-sheet-head">
                   <div>
                     <h2>Bake Day Production Sheet</h2>
                     <p className="production-date-display">

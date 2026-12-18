@@ -27,11 +27,11 @@ export const bakingGuide = {
     name: {
       view: "recipes", title: "Name your product",
       text: "Replace New Recipe with a name you’ll recognize. Set the unit label and pre-bake weight for one item. Use the weight of one loaf, not the whole batch.",
-      success: "Your recipe has a name."
+      success: "Name entered. Check the unit label and pre-bake weight before continuing."
     },
     formula: {
       view: "recipes", title: "Set the water amount",
-      text: "In percentage mode, flour is 100%. For 700 g of water per 1,000 g of flour, enter 70 for Base Hydration. In Fixed Weights mode, enter the actual water weight instead. Review the flour mix and salt below."
+      text: "In percentage mode, flour is 100%. For 700 g of water per 1,000 g of flour, enter 70 for Base Hydration. In Fixed Weights mode, enter the actual water weight instead."
     },
     cost: {
       view: "recipes", title: "Check the cost per unit",
@@ -79,7 +79,7 @@ export function bakingStep(id, { recipe, hasRecipes, hasUnits, preview, unmatche
   if (id === "scale" && !hasRecipes)
     return { ...step, view: "recipes", target: "library", text: "Choose New Recipe first. We’ll open Bake Plan once you’ve created a recipe." };
   if (id === "formula" && weights)
-    return { ...step, text: "You’re using Fixed Weights. Enter water in grams. For example, 350 g of water with 500 g of flour gives 70% hydration. Check the flour amounts and salt below." };
+    return { ...step, text: "You’re using Fixed Weights. Enter water in grams. For example, 350 g of water with 500 g of flour gives 70% hydration." };
   if (id === "cost" && unmatched.length)
     return { ...step, text: "Check these missing pantry matches before pricing this recipe. " + unmatched.slice(0, 4).join(", ") + ". The estimate only includes matched costs." };
   if (preview && ["save", "finish", "sheet"].includes(id))

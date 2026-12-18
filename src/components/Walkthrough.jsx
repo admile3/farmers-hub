@@ -121,7 +121,22 @@ function Coach({ flow, step, root, view, changeView }) {
     const rect = el.getBoundingClientRect();
     window.scrollBy({ top: rect.top - top, behavior:"instant" });
     draw();
-    const resize = new ResizeObserver(draw);
+    // Keep the first editable row and newly appended rows above the guide.
+    let rowCount = 0;
+    const resize = new ResizeObserver(() => {
+      draw();
+      const rows = el.querySelectorAll("[data-walk-anchor]");
+      const row = rows[rowCount ? rows.length - 1 : 0];
+      if (rows.length > rowCount && row) {
+        const bounds = row.getBoundingClientRect();
+        const coach = panel.getBoundingClientRect();
+        const limit = bounds.right > coach.left && bounds.left < coach.right
+          ? coach.top : window.innerHeight;
+        const delta = Math.min(bounds.bottom - limit + 16, bounds.top - top);
+        if (delta > 0) window.scrollBy({ top: delta, behavior: "instant" });
+      }
+      rowCount = rows.length;
+    });
     resize.observe(panel);
     resize.observe(el);
     window.addEventListener("scroll",draw,true);
