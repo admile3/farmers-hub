@@ -1,4 +1,5 @@
 import { usePreferences } from "../WorkspacePreferences.jsx";
+import SetupChecklist from "../components/SetupChecklist.jsx";
 import MarketDay from "../components/MarketDay";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -393,6 +394,7 @@ export default function Dashboard({
   }, [user]);
 
   const displayName =
+    values.setup?.business ||
     accountProfile?.displayName?.trim() ||
     user?.displayName ||
     user?.email?.split("@")[0] ||
@@ -1004,6 +1006,9 @@ export default function Dashboard({
         </div>
       </section>
 
+      {hasAccess && user && values.setup?.steps?.length > 0 && !values.setupDismissed &&
+        <SetupChecklist uid={user.uid} steps={values.setup.steps} modules={modules}
+          canAccess={canAccessModule} Link={GuardedLink} dismiss={() => setPreference("setupDismissed", true)} />}
       {hasAccess && user && (
         <MarketDay key={user.uid} uid={user.uid} Link={GuardedLink}
           deadlines={dashboardDeadlines} loading={dashboardData.loading} failed={dashboardData.failed} />

@@ -1,3 +1,4 @@
+import { useNewEntry } from "../lib/useNewEntry";
 import StatCard from "../components/StatCard.jsx";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { daysUntil, bestByLabel } from "../lib/inventory.js";
@@ -772,6 +773,7 @@ export default function Inventory() {
     markSaved();
   }
 
+  useNewEntry(openNewItem, Boolean(user));
   function openNewItem() {
     setToast(null);
     setItemForm(blankInventoryItem);

@@ -1,0 +1,50 @@
+.vendorSetup{width:min(100%,850px);margin:clamp(0px,2vw,30px) auto;color:#183823}
+.setupRow,.setupRow strong,.setupTasks,.setupTasks :is(a,span),.setupActions,.setupPins{display:flex;align-items:center;gap:10px}
+.setupRow{justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.setupRow strong svg{flex:none}
+.vendorSetup>.workspacePanel{padding:clamp(18px,3vw,42px);border-top:5px solid #355832}
+.setupRail{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:30px}
+.setupRail span{border-top:5px solid #e5e9df;padding-top:9px;color:#627060;font-size:clamp(12px,1.2vw,15px)}
+.setupRail span[data-active=true]{border-color:#527643;color:#284929;font-weight:800}
+.vendorSetup h1{font:700 clamp(30px,3.4vw,46px)/1.1 Georgia,serif;letter-spacing:-.035em;margin:10px 0 12px;outline:none}
+.vendorSetup p,.vendorSetup small{color:#50604d;line-height:1.5;margin:6px 0}
+.vendorSetup>p{text-align:center;margin-top:18px}
+.vendorSetup a,.setupRow .textButton,.setupActions .textButton{color:#34552a;text-decoration:underline;text-underline-offset:3px}
+.vendorSetup form{margin-top:24px}
+.setupFields,.setupOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.setupFields label{display:grid;gap:8px;font-weight:750;font-size:14px}
+.setupFields small{grid-column:1/-1}
+.setupFields :is(input,select){width:100%;min-width:0;padding:12px;border-radius:12px;background:white;border:1px solid #d7d7cc;color:#192d18;font:400 16px system-ui}
+.setupOptions button{display:flex;align-items:center;gap:12px;text-align:left;padding:16px 14px;border-radius:15px;background:#fffefb;border:1px solid #d9dfd4;font:inherit;font-weight:700;color:#233c23;cursor:pointer}
+.setupOptions button svg:first-child{background:#eef1e4;color:#3d632e;border-radius:12px;box-sizing:content-box;padding:10px;flex:none}
+.setupOptions button:nth-child(3n+2) svg:first-child{background:#fbefd5;color:#965810}
+.setupOptions button:nth-child(3n) svg:first-child{background:#f0e7ef;color:#764574}
+.setupOptions button svg+svg,.setupOptions button span+svg{margin-left:auto;flex:none}
+.setupOptions button:hover,.setupOptions button[aria-pressed=true]{background:#e9f2dd;border-color:#567d42;box-shadow:inset 0 0 0 1px #567d42}
+.setupOptions small{display:block;font-weight:500;margin-bottom:0}
+.setupHint{border-left:4px solid #bf812b;background:#fff8e8;border-radius:10px;padding:15px 18px;margin:20px 0}
+.setupPins{margin:18px 0;cursor:pointer}
+.setupPins input{width:18px;height:18px;accent-color:#34552a;flex:none}
+.setupActions{border-top:1px solid #e6e9e1;padding-top:20px;margin-top:24px;flex-wrap:wrap}
+.setupActions .primaryButton{margin-left:auto}
+.vendorSetup p[role=alert]{color:#992d16}
+.setupChecklist{padding:18px;margin-bottom:16px}
+.setupChecklist .setupRow{margin:0}
+.setupChecklist progress{width:100%;height:10px;accent-color:#477635;margin:10px 0}
+.setupTasks{flex-wrap:wrap;gap:10px 18px;font-size:14px}
+.setupTasks span{color:#59704e}
+.setupTasks a{font-weight:750;color:#315324;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:680px){
+  .setupOptions,.setupFields{grid-template-columns:1fr;gap:10px}
+  .setupOptions button{padding:10px}
+  .setupRail{gap:4px}
+  .setupActions .primaryButton{width:100%;order:-1}
+  .setupTasks{align-items:flex-start;flex-direction:column}
+}
+@media(max-width:680px) and (min-height:600px){
+  .vendorSetup .setupActions:has(.secondaryButton):not(:has(.textButton)){
+    position:sticky;bottom:0;z-index:3;background:#fff;padding:12px 0 max(12px,env(safe-area-inset-bottom));
+  }
+  .vendorSetup .setupActions:has(.secondaryButton):not(:has(.textButton)) .primaryButton{order:1;width:auto}
+  .setupOptions button{scroll-margin-bottom:90px}
+}

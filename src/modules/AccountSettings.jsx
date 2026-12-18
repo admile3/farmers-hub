@@ -55,7 +55,7 @@ function getAccountInitial(user, displayName) {
   return (displayName || user?.email || "U").charAt(0).toUpperCase();
 }
 
-export default function AccountSettings() {
+export default function AccountSettings({ Link }) {
   const { values } = usePreferences();
   const {
     user,
@@ -412,6 +412,17 @@ export default function AccountSettings() {
           </div>
         </section>
       </div>
+
+      {accessStatus.hasAccess && <section className="workspacePanel acPanel">
+        <div className="acRow">
+          <div><h3><Sparkles /> Personalize your toolkit</h3>
+            <p>Review your business goals, recommended tools and getting-started tasks.</p></div>
+          <div className="acActions">
+            <Link className="secondaryButton" to="/onboarding/edit">Personalize toolkit</Link>
+            {admin && <Link className="secondaryButton" to="/onboarding/preview">Preview onboarding</Link>}
+          </div>
+        </div>
+      </section>}
 
       <section className="workspacePanel acPanel acDisplay">
         <h3><LayoutDashboard /> Workspace spacing</h3>

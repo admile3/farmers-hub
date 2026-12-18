@@ -1,3 +1,4 @@
+import { useNewEntry } from "../lib/useNewEntry";
 import PermitDocumentViewer from "../components/PermitDocumentViewer";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { getDueStatus, getRelevantDate, reminderAmount } from "../lib/permitDeadlines.js";
@@ -314,6 +315,7 @@ export default function PermitGrantTracker() {
     }).sort((a, b) => (getRelevantDate(a) || "9999").localeCompare(getRelevantDate(b) || "9999"));
   }, [items, searchTerm, typeFilter, statusFilter, recordFilter]);
 
+  useNewEntry(openNewRecord, Boolean(user));
   function openNewRecord() {
     setEditingRecord({
       ...blankRecord,

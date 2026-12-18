@@ -1,3 +1,4 @@
+import { tasks as setupTasks } from "./lib/vendorSetup.js";
 import LandingPage from "./components/LandingPage.jsx";
 import ToolPreview from "./components/ToolPreview.jsx";
 import { usePreferences } from "./WorkspacePreferences.jsx";
@@ -486,7 +487,7 @@ function getCurrentModuleTitle(pathname) {
   if (pathname === "/") return "Dashboard";
   if (pathname === "/subscribe") return "Plans";
   if (pathname === "/account-settings") return "Account";
-  if (pathname === "/onboarding") return "Setup";
+  if (pathname.startsWith("/onboarding")) return "Setup";
 
   return modules.find((module) => module.path === pathname)?.title || "Market Vendor Toolkit";
 }
@@ -1300,11 +1301,20 @@ function AccessGate({ children, modulePath, accountOnly = false }) {
     return <Navigate to="/onboarding" replace />;
   }
 
-  return <AppShell>{children}</AppShell>;
+  const task = new URLSearchParams(location.search).get("setup") === "1" && setupTasks[tool?.key];
+  return <AppShell>
+    {task && <aside className="workspacePanel setupHint">
+      <strong>{task[0]}</strong>
+      <p>{task[2]} Save your work, then return to the dashboard to see your progress.</p>
+      <GuardedLink className="secondaryButton" to="/">Back to dashboard</GuardedLink>
+    </aside>}
+    {children}
+  </AppShell>;
 }
 
-function OnboardingRoute() {
+function OnboardingRoute({ preview = false, edit = false }) {
   const {
+    accessStatus,
     user,
     authLoading,
     accountLoading,
@@ -1330,7 +1340,7 @@ function OnboardingRoute() {
       <AppShell>
         <div className="emptyState">
           <h2>Create an account to set up Market Vendor Toolkit</h2>
-          <p>Start your 15-day trial, then choose whether to begin fresh or load sample data.</p>
+          <p>Start your 15-day trial and choose the tools for your business.</p>
 
           <button className="primaryButton" onClick={loginWithGoogle}>
             <LogIn size={16} />
@@ -1353,13 +1363,13 @@ function OnboardingRoute() {
     );
   }
 
-  if (accountProfile?.onboardingComplete) {
+  if ((preview && accessStatus.status !== "admin") || (!edit && !preview && accountProfile?.onboardingComplete)) {
     return <Navigate to="/" replace />;
   }
 
   return (
     <AppShell>
-      <Onboarding />
+      <Onboarding modules={modules} preview={preview} />
     </AppShell>
   );
 }
@@ -1499,6 +1509,8 @@ export default function App() {
         {modules.map(tool => <Route key={tool.key} path={"/welcome" + tool.path} element={<TourRoute tool={tool} />} />)}
         <Route path="/welcome" element={<DashboardRoute welcome />} />
 
+        <Route path="/onboarding/preview" element={<OnboardingRoute preview />} />
+        <Route path="/onboarding/edit" element={<OnboardingRoute edit />} />
         <Route path="/onboarding" element={<OnboardingRoute />} />
 
         <Route
@@ -1514,7 +1526,7 @@ export default function App() {
           path="/account-settings"
           element={
             <AccessGate accountOnly>
-              <AccountSettings />
+              <AccountSettings Link={GuardedLink} />
             </AccessGate>
           }
         />

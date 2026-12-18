@@ -1,274 +1,171 @@
-import { useState } from "react";
-import {
-  ArrowRight,
-  Calculator,
-  CalendarDays,
-  ChefHat,
-  ClipboardList,
-  FileText,
-  ListChecks,
-  PackageCheck,
-  Sparkles,
-  Sprout,
-  Wheat
-} from "lucide-react";
+import { useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, Hammer, Package, Sprout, ClipboardList } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext.jsx";
+import { ProgressCard } from "../components/SetupChecklist.jsx";
+import { usePreferences } from "../WorkspacePreferences.jsx";
 import { updateAccountProfile } from "../services/accountService.js";
-import { importSampleWorkspace } from "../services/sampleDataService.js";
+import { trades, goals, recommend, tasks, taskPath } from "../lib/vendorSetup.js";
+import "./vendorSetup.css";
 
-const onboardingModules = [
-  {
-    title: "Spice Kitchen",
-    icon: ChefHat,
-    accent: "spice",
-    text:
-      "Build seasoning recipes, manage ingredients, scale batches, and keep production notes."
-  },
-  {
-    title: "Baking Planner",
-    icon: Wheat,
-    accent: "sourdough",
-    text:
-      "Create recipe formulas, plan bake-day quantities, calculate starter needs, and print production sheets."
-  },
-  {
-    title: "Market Prep Planner",
-    icon: ClipboardList,
-    accent: "market",
-    text:
-      "Plan products, units, buffers, pack lists, and market-day prep by date and location."
-  },
-  {
-    title: "Pricing Calculator",
-    icon: Calculator,
-    accent: "pricing",
-    text:
-      "Estimate batch costs, labor, packaging, retail pricing, wholesale pricing, and margins."
-  },
-  {
-    title: "Permit & Grant Tracker",
-    icon: FileText,
-    accent: "grant",
-    text:
-      "Track permit renewals, insurance, grants, licenses, due dates, documents, and reminders."
-  },
-  {
-    title: "Lists",
-    icon: ListChecks,
-    accent: "lists",
-    text:
-      "Create reusable checklists for market prep, shopping, deliveries, production, or business ideas."
-  },
-  {
-  title: "Calendar",
-  icon: CalendarDays,
-  accent: "calendar",
-  text:
-    "View market plans, production schedules, permit deadlines, grant renewals, and business events in one shared timeline. Calendar does not receive sample records because it automatically reflects activity from your other modules."
-  }
+const headings = [
+  ["Tell us about your stand", "These details are optional. You can update them later in Manage Account."],
+  ["What do you sell?", "Choose all that apply. We’ll suggest tools that fit your business."],
+  ["What would you like to do first?", "Choose one or more goals. Your first pick sets the starting task."],
+  ["Your starting lineup", "Choose where to start. We’ll put up to three tasks on your dashboard. Your plan stays the same."]
 ];
+const extraIcons = { handmade: Hammer, other: Package, production: ClipboardList };
 
-export default function Onboarding() {
-  const { user, accountProfile, refreshAccountProfile } = useAuth();
+export default function Onboarding({ modules, preview }) {
+  const { user, accountProfile, canAccessModule } = useAuth();
+  const { values } = usePreferences();
   const navigate = useNavigate();
+  const prior = (!preview && accountProfile.workspace?.setup) || {};
+  const existing = !preview && accountProfile.onboardingComplete;
+  const [step, setStep] = useState(0);
+  const [name, setName] = useState(prior.business || "");
+  const [zip, setZip] = useState(prior.zip || "");
+  const [units, setUnits] = useState(prior.units || "");
+  const [currency, setCurrency] = useState(prior.currency || "");
+  const [density, setDensity] = useState(preview ? "comfortable" : values.density);
+  const [products, setProducts] = useState(prior.products || []);
+  const [aims, setAims] = useState(prior.goals || []);
+  const [choice, setChoice] = useState("");
+  const [replacePins, setReplacePins] = useState(!existing && !values.pins?.length);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [showChecklist, setShowChecklist] = useState(false);
+  const title = useRef(null);
+  const allowed = modules.filter(m => preview || canAccessModule(m.key));
+  const byKey = key => modules.find(m => m.key === key);
+  const picks = recommend(products, aims, allowed.map(m => m.key)).map(byKey);
+  const first = picks.find(m => m.key === choice) || picks[0];
+  const exit = existing || preview ? "/account-settings" : "/";
 
-  const [displayName, setDisplayName] = useState(
-    accountProfile?.displayName || user?.displayName || ""
-  );
-  const [dashboardDensity, setDashboardDensity] = useState(
-    accountProfile?.settings?.dashboardDensity || "comfortable"
-  );
-  const [sampleChoice, setSampleChoice] = useState("fresh");
-  const [saving, setSaving] = useState(false);
-  const [statusMessage, setStatusMessage] = useState("");
+  const steps = first ? [first, ...picks.filter(m => m !== first)].slice(0, 3) : [];
 
-  async function finishOnboarding() {
-    if (!user) return;
+  function move(index) {
+    setStep(index);
+    setChoice("");
+    setError("");
+    requestAnimationFrame(() => {
+      title.current?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    });
+  }
 
-    setSaving(true);
-    setStatusMessage("");
-
+  async function finish(path, skip = false) {
+    if (preview || (existing && skip)) {
+      navigate(path);
+      return;
+    }
+    setPending(true);
+    setError("");
     try {
-      if (sampleChoice === "samples") {
-        setStatusMessage("Loading sample workspace...");
-        await importSampleWorkspace(user.uid);
+      const patch = { onboardingComplete: true };
+      if (!skip) {
+        patch.workspace = {
+          setup: { business: name.trim(), zip: zip.trim(), units, currency, products, goals: aims,
+            steps: steps.map(m => m.key) },
+          setupDismissed: false,
+          ...(replacePins && picks.length ? { pins: [first, ...picks.filter(m => m !== first)].map(m => m.path) } : {})
+        };
+        patch.settings = { dashboardDensity: density };
       }
-
-      await updateAccountProfile(user.uid, {
-        displayName: displayName.trim() || accountProfile?.displayName || "",
-        onboardingComplete: true,
-        sampleDataImported: sampleChoice === "samples",
-        settings: {
-          ...(accountProfile?.settings || {}),
-          dashboardDensity
-        }
-      });
-
-      await refreshAccountProfile();
-
-      navigate("/", { replace: true });
-    } catch (error) {
-      console.error("Could not finish onboarding:", error);
-      setStatusMessage("Could not finish setup. Please try again.");
-    } finally {
-      setSaving(false);
+      await updateAccountProfile(user.uid, patch);
+      // Reload the saved profile and pins before the destination access gate runs.
+      window.location.replace(path);
+    } catch {
+      setError("We couldn’t confirm your setup. Check your connection and try again.");
+      setPending(false);
     }
   }
 
-  return (
-    <div className="onboardingPage">
-      <section className="moduleHero compactHero noActionHero onboardingHero">
-        <div>
-          <p className="eyebrow">Welcome to Market Vendor Toolkit</p>
-          <h2>Set up your workspace.</h2>
-          <p>
-            Choose how you want to begin. You can start clean, or load editable
-            sample records marked with SAMPLE so you can learn each module faster.
-          </p>
-        </div>
-      </section>
+  function options(items, selected, setSelected) {
+    return <div className="setupOptions">
+      {items.map(([key, label]) => {
+        const Icon = extraIcons[key] || byKey(key)?.icon || Package;
+        const active = selected.includes(key);
+        return <button key={key} type="button" aria-pressed={active}
+          onClick={() => setSelected(active ? selected.filter(id => id !== key) : [...selected, key])}>
+          <Icon size={22}/>{label}{active && <Check size={17}/>}
+        </button>;
+      })}
+    </div>;
+  }
 
-      {statusMessage ? (
-        <div className="floatingStatus success">
-          <span>ⓘ</span>
-          <span>{statusMessage}</span>
-          <button type="button" onClick={() => setStatusMessage("")}>
-            ×
-          </button>
-        </div>
-      ) : null}
-
-      <section className="spiceWorkspace compactWorkspace onboardingWorkspace">
-        <div className="workspacePanel compactPanel">
-          <div className="workspaceHeader compactPanelHeader">
-            <div>
-              <p className="eyebrow">Step 1</p>
-              <h3>Account basics</h3>
-            </div>
-          </div>
-
-          <div className="formGrid compactFormGrid">
-            <label>
-              Display Name
-              <input
-                value={displayName}
-                onChange={(event) => setDisplayName(event.target.value)}
-                placeholder="e.g., Adam"
-              />
-            </label>
-
-            <label>
-              Dashboard Density
-              <select
-                value={dashboardDensity}
-                onChange={(event) => setDashboardDensity(event.target.value)}
-              >
-                <option value="comfortable">Comfortable</option>
-                <option value="compact">Compact</option>
-              </select>
-            </label>
-          </div>
-        </div>
-
-        <div className="workspacePanel compactPanel">
-          <div className="workspaceHeader compactPanelHeader">
-            <div>
-              <p className="eyebrow">Step 2</p>
-              <h3>Choose your starting point</h3>
-            </div>
-          </div>
-
-          <div className="onboardingChoiceGrid">
-            <button
-              type="button"
-              className={`onboardingChoice ${
-                sampleChoice === "fresh" ? "selected" : ""
-              }`}
-              onClick={() => setSampleChoice("fresh")}
-            >
-              <Sprout size={22} />
-              <strong>Start Fresh</strong>
-              <span>
-                Begin with empty modules and add your own real products, records,
-                recipes, and lists.
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className={`onboardingChoice ${
-                sampleChoice === "samples" ? "selected" : ""
-              }`}
-              onClick={() => setSampleChoice("samples")}
-            >
-              <Sparkles size={22} />
-              <strong>Load Sample Workspace</strong>
-              <span>
-                Add editable sample records to each module. Every sample starts
-                with SAMPLE so it is easy to identify, edit, or delete.
-              </span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section className="workspacePanel compactPanel">
-        <div className="workspaceHeader compactPanelHeader">
-          <div>
-            <p className="eyebrow">Step 3</p>
-            <h3>What each module does</h3>
-          </div>
-        </div>
-
-        <div className="toolGrid compactToolGrid onboardingModuleGrid">
-          {onboardingModules.map((module) => {
-            const Icon = module.icon;
-
-            return (
-              <div
-                className={`toolCard compactToolCard onboardingModuleCard ${module.accent}`}
-                key={module.title}
-              >
-                <Icon size={22} />
-                <h3>{module.title}</h3>
-                <p>{module.text}</p>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="dashboardFooterBanner onboardingFooter">
-        <div>
-          <p className="eyebrow">Finish setup</p>
-          <h3>
-            {sampleChoice === "samples"
-              ? "Load samples and go to dashboard."
-              : "Start fresh and go to dashboard."}
-          </h3>
-          <p>
-            You can still change your name, density, and account settings later
-            from Account Settings.
-          </p>
-        </div>
-
-        <div className="button-row">
-          <Link to="/account-settings" className="secondaryButton">
-            Account Settings
-          </Link>
-
-          <button
-            className="primaryButton"
-            type="button"
-            onClick={finishOnboarding}
-            disabled={saving}
-          >
-            {saving ? "Setting up..." : "Finish Setup"}
-            <ArrowRight size={18} />
-          </button>
-        </div>
-      </section>
+  if (preview && showChecklist) return <div className="vendorSetup">
+    <p className="eyebrow">Admin preview · No changes saved</p>
+    <h1>Welcome, {name.trim() || "Garden Stand"}</h1>
+    <p>This is how the checklist will look on the dashboard. These links open sample tours. New users go to their own tools.</p>
+    <ProgressCard selected={steps} done={[]} Link={Link} preview />
+    <div className="setupActions">
+      <button className="secondaryButton" onClick={() => setShowChecklist(false)}>Back to recommendations</button>
+      <Link className="secondaryButton" to="/account-settings">Exit preview</Link>
     </div>
-  );
+  </div>;
+
+  return <div className="vendorSetup">
+    <div className="setupRow">
+      <strong><Sprout size={22}/> {preview ? "Admin preview · Nothing will be saved" : "Market Vendor Toolkit"}</strong>
+      <button className="textButton" disabled={pending} onClick={() => finish(exit, true)}>
+        {preview ? "Exit preview" : existing ? "Cancel" : "Skip setup"}
+      </button>
+    </div>
+    <section className="workspacePanel">
+      <div className="setupRail">{["Business","Products","Goals","Toolkit"].map((label, i) =>
+        <span key={label} data-active={i <= step} aria-current={i === step ? "step" : undefined}>{label}</span>)}</div>
+      <p className="eyebrow">Step {step + 1} of 4</p>
+      <h1 ref={title} tabIndex={-1}>{headings[step][0]}</h1>
+      <p>{headings[step][1]}</p>
+      <form onSubmit={e => {
+        e.preventDefault();
+        if (pending) return;
+        if (step < 3) move(step + 1);
+        else if (preview) { setShowChecklist(true); window.scrollTo(0, 0); }
+        else finish(first ? taskPath(first) : "/");
+      }}>
+        {step === 0 && <div className="setupFields">
+          <label>Business name<input value={name} maxLength={80} autoComplete="organization" placeholder="Willow Creek Farm" onChange={e => setName(e.target.value)}/></label>
+          <label>ZIP or postal code<input value={zip} maxLength={12} autoComplete="postal-code" placeholder="Postal code" onChange={e => setZip(e.target.value)}/></label>
+          <label>Preferred measurements<select value={units} onChange={e => setUnits(e.target.value)}>
+            <option value="">No preference</option><option>US customary</option><option>Metric</option><option>Both</option>
+          </select></label>
+          <label>Preferred currency<select value={currency} onChange={e => setCurrency(e.target.value)}>
+            <option value="">No preference</option>{["USD","CAD","GBP","EUR","AUD","Other"].map(c => <option key={c}>{c}</option>)}
+          </select></label>
+          <small>Saved for your profile only. Tools keep their original units and currency.</small>
+          <label>Workspace spacing<select value={density} onChange={e => setDensity(e.target.value)}>
+            <option value="comfortable">Comfortable</option><option value="compact">Compact</option>
+          </select></label>
+        </div>}
+        {step === 1 && options(trades, products, setProducts)}
+        {step === 2 && options(goals, aims, setAims)}
+        {step === 3 && <>
+          <div className="setupOptions">
+            {picks.map(({key, title, icon:Icon}) => <button type="button" key={key} aria-pressed={first.key === key} onClick={() => setChoice(key)}>
+              <Icon size={22}/><span>{title}<small>{tasks[key][0]}</small></span>{first.key === key && <Check size={17}/>}
+            </button>)}
+          </div>
+          {first && <>
+            <div className="setupHint"><strong>{tasks[first.key][0]}</strong><p>{tasks[first.key][2]}</p></div>
+            <label className="setupPins"><input type="checkbox" checked={replacePins} onChange={e => setReplacePins(e.target.checked)}/>
+              {existing || (!preview && values.pins?.length) ? "Replace my dashboard favorites with these tools" : "Pin these tools to my dashboard"}
+            </label>
+          </>}
+          {!first && <p>You can choose your favorite tools from the dashboard.</p>}
+          {preview && first && <Link className="textButton" to={"/welcome"+first.path}>View the {first.title} demo</Link>}
+        </>}
+        {error && <p role="alert">{error}</p>}
+        <div className="setupActions">
+          {step > 0 && <button type="button" className="secondaryButton" disabled={pending} onClick={() => move(step-1)}><ArrowLeft size={16}/> Back</button>}
+          {step === 3 && !preview && first && <button type="button" className="textButton" disabled={pending} onClick={() => finish("/")}>Save and go to dashboard</button>}
+          <button type="submit" className="primaryButton" disabled={pending}>
+            {pending ? "Saving…" : step < 3 ? "Continue" : preview ? "Preview checklist" : first ? tasks[first.key][0] : "Save setup"} <ArrowRight size={16}/>
+          </button>
+        </div>
+      </form>
+    </section>
+    {!existing && !preview && <p>Prefer to explore first? <Link to="/welcome#tools">Browse sample tours</Link></p>}
+  </div>;
 }
