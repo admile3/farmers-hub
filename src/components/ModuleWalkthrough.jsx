@@ -4,9 +4,10 @@ import { confirmations, moduleGuides } from "../lib/moduleGuides.js";
 
 // The module owns its forms. A tour may reveal a tab, but never invokes a
 // create, save, delete, print or sync action on the user's behalf.
-export default function ModuleWalkthrough({ moduleKey, isOpen, onClose, children, result, action, reveal }) {
+export default function ModuleWalkthrough({ moduleKey, isOpen, onClose, children, result, action, reveal, onStep }) {
   const guide = moduleGuides[moduleKey];
   const flow = useWalkthrough(guide);
+  useLayoutEffect(() => { onStep?.(flow.id); }, [flow.id, onStep]);
   const previousAction = useRef(action);
   useLayoutEffect(() => {
     if (action && action !== previousAction.current && action.step === flow.id) {

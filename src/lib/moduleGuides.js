@@ -98,11 +98,11 @@ export const moduleGuides = {
   ]),
   dailyOperations: guide("dailyOperations", "Daily Operations", [
     ["Schedule a routine",
-      ["new", hero, "Create a routine", "Choose the “New Routine” button. Name a real task, set its repeat schedule and decide whether a reading is required. Choose a barcode for a linear scanner or QR for a compatible camera. Save the routine."],
-      ["tag", panel, "Prepare a task tag", "Find your routine and open its tag. Check the task name and code before printing. Put the tag where the task is performed.", "routines"]],
+      ["new", hero, "Create a routine", "Select the “New Routine” button to schedule a recurring task. In the form, choose how often it repeats, whether to record a reading and which tag format works with your scanner.", "routines", { completedSelector: panel }],
+      ["tag", panel, "Prepare a task tag", "Select the “Tag” button beside your saved routine. Check the task name and code before printing. Put the tag where the task is performed.", "routines"]],
     ["Verify daily work",
-      ["scan", panel, "Scan a task", "Use the scanner field for a task or station code. Review the match before confirming anything. Only record work that has been done.", "scan"],
-      ["today", panel, "Complete a scheduled task", "Select the circle beside a completed task and enter a reading if asked. Use History to review earlier readings and completion dates.", "today"]]
+      ["scan", panel, "Scan a task", "Scan a task tag only after doing the work. Scanning a simple task records completion immediately. If a reading is required, enter the measurement when prompted.", "scan"],
+      ["today", panel, "Complete a scheduled task", "After doing a task, select the circle beside it. Enter a reading if prompted. Select the “History” button to review past completions and readings.", "today"]]
   ]),
   flowerStudio: guide("flowerStudio", "Flower Studio", [
     ["Stock the Flower Garden",

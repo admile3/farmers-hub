@@ -49,3 +49,5 @@ body:has(.walkMenu[open]) { overflow:hidden; }
 .walkMode button[aria-pressed=true] { background:#35542b; color:white; border-color:#35542b; }
 .walkMode small { display:block; margin:8px 0; line-height:1.45; color:#52634b; }
 body:has(.walkCoach) .backToTopButton { visibility:hidden; }
+.routineGuideTip { padding:12px 14px; border-radius:12px; background:#eff5e8; color:#314f29; font-size:14px; line-height:1.45; }
+.routineGuideTip p { margin:4px 0 0; }
