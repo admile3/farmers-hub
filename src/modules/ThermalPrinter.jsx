@@ -1,3 +1,5 @@
+import { takeTags } from "../lib/tagTransfer.js";
+import { useAuth } from "../AuthContext.jsx";
 import { connectionSupport, printerError, testJob } from "../lib/printer.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -253,6 +255,14 @@ async function sendBluetoothJob({ characteristic, jobBytes }) {
 
 export default function ThermalPrinter() {
   const fileInputRef = useRef(null);
+  const {user} = useAuth();
+  useEffect(() => {
+    const batch=takeTags(user?.uid);
+    if (!batch) return;
+    setLabelWidth(String(batch.w));
+    setLabelHeight(String(batch.h));
+    addFiles(batch.files);
+  }, [user?.uid]);
 
   const [labels, setLabels] = useState([]);
   const [draggedId, setDraggedId] = useState("");

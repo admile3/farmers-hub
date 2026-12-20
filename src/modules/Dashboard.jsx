@@ -13,6 +13,7 @@ import {
   CalendarDays,
   ChefHat,
   CircleHelp,
+  ShoppingCart,
   ClipboardCheck,
   ClipboardList,
   DollarSign,
@@ -208,6 +209,14 @@ const modules = [
     path: "/spice-kitchen",
     icon: ChefHat,
     accent: "spice"
+  },
+  {
+    key: "supply-manager",
+    title: "Supply Manager",
+    description: "Scan shelf tags, reorder supplies by supplier and track purchases from request to receipt.",
+    path: "/supply-manager",
+    icon: ShoppingCart,
+    accent: "inventory"
   },
   {
     key: "thermal-printer",

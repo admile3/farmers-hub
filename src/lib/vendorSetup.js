@@ -10,6 +10,7 @@ export const goals = [
   ["pricing", "Price my products"], ["inventory", "Manage stock"],
   ["production", "Plan production"], ["sales", "Track sales"],
   ["orders", "Manage orders"], ["market", "Prepare for markets"],
+  ["supply-manager", "Reorder supplies"],
   ["permit-grants", "Track permits & deadlines"]
 ];
 
@@ -30,6 +31,7 @@ export const tasks = {
   "farm-apothecary": ["Start a batch", "farmApothecaryBatches", "Choose New Batch and list the materials for a product you make."],
   "herd-tracker": ["Add an animal", "herd", "Choose Add Animal to enter a tag and animal details."],
   "daily-operations": ["Create a routine", "dailyOperationTasks", "Choose New Routine and set up a task you repeat each day."],
+  "supply-manager": ["Save a supply", "dailyOperationReorderItems", "Use the “New Supply” button to save an item you buy regularly."],
   lists: ["Create a checklist", "lists", "Choose New List and add your regular production tasks."]
 };
 

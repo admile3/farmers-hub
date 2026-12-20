@@ -16,6 +16,15 @@ function guide(id, title, chapters) {
 }
 
 export const moduleGuides = {
+  supplyManager: guide("supplyManager", "Supply Manager", [
+    ["Create and print a shelf tag",
+      ["new", hero, "Save a supply", "Select the “New Supply” button. Enter the supplier, package cost and number of packages to reorder. Choose a QR code or Code 128 barcode for your scanner. Save the supply."],
+      ["tags", ".supplyColumns", "Label the shelf", "Select a supply, match the label dimensions to your roll and use the “Print one test label” button. Check that you can read the code before printing a batch.", "Print Tags"]],
+    ["Build a reorder list",
+      ["scan", ".supplyScan", "Scan a tag", "Scan the shelf tag or enter its code and press Enter. The default quantity goes on your list. A second scan asks before increasing the quantity.", "Scan & Reorder"],
+      ["manual", ".supplyLibrary", "Add manually", "Search by supply or supplier and select the “Add to list” button. Use “One-time purchase” for items you do not need to save.", "Supply Library"],
+      ["orders", ".supplyOrders", "Track purchases", "Select “Mark ordered” after placing your order with the supplier. Open “Ordered” and select “Receive” when it arrives. Check “Received” for purchase history.", "Reorder List"]]
+  ]),
   pricing: guide("pricing", "Products & Pricing", [
     ["Price a product",
       ["start", hero, "Start your product", "Choose the “Add Product” button to enter something you sell. If you already have a draft open, select “Next” to continue with it.", undefined, {
@@ -175,6 +184,7 @@ export const moduleGuides = {
 
 // Match only completion messages emitted after the module's own save succeeds.
 export const confirmations = {
+  supplyManager: {new:["Supply saved"],scan:["Added to reorder list"],manual:["Added to reorder list"],orders:["Marked ordered","Received"]},
   pricing: { save: ["Product saved.", "Flower Studio arrangement pricing saved.", "Spice Kitchen package pricing saved."] },
   customers: { create: ["Customer saved."] },
   orders: { create: ["Order saved"] },

@@ -4,7 +4,7 @@ import { confirmations, moduleGuides } from "../src/lib/moduleGuides.js";
 
 test("every non-baking guide has separate progress and complete task routes", () => {
   const guides = Object.values(moduleGuides);
-  assert.equal(guides.length, 18);
+  assert.equal(guides.length, 19);
   assert.equal(new Set(guides.map(g => g.id)).size, guides.length);
   for (const guide of guides) {
     assert.ok(guide.tasks.length >= 2);

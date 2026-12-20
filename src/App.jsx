@@ -10,6 +10,7 @@ import {
   Calculator,
   CalendarDays,
   ChefHat,
+  ShoppingCart,
   ClipboardCheck,
   ClipboardList,
   DollarSign,
@@ -49,6 +50,7 @@ import PermitGrantTracker from "./modules/PermitGrantTracker.jsx";
 import Lists from "./modules/Lists.jsx";
 import Calendar from "./modules/Calendar.jsx";
 import Customers from "./modules/Customers.jsx";
+import SupplyManager from "./modules/SupplyManager.jsx";
 import DailyOperations from "./modules/DailyOperations.jsx";
 import Orders from "./modules/Orders.jsx";
 import Sales from "./modules/Sales.jsx";
@@ -228,6 +230,14 @@ const modules = [
     path: "/spice-kitchen",
     icon: ChefHat,
     accent: "spice"
+  },
+  {
+    key: "supply-manager",
+    title: "Supply Manager",
+    description: "Scan shelf tags, reorder supplies by supplier and track purchases from request to receipt.",
+    path: "/supply-manager",
+    icon: ShoppingCart,
+    accent: "inventory"
   },
   {
     key: "thermal-printer",
@@ -1037,7 +1047,7 @@ function AccountStatusCard({ compact = false }) {
 
 const navigationGroups = [
   ["Market day", ["/sales", "/orders", "/market-prep", "/daily-operations", "/customers"]],
-  ["Products & stock", ["/pricing", "/inventory", "/thermal-printer"]],
+  ["Products & stock", ["/pricing", "/inventory", "/supply-manager", "/thermal-printer"]],
   ["Planning", ["/calendar", "/lists", "/permit-grants", "/planting-scheduler"]],
   ["Production", ["/baking-planner", "/spice-kitchen", "/preserved-foods", "/farm-apothecary", "/flower-studio", "/butcherboard", "/herd-tracker"]]
 ];
@@ -1550,6 +1560,7 @@ export default function App() {
         <Route path="/herd-tracker" element={<AccessGate modulePath="/herd-tracker"><HerdTracker /></AccessGate>} />
         <Route path="/livestock" element={<Navigate to="/butcherboard" replace />} />
         <Route path="/butcherboard" element={<AccessGate modulePath="/butcherboard"><ButcherBoard /></AccessGate>} />
+        <Route path="/supply-manager" element={<AccessGate modulePath="/supply-manager"><SupplyManager /></AccessGate>} />
         <Route path="/thermal-printer" element={<AccessGate modulePath="/thermal-printer"><ThermalPrinter /></AccessGate>} />
         <Route path="/design-system-preview" element={<AccessGate><DesignSystemPreview /></AccessGate>} />
         <Route path="*" element={<NotFound />} />

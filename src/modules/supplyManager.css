@@ -1,0 +1,169 @@
+.supplyManager {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.supplyManager .workspacePanel,
+.supplyDialog form {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  min-width: 0;
+  align-content: start;
+}
+.supplyManager :is(h3, p),
+.supplyDialog h2 {
+  margin: 0;
+}
+.supplyManager p,
+.supplyManager small,
+.supplyDialog small {
+  color: #596650;
+  line-height: 1.5;
+}
+.supplyManager h3 {
+  font-size: 1.1rem;
+}
+.supplyHeading,
+.supplyRow,
+.supplyActions,
+.supplyCheck {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.supplyHeading,
+.supplyRow {
+  justify-content: space-between;
+}
+.supplyRow {
+  border-top: 1px solid #e3e6df;
+  padding-top: 14px;
+  overflow-wrap: anywhere;
+}
+.supplyRow > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+.supplyManager .supplier,
+.supplyFeedback {
+  background: #ebf1e3;
+  color: #2b502a;
+  padding: 12px 16px;
+  border-radius: 12px;
+}
+.supplyManager .supplier {
+  margin-bottom: 10px;
+}
+.supplyManager .supplyScan {
+  background: linear-gradient(115deg, #edf3e6, #fff);
+  border: 1px solid #cedec0;
+}
+.supplyScan svg {
+  color: #45633b;
+  margin-bottom: 6px;
+}
+.supplyScan video {
+  width: min(100%, 400px);
+  border-radius: 12px;
+}
+.supplyManager input:not([type="checkbox"]),
+.supplyDialog :is(input, select) {
+  font: inherit;
+  min-width: 0;
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 11px;
+  border: 1px solid #d1d8cb;
+  background: white;
+  color: #213b22;
+}
+.supplyScan .supplyActions input {
+  flex: 1 1 220px;
+}
+.supplyDialog {
+  width: min(680px, 94vw);
+  max-height: 88dvh;
+  border: 1px solid #dde2d6;
+  border-radius: 20px;
+  color: #1a2b19;
+  padding: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #8aa080 transparent;
+}
+.supplyDialog::backdrop {
+  background: #1c281c80;
+  backdrop-filter: blur(3px);
+}
+.supplyDialog .supplyActions {
+  justify-content: end;
+}
+.supplyFields,
+.supplyColumns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.supplyFields label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.supplyFields label :is(input, select) {
+  font-weight: 400;
+}
+.supplyManager [role="alert"],
+.supplyDialog [role="alert"] {
+  color: #923614;
+  background: #fff1e8;
+  padding: 12px;
+  border-radius: 10px;
+}
+.supplyProof {
+  display: grid;
+  gap: 12px;
+  max-height: 380px;
+  overflow: auto;
+  justify-items: center;
+  background: #f5f4ee;
+  border-radius: 16px;
+}
+.supplyProof .supplyTag {
+  width: min(100%, 320px);
+  height: auto;
+  border: 1px solid #ddd;
+  margin: 10px;
+}
+.supplyPaper {
+  display: none;
+}
+@media (max-width: 700px) {
+  .supplyFields,
+  .supplyColumns {
+    grid-template-columns: 1fr;
+  }
+  .supplyManager .workspacePanel {
+    padding: 14px;
+  }
+  .supplyManager .supplyActions {
+    gap: 6px;
+  }
+}
+@media print {
+  body:has(.supplyOrders)
+    :is(
+      aside,
+      nav,
+      header,
+      button,
+      .supplyManager > :not(.supplyOrders),
+      .supplyRow .supplyActions
+    ) {
+    display: none !important;
+  }
+  .supplyRow {
+    break-inside: avoid;
+  }
+}

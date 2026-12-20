@@ -17,6 +17,7 @@ export const modules = [
   "pricing",
   "sales",
   "spice",
+  "supply-manager",
   "thermal-printer"
 ];
 

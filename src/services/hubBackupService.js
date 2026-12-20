@@ -10,6 +10,8 @@ import {
 import { db } from "../firebase";
 
 const BACKUP_COLLECTIONS = [
+  "dailyOperationReorderItems",
+  "dailyOperationReorderRequests",
   "spiceIngredients",
   "spiceRecipes",
   "marketPrepPlans",

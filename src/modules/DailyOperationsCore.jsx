@@ -1,14 +1,14 @@
 import DailyOperationsTag from "../components/DailyOperationsTag.jsx";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import ModuleWalkthrough from "../components/ModuleWalkthrough.jsx";
-import DailyOperationsReorder from "./DailyOperationsReorder.jsx";
+
 import { localDateKey, taskRunsToday } from "../lib/routines";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Barcode,
   CircleHelp,
-  ShoppingCart,
+
   CheckCircle2,
   ClipboardCheck,
   Clock3,
@@ -85,7 +85,7 @@ export default function DailyOperations() {
 
   return <>
     <ModuleHero eyebrow="Daily workflow" title="Daily Operations"
-      description="Check off tasks, record readings and track supplies to reorder."
+      description="Schedule routines, record readings and review completed work."
       icon={ClipboardCheck} accent="dailyOperations" actions={[
         {label:"Guide", icon:CircleHelp, variant:"secondary", onClick:()=>setGuide(true)},
         {label:"New Routine", icon:Plus, onClick:newRoutine}
@@ -101,15 +101,15 @@ export default function DailyOperations() {
       <p>Scan a task tag or enter its code and press Enter. Simple tasks are logged immediately. A station tag opens today’s checklist.</p>
       <h3>Routines</h3>
       <p>Choose New Routine to set a schedule and due time. Choose Barcode (Code 128) for a compatible 1D scanner or QR code for a 2D scanner. You can edit this choice and reprint a tag at any time. Use Stations &amp; Tags under Routines to group tasks by location and print tags.</p>
-      <h3>Reorder</h3>
-      <p>Set up supplies under Manage Tags. Scan an item when stock runs low and mark it ordered once purchased.</p>
+      <h3>History</h3>
+      <p>Review past completions and readings. Supply tags and purchasing are now in Supply Manager under Products &amp; stock.</p>
     </ModuleWalkthrough>
     <ModuleShortcuts label="Daily Operations views" items={[
       ["today","Today",ClipboardCheck], ["scan","Scan Task",Barcode],
-      ["routines","Routines",Settings2], ["reorder","Reorder",ShoppingCart]
-    ].map(([key,label,icon])=>({label,icon,pressed:view===key,onClick:()=>setView(key)}))}/>
+      ["routines","Routines",Settings2], ["history","History",History]
+    ].map(([key,label,icon])=>({label,icon,pressed:view===key,onClick:key==="history"?loadHistory:()=>setView(key)}))}/>
     <div className="dailyOpsWorkspaceContent">
-    {view==="reorder" && <div className="dailyOpsReorderPage"><DailyOperationsReorder /></div>}
+
     <div className="dailyOperationsPage">
     {view==="today"?<>
       <section className="hubStatGrid catalogStats" aria-label="Today's progress">
@@ -118,7 +118,7 @@ export default function DailyOperations() {
         <StatCard icon={Clock3} label="Remaining" value={remainingCount} sub="still open" accent="market"/>
         <StatCard icon={AlertTriangle} label="Overdue" value={overdueCount} sub={overdueCount?"past due":"none past due"} accent={overdueCount?"sourdough":"customers"}/>
       </section>
-      <WorkspacePanel eyebrow="Today's operations" title={formatLongDate()} actions={[{label:"History",variant:"secondary",icon:History,onClick:loadHistory}]} description="Select a circle to complete a task or use Scan Task.">{loading?<p className="dailyOpsEmpty">Loading today's routine...</p>:null}{!loading&&!todayTasks.length?<div className="dailyOpsEmpty"><ClipboardCheck size={30}/><h3>No routines are scheduled today.</h3><p>Choose New Routine to schedule a task for today or another day.</p><button className="primaryButton compactPrimary" type="button" onClick={()=>{newRoutine();}}><Plus size={15}/>Create Routine</button></div>:null}<div className="dailyOpsGroups">{Object.entries(groupedTodayTasks).map(([group,groupTasks])=><section className="dailyOpsGroup" key={group}><div className="dailyOpsGroupHeader"><MapPin size={16}/><h4>{group}</h4><span>{groupTasks.filter((task)=>completedTaskIds.has(task.id)).length}/{groupTasks.length}</span></div><div className="dailyOpsTaskList">{groupTasks.map((task)=>{const status=getTaskState(task,todayLogs);return <div className={`dailyOpsTaskRow ${status.state}`} key={task.id}><button className="dailyOpsCompleteButton" type="button" onClick={()=>beginCompletion(task)} aria-label={`Complete ${task.name}`}>{status.state==="complete"?<CheckCircle2 size={24}/>:<span className="dailyOpsOpenCircle"/>}</button><div className="dailyOpsTaskMain"><div className="dailyOpsTaskTitleRow"><strong>{task.name}</strong>{taskStatusPill(status.state)}</div><div className="dailyOpsTaskMeta">{task.dueTime?<span><Clock3 size={13}/>Due {new Date(`2000-01-01T${task.dueTime}`).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}</span>:null}{status.log?<span>Completed {formatTime(status.log.completedAt)}{status.log.value!==""?` · ${status.log.value}${status.log.unit?` ${status.log.unit}`:""}`:""}</span>:null}{task.completionType==="reading"&&!status.log?<span>Reading required{task.unit?` · ${task.unit}`:""}</span>:null}</div></div><button className="dailyOpsIconButton" type="button" title="Print task tag" onClick={()=>printTag(task,"task")}><Printer size={16}/></button></div>;})}</div></section>)}</div></WorkspacePanel></>:null}
+      <WorkspacePanel eyebrow="Today's operations" title={formatLongDate()}  description="Select a circle to complete a task or use Scan Task.">{loading?<p className="dailyOpsEmpty">Loading today's routine...</p>:null}{!loading&&!todayTasks.length?<div className="dailyOpsEmpty"><ClipboardCheck size={30}/><h3>No routines are scheduled today.</h3><p>Choose New Routine to schedule a task for today or another day.</p><button className="primaryButton compactPrimary" type="button" onClick={()=>{newRoutine();}}><Plus size={15}/>Create Routine</button></div>:null}<div className="dailyOpsGroups">{Object.entries(groupedTodayTasks).map(([group,groupTasks])=><section className="dailyOpsGroup" key={group}><div className="dailyOpsGroupHeader"><MapPin size={16}/><h4>{group}</h4><span>{groupTasks.filter((task)=>completedTaskIds.has(task.id)).length}/{groupTasks.length}</span></div><div className="dailyOpsTaskList">{groupTasks.map((task)=>{const status=getTaskState(task,todayLogs);return <div className={`dailyOpsTaskRow ${status.state}`} key={task.id}><button className="dailyOpsCompleteButton" type="button" onClick={()=>beginCompletion(task)} aria-label={`Complete ${task.name}`}>{status.state==="complete"?<CheckCircle2 size={24}/>:<span className="dailyOpsOpenCircle"/>}</button><div className="dailyOpsTaskMain"><div className="dailyOpsTaskTitleRow"><strong>{task.name}</strong>{taskStatusPill(status.state)}</div><div className="dailyOpsTaskMeta">{task.dueTime?<span><Clock3 size={13}/>Due {new Date(`2000-01-01T${task.dueTime}`).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}</span>:null}{status.log?<span>Completed {formatTime(status.log.completedAt)}{status.log.value!==""?` · ${status.log.value}${status.log.unit?` ${status.log.unit}`:""}`:""}</span>:null}{task.completionType==="reading"&&!status.log?<span>Reading required{task.unit?` · ${task.unit}`:""}</span>:null}</div></div><button className="dailyOpsIconButton" type="button" title="Print task tag" onClick={()=>printTag(task,"task")}><Printer size={16}/></button></div>;})}</div></section>)}</div></WorkspacePanel></>:null}
     {view==="routines"?<WorkspacePanel eyebrow="Routine builder" title="Recurring Tasks" description="Use New Routine to schedule tasks and set reading requirements." actions={[{label:"Stations & Tags",variant:"secondary",icon:MapPin,onClick:()=>setView("stations")}]}><div className="dailyOpsManageList">{tasks.map((task)=><div className="dailyOpsManageRow" key={task.id}><div><strong>{task.name}</strong><span>{task.stationName||task.category} · {task.scheduleType==="daily"?"Every day":task.scheduleType==="weekdays"?"Weekdays":(task.daysOfWeek||[]).map((day)=>WEEKDAYS.find((item)=>item.value===day)?.label).filter(Boolean).join(", ")} · {task.tagFormat==="code128"?"Barcode":"QR code"}</span></div><StatusPill label={task.active===false?"Inactive":"Active"} variant={task.active===false?"neutral":"success"} size="small"/><div className="dailyOpsRowActions"><button type="button" onClick={()=>setTaskEditor({...blankTask,...task})}><Edit3 size={15}/>Edit</button><button type="button" onClick={()=>printTag(task,"task")}><Printer size={15}/>Tag</button><button className="danger" type="button" onClick={()=>setConfirmDelete({type:"task",item:task})}><Trash2 size={15}/></button></div></div>)}{!tasks.length?<p className="dailyOpsEmpty">No routines yet. Choose New Routine to schedule your first task.</p>:null}</div></WorkspacePanel>:null}
     {view==="scan"?<WorkspacePanel eyebrow="Scanner mode" title="Scan a Task or Station" description="Keep this screen open. USB, Bluetooth, and 2.4 GHz scanners that type like a keyboard can submit tags here."><form className="dailyOpsScanPanel" onSubmit={handleScan}><div className="dailyOpsScanIcon"><Barcode size={44}/></div><label htmlFor="dailyOpsScanInput">Ready to scan</label><input id="dailyOpsScanInput" ref={scanRef} value={scanValue} onChange={(event)=>setScanValue(event.target.value)} autoComplete="off" placeholder="Scan barcode or type code"/><button className="primaryButton" type="submit">Process Scan</button><p>The scanner should be configured to send Enter after each scan. A successful task scan logs the completion immediately unless the routine requires a reading.</p></form></WorkspacePanel>:null}
     {view==="history"?<WorkspacePanel eyebrow="Audit trail" title="Completion History" description="Review completed tasks, readings and verification methods."><div className="dailyOpsHistoryList">{historyLogs.map((log)=><div className="dailyOpsHistoryRow" key={log.id}><div className="dailyOpsHistoryDate"><strong>{formatHistoryDate(log.dateKey)}</strong><span>{formatTime(log.completedAt)}</span></div><div><strong>{log.taskName}</strong><span>{log.stationName||"General"}{log.value!==""?` · ${log.value}${log.unit?` ${log.unit}`:""}`:""}</span></div><StatusPill label={log.completionMethod==="barcode"?"Scanned":"Manual"} variant={log.completionMethod==="barcode"?"info":"neutral"} size="small"/><button className="dailyOpsIconButton danger" type="button" title="Remove completion" onClick={()=>setConfirmDelete({type:"log",item:log})}><RotateCcw size={15}/></button></div>)}{!historyLogs.length?<p className="dailyOpsEmpty">No completion history yet.</p>:null}</div></WorkspacePanel>:null}
