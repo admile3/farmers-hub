@@ -1,6 +1,7 @@
 import Toast from "../components/Toast";
-import { useEffect, useRef, useState } from "react";
+import { useId, useEffect, useRef, useState } from "react";
 import {
+  ChevronDown,
   Barcode,
   ShoppingCart,
   Package,
@@ -338,6 +339,46 @@ async function exportRows(rows) {
       data: data.map((row) => row.map((value) => ({ value: value ?? "" }))),
     },
   ]).toFile("supply-purchases.xlsx");
+}
+
+function SupplierCard({ name, group, action, children }) {
+  const [expanded, setExpanded] = useState(true);
+  const id = useId();
+  const priced = group.filter((r) => r.cost != null && r.cost !== "");
+  const price =
+    priced.length === 0
+      ? "Prices pending"
+      : money(sum(priced)) +
+        (priced.length < group.length ? " known subtotal" : "");
+  return (
+    <section className="supplierCard" aria-label={name}>
+      <div className="supplyHeading supplier">
+        <button
+          type="button"
+          className="supplierToggle"
+          aria-controls={id}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          <ChevronDown aria-hidden="true" size={19} />
+          <span>
+            <span className="supplierCaption">Supplier</span>
+            <strong>{name}</strong>
+          </span>
+          <small>
+            {group.length} {group.length === 1 ? "item" : "items"} · {price}
+          </small>
+        </button>
+        <strong className="supplierPrint">
+          {name} · {price}
+        </strong>
+        {action}
+      </div>
+      <div id={id} className="supplierItems" hidden={!expanded}>
+        {children}
+      </div>
+    </section>
+  );
 }
 
 export default function SupplyManager({ preview = false }) {
@@ -862,13 +903,15 @@ export default function SupplyManager({ preview = false }) {
               (r) => (r.vendor || "No supplier") === v,
             );
             return (
-              <div key={v}>
-                <div className="supplyHeading supplier">
-                  <strong>
-                    {v} · {money(sum(group))}
-                  </strong>
-                  {group.length > 1 && status !== "received" && (
+              <SupplierCard
+                key={JSON.stringify([status, v])}
+                name={v}
+                group={group}
+                action={
+                  group.length > 1 &&
+                  status !== "received" && (
                     <Button
+                      primary
                       disabled={busy}
                       onClick={() =>
                         status === "needed"
@@ -878,8 +921,9 @@ export default function SupplyManager({ preview = false }) {
                     >
                       {status === "needed" ? "Mark all ordered" : "Receive all"}
                     </Button>
-                  )}
-                </div>
+                  )
+                }
+              >
                 {group.map((r) => (
                   <div className="supplyRow" key={r.id}>
                     <div>
@@ -942,7 +986,7 @@ export default function SupplyManager({ preview = false }) {
                     </div>
                   </div>
                 ))}
-              </div>
+              </SupplierCard>
             );
           })}
         </section>
