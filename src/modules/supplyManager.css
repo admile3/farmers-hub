@@ -167,3 +167,76 @@
     break-inside: avoid;
   }
 }
+.supplyManager .workspacePanel label.supplyCheck {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 9px;
+  cursor: pointer;
+  min-height: 32px;
+  margin: 0;
+}
+.supplyManager .workspacePanel label.supplyCheck input[type="checkbox"] {
+  flex: 0 0 17px;
+  width: 17px;
+  height: 17px;
+  min-width: 17px;
+  min-height: 17px;
+  margin: 0;
+  padding: 0;
+  accent-color: #36582c;
+  cursor: pointer;
+  box-shadow: none;
+}
+.supplyManager .supplyNotifications {
+  display: contents;
+}
+.supplyManager .supplyFeedback.farmhubToast,
+.supplyManager .supplyToastActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.supplyManager .supplyToastActions {
+  margin-top: 6px;
+}
+.supplyGallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 195px), 1fr));
+  gap: 10px;
+  max-height: 60vh;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #94a78b transparent;
+  padding: 2px;
+}
+.supplyManager .workspacePanel label.tagChoice {
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr);
+  border: 1px solid #dadfd5;
+  border-radius: 14px;
+  padding: 10px;
+  background: #f8f9f5;
+  overflow-wrap: anywhere;
+}
+.supplyManager .workspacePanel label.tagChoice:has(:checked) {
+  background: #e6efdc;
+  border-color: #618552;
+}
+.tagChoice > div {
+  grid-column: 1/-1;
+  display: grid;
+  place-items: center;
+}
+.tagChoice .supplyTag {
+  width: 100%;
+  height: auto;
+  max-height: 170px;
+  box-shadow: 0 1px 4px #23351b18;
+}
+@media print {
+  .supplyNotifications,
+  .supplyFeedback.farmhubToast {
+    display: none !important;
+  }
+}

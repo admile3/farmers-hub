@@ -1,3 +1,4 @@
+import Toast from "../components/Toast";
 import { useEffect, useRef, useState } from "react";
 import {
   Barcode,
@@ -355,7 +356,11 @@ export default function SupplyManager({ preview = false }) {
   const [status, filter] = useState("needed");
   const [draft, edit] = useState(null);
   const [duplicate, setDuplicate] = useState(null);
-  const [feedback, tell] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [notice, tell] = useState("");
+  useEffect(() => {
+    if (notice) setFeedback(notice);
+  }, [notice]);
   const [error, warn] = useState("");
   const [undo, setUndo] = useState("");
   const [sound, enableSound] = useState(false);
@@ -405,9 +410,12 @@ export default function SupplyManager({ preview = false }) {
   }, [view]);
   async function run(job, editor = false) {
     if (lock.current || !loaded) return;
+    const restoreScan =
+      input.current && document.activeElement === input.current;
     lock.current = true;
     wait(true);
     warn("");
+    setFeedback("");
     tell("");
     setUndo("");
     try {
@@ -426,7 +434,10 @@ export default function SupplyManager({ preview = false }) {
     } finally {
       lock.current = false;
       wait(false);
-      requestAnimationFrame(() => input.current?.focus());
+      if (restoreScan)
+        requestAnimationFrame(() =>
+          input.current?.focus({ preventScroll: true }),
+        );
     }
   }
   function alertTone() {
@@ -656,23 +667,37 @@ export default function SupplyManager({ preview = false }) {
         />
       </section>
       {error && <p role="alert">{error}</p>}
-      {feedback && (
-        <div role="status" className="supplyActions supplyFeedback">
-          {feedback}
-          {last && (
-            <>
-              {" "}
-              · {last.itemName} · {last.quantity} {last.unit}
-              <Button onClick={() => change([last], "remove")}>Undo</Button>
-              <Button onClick={() => openForm(last, "purchase")}>
-                Adjust quantity
-              </Button>
-            </>
-          )}
-        </div>
-      )}
+      <div role="status" className="supplyNotifications">
+        <Toast
+          open={!!notice && !busy}
+          title={notice}
+          onClose={() => tell("")}
+          message={
+            last ? (
+              <>
+                <span>
+                  {last.itemName} · {last.quantity} {last.unit}
+                </span>
+                <span className="supplyToastActions">
+                  <Button onClick={() => change([last], "remove")}>Undo</Button>
+                  <Button
+                    onClick={() => {
+                      tell("");
+                      openForm(last, "purchase");
+                    }}
+                  >
+                    Adjust quantity
+                  </Button>
+                </span>
+              </>
+            ) : (
+              ""
+            )
+          }
+        />
+      </div>
       {pending && (
-        <div className="supplyActions supplyFeedback" role="alert">
+        <div className="supplyActions supplyFeedback farmhubToast" role="alert">
           <strong>
             {pending.itemName} already{" "}
             {pending.status === "ordered" ? "ordered" : "on your list"} ·{" "}
@@ -700,7 +725,7 @@ export default function SupplyManager({ preview = false }) {
           <Button
             onClick={() => {
               setDuplicate(null);
-              input.current?.focus();
+              input.current?.focus({ preventScroll: true });
             }}
           >
             Keep current quantity

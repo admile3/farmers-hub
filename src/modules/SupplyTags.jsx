@@ -121,33 +121,47 @@ export default function SupplyTags({ items, thermal, preview, uid, warn }) {
   return (
     <div className="supplyColumns">
       <section className="workspacePanel">
-        <h3>Choose supplies</h3>
-        <button
-          className="secondaryButton"
-          onClick={() =>
-            setSelected(
-              selected.length === items.length ? [] : items.map((i) => i.id),
-            )
-          }
-        >
-          {selected.length === items.length ? "Clear selection" : "Select all"}
-        </button>
-        {items.map((i) => (
-          <label key={i.id} className="supplyCheck">
-            <input
-              type="checkbox"
-              checked={selected.includes(i.id)}
-              onChange={(e) =>
-                setSelected(
-                  e.target.checked
-                    ? [...selected, i.id]
-                    : selected.filter((id) => id !== i.id),
-                )
-              }
-            />
-            {i.name} · {i.tagFormat === "code128" ? "Barcode" : "QR"}
-          </label>
-        ))}
+        <div className="supplyHeading">
+          <h3>Choose supplies · {chosen.length} selected</h3>
+          <button
+            className="secondaryButton"
+            onClick={() =>
+              setSelected(
+                selected.length === items.length ? [] : items.map((i) => i.id),
+              )
+            }
+          >
+            {selected.length === items.length
+              ? "Clear selection"
+              : "Select all"}
+          </button>
+        </div>
+        <div className="supplyGallery">
+          {" "}
+          {items.map((i) => (
+            <label key={i.id} className="supplyCheck tagChoice">
+              <input
+                type="checkbox"
+                checked={selected.includes(i.id)}
+                onChange={(e) =>
+                  setSelected(
+                    e.target.checked
+                      ? [...selected, i.id]
+                      : selected.filter((id) => id !== i.id),
+                  )
+                }
+              />
+              <span>
+                {i.name} · {i.tagFormat === "code128" ? "Barcode" : "QR"}
+              </span>
+              {valid && (
+                <div aria-hidden="true">
+                  <Tag item={i} width={w} height={h} details={details} />
+                </div>
+              )}
+            </label>
+          ))}
+        </div>
         {!items.length && <p>Save a supply in the library to create a tag.</p>}
       </section>
       <section className="workspacePanel">
