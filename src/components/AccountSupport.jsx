@@ -46,8 +46,43 @@ export function NotificationBell({ wide = false }) {
     </button>
   );
 }
+// Keep dismissals across route changes only for this page session.
+const dismissedUpdates = new Map();
+function SupportReminder({ uid, updates, onView, busy }) {
+  const [dismissed, setDismissed] = useState(() => dismissedUpdates.get(uid));
+  if (!updates.some((i) => i.version > (dismissed?.get(i.id) || 0)))
+    return null;
+  function dismiss() {
+    const versions = new Map(updates.map((i) => [i.id, i.version]));
+    dismissedUpdates.set(uid, versions);
+    setDismissed(versions);
+  }
+  return (
+    <aside className="mvtReminder" aria-label="Support updates">
+      <MessageCircle size={21} aria-hidden="true" />
+      <div>
+        <strong role="status">
+          {updates.length === 1
+            ? "Support updated your request"
+            : updates.length + " unread support updates"}
+        </strong>
+        <button className="textButton" disabled={busy} onClick={onView}>
+          {updates.length === 1 ? "View update" : "View requests"}
+        </button>
+      </div>
+      <button
+        className="mvtDismiss"
+        aria-label="Dismiss support reminder"
+        onClick={dismiss}
+      >
+        <X size={18} />
+      </button>
+    </aside>
+  );
+}
+
 export default function AccountSupport({ admin }) {
-  const { open, items } = useContext(Center);
+  const { open, items, supportCount } = useContext(Center);
   const incoming = items.filter(
     (i) => i.unread && !i.mine && !i.announcement,
   ).length;
@@ -71,6 +106,9 @@ export default function AccountSupport({ admin }) {
           >
             <MessageCircle size={16} />
             My Support Requests
+            {supportCount > 0 && (
+              <span className="mvtSupportCount">{supportCount} unread</span>
+            )}
           </button>
           {admin && (
             <>
@@ -124,6 +162,7 @@ export function SupportCenter({ user, children }) {
   const dialog = useRef(null),
     seq = useRef(0);
   const count = items.filter((i) => i.unread).length;
+  const updates = items.filter((i) => i.mine && !i.announcement && i.unread);
   const compact = page === "Notifications",
     feed = compact || page === "All notifications",
     inbox = page === "Support inbox",
@@ -137,6 +176,8 @@ export function SupportCenter({ user, children }) {
         (!filter || i.topic === filter) &&
         (!state || i.status === state),
   );
+  if (page === "My Support Requests")
+    listing.sort((a, b) => Number(b.unread) - Number(a.unread));
   async function api(body, path = "") {
     const response = await fetch("/api/support" + path, {
       method: body ? "POST" : "GET",
@@ -253,8 +294,22 @@ export function SupportCenter({ user, children }) {
   }
   const close = () => dialog.current.close();
   return (
-    <Center.Provider value={{ items, count, open }}>
+    <Center.Provider
+      value={{ items, count, open, supportCount: updates.length }}
+    >
       {children}
+      {!page && (
+        <SupportReminder
+          key={user.uid}
+          uid={user.uid}
+          updates={updates}
+          busy={busy}
+          onView={() => {
+            open("My Support Requests");
+            if (updates.length === 1) run(() => view(updates[0]));
+          }}
+        />
+      )}
       <dialog
         ref={dialog}
         className={
