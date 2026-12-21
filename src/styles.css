@@ -14383,6 +14383,7 @@ tr:last-child td {
 }
 
 .dashboardActionPanel .dashboardList {
+  align-content: start;
   display: grid;
   gap: 9px;
   flex: 1;
