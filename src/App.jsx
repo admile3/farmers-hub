@@ -1,3 +1,5 @@
+import { pricingPlans } from "./lib/trialSummary.mjs";
+import { TrialActivity } from "./components/TrialActivity.jsx";
 import { PasswordReset, CheckoutReturn, ExpiredAccess } from "./components/AccountJourney.jsx";
 import { SupportCenter, NotificationBell } from "./components/AccountSupport.jsx";
 import { tasks as setupTasks } from "./lib/vendorSetup.js";
@@ -74,31 +76,6 @@ import DesignSystemPreview from "./modules/DesignSystemPreview.jsx";
 import catalog from "./catalog.mjs";
 const icons = { Wheat, Beef, CalendarDays, Users, ClipboardCheck, Leaf, Flower2, PawPrint, Archive, ListChecks, ClipboardList, PackageCheck, FileText, Sprout, FlaskConical, Calculator, DollarSign, ChefHat, ShoppingCart, Printer };
 const modules = catalog.map(tool => ({ ...tool, icon: icons[tool.icon] }));
-
-const pricingPlans = [
-  {
-    plan: "basic",
-    eyebrow: "Basic",
-    price: "$5/month",
-    description:
-      "Choose any 2 modules. For example, pair Baking Planner with Products & Pricing."
-  },
-  {
-    plan: "growth",
-    eyebrow: "Growth",
-    price: "$10/month",
-    description:
-      "Choose any 4 modules. For example, combine Inventory, Orders, Market Prep Planner and Sales."
-  },
-  {
-    plan: "pro",
-    eyebrow: "Pro",
-    price: "$15/month",
-    description:
-      "Unlock every Market Vendor Toolkit module after your trial. Best for full business management.",
-    feature: "All modules"
-  }
-];
 
 function toDate(value) {
   if (!value) return null;
@@ -563,14 +540,17 @@ function ModuleSelector({ selectedModules, setSelectedModules, limit }) {
 
 function PricingCards({
   mode = "trial",
+  summary,
+  preview = false,
   checkoutLoading,
   setCheckoutLoading
 }) {
   const { user, loginWithGoogle } = useAuth();
-  const [basicModules, setBasicModules] = useState([]);
-  const [growthModules, setGrowthModules] = useState([]);
+  const [basicModules, setBasicModules] = useState(() => summary?.plan === "basic" ? summary.keys : []);
+  const [growthModules, setGrowthModules] = useState(() => summary?.plan === "growth" ? summary.keys : []);
 
   async function handlePlanClick(plan) {
+    if (preview) return;
     if (mode === "trial") {
       await loginWithGoogle();
       return;
@@ -615,20 +595,23 @@ function PricingCards({
 
   return (
     <section className="pricingPlanGrid subscriptionPricingGrid">
-      {pricingPlans.map((plan) => {
+      {[...pricingPlans].sort((a,b) => Number(b.plan === summary?.plan) - Number(a.plan === summary?.plan)).map((plan) => {
+        const recommended = summary?.plan === plan.plan;
         const isBasic = plan.plan === "basic";
         const isGrowth = plan.plan === "growth";
         const isPro = plan.plan === "pro";
 
         return (
           <div
-            className={`workspacePanel compactPanel subscriptionPlanCard subscriptionPlanCard-${plan.plan}`}
+            className={`workspacePanel compactPanel subscriptionPlanCard subscriptionPlanCard-${plan.plan}${recommended ? " trialMatch" : ""}`}
             key={plan.plan}
           >
             <div className="subscriptionPlanIntro">
+              {recommended && <span className="trialBadge">Recommended</span>}
               <p className="eyebrow">{plan.eyebrow}</p>
               <h3>{plan.price}</h3>
-              <p className="importExportText">{plan.description}</p>
+              <p className="importExportText">{recommended && !isPro ?
+                "We preselected your saved tools. You can change them before checkout." : plan.description}</p>
             </div>
 
             {mode === "checkout" && isBasic ? (
@@ -687,9 +670,9 @@ function PricingCards({
                 className="primaryButton compactPrimary subscriptionChooseButton"
                 type="button"
                 onClick={() => handlePlanClick(plan.plan)}
-                disabled={checkoutLoading === plan.plan}
+                disabled={preview || Boolean(checkoutLoading)}
               >
-                {checkoutLoading === plan.plan ? "Opening Checkout..." : "Choose Plan"}
+                {preview ? "Preview only" : checkoutLoading === plan.plan ? "Opening Checkout..." : "Choose Plan"}
               </button>
             ) : null}
           </div>
@@ -1217,7 +1200,7 @@ function OnboardingRoute({ preview = false, edit = false }) {
   );
 }
 
-function Subscribe() {
+function Subscribe({ preview = false }) {
   const { user, accessStatus, accountProfile } = useAuth();
   const [checkoutLoading, setCheckoutLoading] = useState("");
 
@@ -1225,7 +1208,7 @@ function Subscribe() {
     return <Navigate to="/onboarding" replace />;
   }
 
-  if (user && ["active", "admin"].includes(accessStatus.status)) {
+  if (!preview && user && ["active", "admin"].includes(accessStatus.status)) {
     return <div className="emptyState">
       <h2>Your account already has access</h2>
       <GuardedLink className="primaryButton" to="/account-settings">Manage account</GuardedLink>
@@ -1262,20 +1245,32 @@ function Subscribe() {
       <section className="moduleHero compactHero noActionHero">
         <div>
           <p className="eyebrow">Choose your plan</p>
-          <h2>{accessStatus.isExpired ? "Choose a plan to resume your work" : "Keep Market Vendor Toolkit active after your trial."}</h2>
+          <h2>{(preview || accessStatus.isExpired) ? "Choose a plan to resume your work" : "Keep Market Vendor Toolkit active after your trial."}</h2>
           <p>
             Choose any 2 modules with Basic or any 4 with Growth. Pro includes every module.
           </p>
         </div>
       </section>
 
-      <PricingCards
-        mode="checkout"
-        checkoutLoading={checkoutLoading}
-        setCheckoutLoading={setCheckoutLoading}
-      />
+      <TrialActivity key={user.uid} preview={preview}>
+        {summary => <PricingCards
+          mode="checkout"
+          preview={preview}
+          summary={summary}
+          checkoutLoading={checkoutLoading}
+          setCheckoutLoading={setCheckoutLoading}
+        />}
+      </TrialActivity>
     </div>
   );
+}
+
+function TrialPreview({ plans = false }) {
+  const { authLoading, accountLoading, isAdmin, user } = useAuth();
+  if (authLoading || accountLoading) return <div role="status">Checking access…</div>;
+  if (!user) return <AppShell><TrialSignupBox initialMode="signin" accountEntry /></AppShell>;
+  if (!isAdmin) return <Navigate to="/" replace />;
+  return <AppShell>{plans ? <Subscribe preview /> : <ExpiredAccess preview />}</AppShell>;
 }
 
 function DashboardRoute({ welcome = false }) {
@@ -1359,6 +1354,8 @@ export default function App() {
       <Routes>
         <Route path="/" element={<DashboardRoute />} />
         {modules.map(tool => <Route key={tool.key} path={"/welcome" + tool.path} element={<TourRoute tool={tool} />} />)}
+        <Route path="/trial-preview" element={<TrialPreview />} />
+        <Route path="/trial-preview/plans" element={<TrialPreview plans />} />
         <Route path="/welcome" element={<DashboardRoute welcome />} />
 
         <Route path="/onboarding/preview" element={<OnboardingRoute preview />} />

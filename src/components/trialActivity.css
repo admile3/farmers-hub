@@ -1,0 +1,15 @@
+.journeyCard.trialRecap {max-width:720px;margin:clamp(8px,3vh,36px) auto}
+.trialTotals {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;margin:0}
+.trialTotals div {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #dbe3d5;font-size:14px}
+.trialTotals dd {margin:0;font-size:19px;font-weight:750;color:#244825;font-variant-numeric:tabular-nums}
+.trialSuggestion {background:#eff5e7;border:1px solid #d3dfc7;padding:18px;border-radius:16px}
+.trialSuggestion h3 {display:flex;align-items:baseline;flex-wrap:wrap;gap:10px;margin:6px 0 0;font:700 26px Georgia,serif;color:#213b28}
+.trialSuggestion h3 span {font:600 15px system-ui}
+.trialSuggestion ul {padding:0;margin:12px 0 0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
+.trialSuggestion li,.trialBadge {background:white;border-radius:14px;padding:5px 10px;font-size:13px;font-weight:650;color:#30522c}
+.trialRecap small {color:#52634c;line-height:1.5}
+.trialLoading,.trialPreviewNote {padding:16px;text-align:center}
+.trialPreviewNote {background:#fff4d9;color:#614413;border-radius:12px}
+.subscriptionPricingGrid .trialMatch {outline:2px solid #416432;outline-offset:-2px}
+.trialBadge {display:inline-block;background:#34572a;color:white;margin-bottom:10px}
+@media(max-width:640px){.trialTotals{grid-template-columns:1fr}.trialSuggestion{padding:14px}}

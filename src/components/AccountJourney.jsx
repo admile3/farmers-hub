@@ -1,3 +1,4 @@
+import { TrialActivity, TrialRecap } from "./TrialActivity.jsx";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Clock3, KeyRound, Mail, Sprout } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
@@ -53,11 +54,15 @@ function JourneyCard({ icon: Icon, label, title, description, children }) {
   </section>;
 }
 
-export function ExpiredAccess() {
-  const { accountProfile } = useAuth();
-  const formerSubscriber = Boolean(accountProfile?.stripeSubscriptionId);
+export function ExpiredAccess({ preview = false }) {
+  const { accountProfile, user } = useAuth();
+  if (preview || (!accountProfile?.stripeSubscriptionId && accountProfile?.subscriptionStatus === "trial")) {
+    return <TrialActivity key={user.uid} preview={preview}>
+      {summary => <TrialRecap summary={summary} preview={preview} />}
+    </TrialActivity>;
+  }
   return <JourneyCard icon={Sprout} label="Market Vendor Toolkit"
-    title={formerSubscriber ? "Your subscription is inactive" : "Your free trial has ended"}
+    title="Your subscription is inactive"
     description="Choose a plan to work with your saved records again. You can still open Account Settings to export supported data or contact support.">
     <Link className="primaryButton" to="/subscribe">Choose a plan</Link>
     <Link className="secondaryButton" to="/account-settings">Manage account</Link>
