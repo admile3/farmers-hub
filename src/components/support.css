@@ -1,0 +1,150 @@
+.mvtBell {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 6px;
+  border-radius: 50%;
+  color: #304f2c;
+  background: #eff4ea;
+  border: 1px solid #cfddc7;
+  cursor: pointer;
+}
+.mvtBell.wide {
+  width: 100%;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 750;
+}
+.mvtBell b {
+  background: #a7400c;
+  color: white;
+  border-radius: 20px;
+  min-width: 18px;
+  font-size: 11px;
+  padding: 3px;
+}
+.mvtBell:not(.wide) b {
+  position: absolute;
+  right: -6px;
+  top: -5px;
+}
+.hiddenMenuBell {
+  position: fixed;
+  left: 117px;
+  top: 18px;
+  z-index: 80;
+}
+.mvtCenter {
+  box-sizing: border-box;
+  width: min(540px, 94vw);
+  max-height: 86dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.mvtCenter.mvtDropdown {
+  width: min(405px, 94vw);
+  margin: auto auto 18px 18px;
+}
+.mvtHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.mvtHead h2 {
+  margin: 0;
+  font:
+    700 23px Georgia,
+    serif;
+}
+.mvtCenter .textButton {
+  color: #36592e;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mvtCenter .textButton:disabled {
+  opacity: 0.55;
+}
+.mvtCenter button {
+  cursor: pointer;
+}
+.mvtCenter .mvtNotice {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  padding: 13px;
+  border: 1px solid #dce3d5;
+  background: white;
+  margin: 9px 0;
+  border-radius: 13px;
+  overflow-wrap: anywhere;
+}
+.mvtCenter .mvtNotice:hover,
+.mvtNotice:has(b) {
+  background: #f1f6ec;
+}
+.mvtCenter small {
+  display: block;
+  color: #54634d;
+  line-height: 1.5;
+}
+.mvtNotice b,
+.mvtCenter [role="alert"] {
+  color: #a7400c;
+}
+.mvtThread article {
+  padding: 14px;
+  background: #faf7f0;
+  margin: 10px 0;
+  border-radius: 14px;
+}
+.mvtThread .staff {
+  background: #edf4e6;
+}
+.mvtThread p {
+  white-space: pre-wrap;
+  margin: 8px 0 0;
+}
+.mvtCenter label {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+}
+.mvtCenter :is(textarea, select, input) {
+  box-sizing: border-box;
+}
+@media (max-width: 1050px) {
+  .hiddenMenuBell {
+    display: none;
+  }
+  .mvtCenter.mvtDropdown {
+    margin: 64px auto auto;
+  }
+}
+@media (max-width: 650px) {
+  .app .mobileTopActions .mobileAccountPill > span:last-child,
+  .app .mobileTopBar .mobileBrand .brandIcon {
+    display: none;
+  }
+  .app .mobileTopBar .mobileBrand h1 {
+    white-space: normal;
+    font-size: 14px;
+  }
+  .app .mobileTopActions .mobileAccountPill {
+    padding: 4px;
+  }
+}
+@media print {
+  .mvtBell,
+  .mvtCenter {
+    display: none !important;
+  }
+}

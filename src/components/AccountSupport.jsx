@@ -1,5 +1,14 @@
-import { useState, useRef, useEffect } from "react";
-import { Mail, Bug, Lightbulb, Inbox, X } from "lucide-react";
+import { createContext, useContext, useState, useRef, useEffect } from "react";
+import {
+  Mail,
+  Bug,
+  Lightbulb,
+  Inbox,
+  X,
+  Bell,
+  Megaphone,
+  MessageCircle,
+} from "lucide-react";
 const topics = [
   ["Contact Us", Mail, "What can we help you with?"],
   [
@@ -14,232 +23,493 @@ const topics = [
   ],
 ];
 
-export default function AccountSupport({ user, admin }) {
-  const dialog = useRef(null);
-  const [topic, select] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, warn] = useState("");
-  const [receipt, confirm] = useState("");
-  const [messages, setMessages] = useState([]);
-  const [more, setMore] = useState(false);
-  const inbox = topic === "Inbox";
-  useEffect(() => {
-    if (topic && !dialog.current.open) dialog.current.showModal();
-  }, [topic]);
-  function open(value) {
-    warn("");
-    confirm("");
-    select(value);
-    if (value === "Inbox") {
-      setMessages([]);
-      setMore(false);
-      request();
-    }
-  }
-  async function request(body, cursor) {
-    if (busy) return;
-    setBusy(true);
-    warn("");
-    try {
-      const response = await fetch(
-        "/api/support" + (cursor ? "?before=" + cursor : ""),
-        {
-          method: body ? "POST" : "GET",
-          headers: {
-            Authorization: "Bearer " + (await user.getIdToken()),
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(body),
-        },
-      );
-      if (response.status === 429)
-        return warn("Please wait 15 seconds before sending another request.");
-      if (!response.ok) throw Error();
-      const data = await response.json();
-      if (body) {
-        if (!data.id) throw Error();
-        confirm(data.id);
-      } else {
-        setMessages((old) =>
-          cursor ? [...old, ...data.requests] : data.requests,
-        );
-        setMore(data.more);
-      }
-    } catch {
-      warn(
-        body
-          ? "We couldn’t confirm your submission. Your draft is still here. Please try again or contact marketvendortoolkit@gmail.com."
-          : "Couldn’t load requests. Please reopen the inbox.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
+import "./support.css";
+const Center = createContext(null);
+const states = ["Submitted", "In progress", "Awaiting reply", "Resolved"];
+const brand = "Market Vendor Toolkit Support";
+const date = (t) => new Date(t).toLocaleString();
+const contact = "marketvendortoolkit@gmail.com";
+
+export function NotificationBell({ wide = false }) {
+  const c = useContext(Center);
+  if (!c) return null;
+  return (
+    <button
+      type="button"
+      className={"mvtBell" + (wide ? " wide" : "")}
+      aria-label={"Notifications, " + c.count + " unread"}
+      onClick={() => c.open("Notifications")}
+    >
+      <Bell size={17} />
+      {wide && "Notifications"}
+      {c.count > 0 && <b>{c.count > 99 ? "99+" : c.count}</b>}
+    </button>
+  );
+}
+export default function AccountSupport({ admin }) {
+  const { open, items } = useContext(Center);
+  const incoming = items.filter(
+    (i) => i.unread && !i.mine && !i.announcement,
+  ).length;
   return (
     <section className="workspacePanel acPanel">
       <div className="acRow">
         <div>
           <h3>
-            <Mail /> Support &amp; feedback
+            <Mail />
+            Support &amp; feedback
           </h3>
           <p>
-            Send a message here. We’ll use your account email for any follow-up.
+            Read replies in My Support Requests. You can also reach us at{" "}
+            {contact}.
           </p>
         </div>
-        {admin && (
-          <button className="secondaryButton" onClick={() => open("Inbox")}>
-            <Inbox size={16} />
-            Support inbox
+        <div className="acActions">
+          <button
+            className="secondaryButton"
+            onClick={() => open("My Support Requests")}
+          >
+            <MessageCircle size={16} />
+            My Support Requests
           </button>
-        )}
+          {admin && (
+            <>
+              <button
+                className="secondaryButton"
+                onClick={() => open("Support inbox")}
+              >
+                <Inbox size={16} />
+                Support inbox{incoming > 0 ? " · " + incoming : ""}
+              </button>
+              <button
+                className="secondaryButton"
+                onClick={() => open("Publish announcement")}
+              >
+                <Megaphone size={16} />
+                Publish announcement
+              </button>
+            </>
+          )}
+        </div>
       </div>
       <div className="acSupport">
-        {topics.map(([label, Icon]) => (
+        {topics.map(([name, Icon]) => (
           <button
-            type="button"
-            key={label}
+            key={name}
             className="secondaryButton"
-            onClick={() => open(label)}
+            onClick={() => open(name)}
           >
             <Icon size={17} />
-            {label}
+            {name}
           </button>
         ))}
       </div>
+    </section>
+  );
+}
+
+export function SupportCenter({ user, children }) {
+  const [items, setItems] = useState([]),
+    [page, show] = useState(""),
+    [topic, choose] = useState(""),
+    [filter, filterBy] = useState(""),
+    [state, setState] = useState(""),
+    [detail, setDetail] = useState(null),
+    [error, warn] = useState(""),
+    [offline, fail] = useState(false),
+    [busy, wait] = useState(false),
+    [receipt, setReceipt] = useState("");
+  const dialog = useRef(null),
+    seq = useRef(0);
+  const count = items.filter((i) => i.unread).length;
+  const compact = page === "Notifications",
+    feed = compact || page === "All notifications",
+    inbox = page === "Support inbox",
+    publish = page === "Publish announcement",
+    compose = publish || topics.some(([name]) => page === name);
+  const listing = items.filter((i) =>
+    feed
+      ? i.notify
+      : !i.announcement &&
+        (inbox ? !i.mine : i.mine) &&
+        (!filter || i.topic === filter) &&
+        (!state || i.status === state),
+  );
+  async function api(body, path = "") {
+    const response = await fetch("/api/support" + path, {
+      method: body ? "POST" : "GET",
+      headers: {
+        Authorization: "Bearer " + (await user.getIdToken()),
+        "Content-Type": "application/json",
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!response.ok)
+      throw Error(
+        response.status === 429
+          ? "Please wait 15 seconds before sending another message."
+          : response.status === 409
+            ? "This conversation changed. Reopen it to read the latest reply."
+            : "Unable to complete this request. Please try again.",
+      );
+    return response.json();
+  }
+  async function refresh() {
+    const n = ++seq.current;
+    try {
+      const data = await api();
+      if (n === seq.current) {
+        setItems(data.items);
+        fail(false);
+      }
+    } catch {
+      if (n === seq.current) fail(true);
+    }
+  }
+  useEffect(() => {
+    if (!user) return;
+    refresh();
+    const check = () => {
+      if (!document.hidden) refresh();
+    };
+    const timer = setInterval(check, 120000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [user]);
+  useEffect(() => {
+    if (page && !dialog.current.open) dialog.current.showModal();
+  }, [page]);
+  if (!user) return children;
+  function open(name) {
+    warn("");
+    setReceipt("");
+    setDetail(null);
+    filterBy("");
+    setState("");
+    choose(name === "Publish announcement" ? "Announcement" : name);
+    show(name);
+    refresh();
+  }
+  async function run(fn) {
+    if (busy) return;
+    wait(true);
+    warn("");
+    try {
+      await fn();
+      await refresh();
+    } catch (e) {
+      warn(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  async function mark(rows) {
+    const versions = rows.map(({ id, version }) => ({ id, version }));
+    while (versions.length)
+      await api({ action: "read", items: versions.splice(0, 300) });
+  }
+  async function view(item) {
+    const data = await api(
+      null,
+      "?id=" + item.id + (item.announcement ? "&news=1" : ""),
+    );
+    setDetail({ ...data, mine: item.mine, announcement: item.announcement });
+    await mark([data]);
+  }
+  const close = () => dialog.current.close();
+  return (
+    <Center.Provider value={{ items, count, open }}>
+      {children}
       <dialog
-        className="acContact"
         ref={dialog}
-        aria-labelledby="supportTitle"
+        className={
+          "acContact mvtCenter" + (compact && !detail ? " mvtDropdown" : "")
+        }
+        aria-labelledby="mvtTitle"
         onCancel={(e) => {
           if (busy) e.preventDefault();
         }}
-        onClose={() => select("")}
+        onClose={() => show("")}
       >
-        {topic && (
+        {page && (
           <>
-            <div className="acRow">
-              <h3 id="supportTitle">
-                {inbox
-                  ? "Support inbox"
-                  : receipt
-                    ? "Request received"
-                    : "Support & feedback"}
-              </h3>
+            <div className="mvtHead">
+              <h2 id="mvtTitle">
+                {detail ? detail.subject : receipt ? "Request received" : page}
+              </h2>
               <button
                 className="secondaryButton"
                 disabled={busy}
                 aria-label="Close"
-                onClick={() => dialog.current.close()}
+                onClick={close}
               >
                 <X size={16} />
               </button>
             </div>
-            {inbox ? (
-              <div className="acMessages">
-                {messages.map((m) => (
-                  <details key={m.id}>
-                    <summary>
-                      {m.topic} · {m.subject}
-                    </summary>
-                    <p>
-                      {m.email} · {new Date(m.time).toLocaleString()}
-                    </p>
-                    <p>{m.description}</p>
-                  </details>
-                ))}
-                {busy ? (
-                  <p>Loading…</p>
-                ) : more ? (
-                  <button
-                    className="secondaryButton"
-                    onClick={() => request(undefined, messages.at(-1).id)}
+            {detail ? (
+              <>
+                <button
+                  className="textButton"
+                  disabled={busy}
+                  onClick={() => {
+                    setDetail(null);
+                    warn("");
+                  }}
+                >
+                  ← Back to {page}
+                </button>
+                <p>
+                  {detail.topic} {detail.status && " · " + detail.status}
+                </p>
+                <div className="mvtThread">
+                  {[
+                    {
+                      text: detail.description,
+                      time: detail.time,
+                      support: detail.announcement,
+                    },
+                    ...detail.messages,
+                  ].map((m, i) => (
+                    <article key={i} className={m.support ? "staff" : ""}>
+                      <strong>
+                        {m.support ? brand : detail.mine ? "You" : detail.email}
+                      </strong>
+                      <small>
+                        {date(m.time)} {m.status && " · " + m.status}
+                      </small>
+                      <p>{m.text || "Status updated"}</p>
+                    </article>
+                  ))}
+                </div>
+                {!detail.announcement && (
+                  <form
+                    key={detail.version}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const data = Object.fromEntries(
+                        new FormData(e.currentTarget),
+                      );
+                      run(async () => {
+                        await api({
+                          action: "reply",
+                          id: detail.id,
+                          version: detail.version,
+                          ...data,
+                        });
+                        await view(detail);
+                      });
+                    }}
                   >
-                    Load older requests
-                  </button>
-                ) : (
-                  !messages.length && !error && <p>No submissions yet.</p>
+                    {!detail.mine && (
+                      <label>
+                        Status
+                        <select
+                          name="status"
+                          defaultValue={
+                            detail.status === "Submitted"
+                              ? "Awaiting reply"
+                              : detail.status
+                          }
+                        >
+                          {states.map((s) => (
+                            <option key={s}>{s}</option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    <label>
+                      {detail.mine ? "Your reply" : "Reply as " + brand}
+                      <textarea
+                        name="description"
+                        rows={3}
+                        required={detail.mine}
+                        maxLength={4000}
+                        placeholder={
+                          detail.mine
+                            ? "Add a message"
+                            : "Write a reply or change the status"
+                        }
+                      />
+                    </label>
+                    <button disabled={busy} className="primaryButton">
+                      {detail.mine ? "Send reply" : "Send update"}
+                    </button>
+                  </form>
                 )}
-              </div>
+              </>
             ) : receipt ? (
               <div role="status">
                 <p>
-                  Thanks for getting in touch. Your reference is{" "}
-                  <strong>{receipt}</strong>.
+                  Your request was saved. Find replies in My Support Requests.
                 </p>
-                <button
-                  className="primaryButton"
-                  onClick={() => dialog.current.close()}
-                >
+                <small>Reference · {receipt}</small>
+                <button className="primaryButton" onClick={close}>
                   Done
                 </button>
               </div>
-            ) : (
+            ) : compose ? (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  const data = Object.fromEntries(
+                  const payload = Object.fromEntries(
                     new FormData(e.currentTarget),
                   );
-                  if (!data.subject.trim() || !data.description.trim())
+                  if (!payload.description.trim() || !payload.subject.trim())
                     return warn("Enter a subject and description.");
-                  request({ ...data, topic });
+                  if (
+                    publish &&
+                    !window.confirm(
+                      "Publish this message to all users of this environment?",
+                    )
+                  )
+                    return;
+                  run(async () => {
+                    const result = await api({
+                      ...payload,
+                      topic,
+                      action: publish ? "publish" : "create",
+                    });
+                    if (publish) open("All notifications");
+                    else setReceipt(result.id);
+                  });
                 }}
               >
                 <label>
                   Topic
                   <select
-                    disabled={busy}
                     value={topic}
-                    onChange={(e) => select(e.target.value)}
+                    onChange={(e) => choose(e.target.value)}
                   >
-                    {topics.map(([name]) => (
-                      <option key={name}>{name}</option>
+                    {(publish
+                      ? ["Announcement", "New feature"]
+                      : topics.map((t) => t[0])
+                    ).map((t) => (
+                      <option key={t}>{t}</option>
                     ))}
                   </select>
                 </label>
                 <label>
                   Subject
-                  <input
-                    name="subject"
-                    maxLength={120}
-                    disabled={busy}
-                    required
-                  />
+                  <input name="subject" maxLength={120} required />
                 </label>
                 <label>
                   Description
                   <textarea
                     name="description"
+                    rows={5}
                     required
-                    disabled={busy}
-                    rows={6}
                     maxLength={4000}
-                    placeholder={topics.find(([name]) => name === topic)?.[2]}
+                    placeholder={topics.find((t) => t[0] === topic)?.[2]}
                   />
                 </label>
                 <small>
-                  Reply address: {user.email}. Please leave out passwords and
-                  payment details.
+                  {publish
+                    ? "All users will see this message in their notification bell."
+                    : "Replies appear in My Support Requests. Please leave out passwords and payment details."}
+                  <br />
+                  {brand} · {contact}
                 </small>
-                <div className="acActions">
+                <div className="mvtHead">
                   <button
                     type="button"
                     className="secondaryButton"
                     disabled={busy}
-                    onClick={() => dialog.current.close()}
+                    onClick={close}
                   >
                     Cancel
                   </button>
                   <button className="primaryButton" disabled={busy}>
-                    {busy ? "Submitting…" : "Submit request"}
+                    {publish ? "Publish" : "Submit request"}
                   </button>
                 </div>
               </form>
+            ) : (
+              <>
+                {feed ? (
+                  <div className="mvtHead">
+                    <strong>{count} unread</strong>
+                    <button
+                      className="textButton"
+                      disabled={busy || !count}
+                      onClick={() =>
+                        run(() => mark(items.filter((i) => i.unread)))
+                      }
+                    >
+                      Mark all as read
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mvtHead">
+                    <select
+                      aria-label="Filter topic"
+                      value={filter}
+                      onChange={(e) => filterBy(e.target.value)}
+                    >
+                      <option value="">All topics</option>
+                      {topics.map(([name]) => (
+                        <option key={name}>{name}</option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Filter status"
+                      value={state}
+                      onChange={(e) => setState(e.target.value)}
+                    >
+                      <option value="">All statuses</option>
+                      {states.map((s) => (
+                        <option key={s}>{s}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                {offline ? (
+                  <p role="alert">
+                    Couldn’t refresh.{" "}
+                    <button className="textButton" onClick={refresh}>
+                      Try again
+                    </button>
+                  </p>
+                ) : (
+                  !listing.length && (
+                    <p>
+                      {feed ? "No notifications yet." : "No matching requests."}
+                    </p>
+                  )
+                )}
+                {listing.slice(0, compact ? 5 : listing.length).map((i) => (
+                  <button
+                    className="mvtNotice"
+                    disabled={busy}
+                    key={i.id}
+                    onClick={() => run(() => view(i))}
+                  >
+                    <small>
+                      {i.unread && <b>Unread · </b>}
+                      {i.topic}
+                      {i.status && " · " + i.status}
+                    </small>
+                    <strong>{i.subject}</strong>
+                    <small>{date(i.time)}</small>
+                  </button>
+                ))}
+                {compact && (
+                  <button
+                    className="secondaryButton"
+                    disabled={busy}
+                    onClick={() => open("All notifications")}
+                  >
+                    View all notifications
+                  </button>
+                )}
+              </>
             )}
             {error && <p role="alert">{error}</p>}
           </>
         )}
       </dialog>
-    </section>
+    </Center.Provider>
   );
 }

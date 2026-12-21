@@ -1,3 +1,4 @@
+import { SupportCenter, NotificationBell } from "./components/AccountSupport.jsx";
 import { tasks as setupTasks } from "./lib/vendorSetup.js";
 import LandingPage from "./components/LandingPage.jsx";
 import ToolPreview from "./components/ToolPreview.jsx";
@@ -1014,6 +1015,7 @@ function AccountStatusCard({ compact = false }) {
           </span>
         </div>
       </div>
+      <NotificationBell wide />
       {user.email && <p className="sidebarEmail">
         {user.email.slice(0, user.email.lastIndexOf("@"))}<wbr />{user.email.slice(user.email.lastIndexOf("@"))}
       </p>}
@@ -1125,6 +1127,7 @@ function AppShell({ children, preview = false }) {
   }
 
   return (
+    <SupportCenter key={user?.uid} user={preview ? null : user}>
     <div className={`app ${densityClass} ${sidebarHidden ? "sidebarHidden" : ""}`}>
       <aside className="sidebar modernSidebar appSidebar">
         <div className="mobileTopBar">
@@ -1151,6 +1154,7 @@ function AppShell({ children, preview = false }) {
               Modules
             </button>
 
+            <NotificationBell />
             <AccountStatusCard compact />
           </div>
         </div>
@@ -1228,12 +1232,14 @@ function AppShell({ children, preview = false }) {
         </button>
       ) : null}
 
+      {sidebarHidden && <div className="hiddenMenuBell"><NotificationBell /></div>}
       <main className="main modernMain">
         {!preview && user && accountProfile && ["/", "/account-settings", "/herd-tracker", "/butcherboard", "/baking-planner"].includes(location.pathname) &&
           <LegacyImport GuardedLink={GuardedLink} user={user} path={location.pathname} />}
         {children}
       </main>
     </div>
+    </SupportCenter>
   );
 }
 
