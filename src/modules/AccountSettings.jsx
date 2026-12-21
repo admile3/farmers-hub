@@ -516,7 +516,7 @@ export default function AccountSettings({ Link }) {
             </button>}
         </div>
       </section>
-      <a className="secondaryButton acBack" href="/"><LayoutDashboard size={16} /> Back to dashboard</a>
+      <button className="mvtPrivacyLink" type="button" onClick={() => window.dispatchEvent(new Event("mvt-privacy"))}>Privacy &amp; cookies</button> <a className="secondaryButton acBack" href="/"><LayoutDashboard size={16} /> Back to dashboard</a>
     </div>
   );
 }

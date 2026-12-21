@@ -1,0 +1,19 @@
+.mvtNotice,.mvtPolicy {
+  box-sizing:border-box; background:#fffef9; color:#203b28; border:1px solid #cfdbc9;
+  border-radius:18px; box-shadow:0 12px 45px #13281729; padding:20px;
+  font: 15px/1.48 system-ui,sans-serif; overflow:auto; overflow-wrap:anywhere;
+}
+.mvtNotice {position:fixed; z-index:1200; right:16px; bottom:max(16px,env(safe-area-inset-bottom)); width:min(390px,100% - 32px); max-height:88dvh; border-top:4px solid #416230}
+.mvtNotice strong,.mvtPolicy h2 {font: bold 22px/1.2 Georgia,serif; margin:0}
+.mvtNotice p,.mvtPolicy p {color:#435746; margin:8px 0; font-size:14px}
+.mvtPolicy {width:min(560px,100% - 28px); margin:auto; max-height:85dvh; padding:clamp(18px,4vw,32px)}
+.mvtPolicy::backdrop {background:#10251680}
+.mvtPolicy h3 {margin:20px 0 6px;font-size:16px}
+.mvtClose {float:right;border:0;background:transparent;font-size:24px;color:inherit;cursor:pointer}
+.mvtChoices {display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.mvtChoices button {flex:1 1 104px;background:#eef4e8;color:#234320;border:1px solid #97ad8a;border-radius:24px;min-height:44px;padding:7px;font:bold 14px system-ui;cursor:pointer}
+.mvtChoices button:hover {background:#dcebd2}
+button.mvtPrivacyLink,.mvtPolicy a {background:none;border:0;color:inherit;text-decoration:underline;text-underline-offset:3px;padding:4px 0;font:600 13px system-ui;cursor:pointer}
+.lp footer {flex-wrap:wrap}
+.lp footer .mvtPrivacyLink {margin-left:12px;color:white}
+@media print {.mvtNotice,.mvtPolicy,.mvtPrivacyLink {display:none}}

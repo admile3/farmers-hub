@@ -1,3 +1,4 @@
+import { trialStarted } from "../metrics.mjs";
 import {
   doc,
   getDoc,
@@ -108,7 +109,7 @@ export async function getOrCreateAccountProfile(user) {
   }
 
   // A second tab or a billing webhook can create the profile while this tab signs in.
-  await runTransaction(db, async tx => {
+  const created = await runTransaction(db, async tx => {
     if ((await tx.get(accountRef)).exists()) return;
     tx.set(accountRef, {
       email: user.email || "",
@@ -124,7 +125,9 @@ export async function getOrCreateAccountProfile(user) {
       stripeCustomerId: null,
       stripeSubscriptionId: null
     });
+    return true;
   });
+  if (created) trialStarted();
   return { id: accountRef.id, ...(await getDoc(accountRef)).data() };
 }
 

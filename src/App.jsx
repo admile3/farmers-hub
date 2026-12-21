@@ -1,5 +1,6 @@
 import { SupportCenter, NotificationBell } from "./components/AccountSupport.jsx";
 import { tasks as setupTasks } from "./lib/vendorSetup.js";
+import { choice, rememberCheckout } from "./metrics.mjs";
 import LandingPage from "./components/LandingPage.jsx";
 import ToolPreview from "./components/ToolPreview.jsx";
 import { usePreferences } from "./WorkspacePreferences.jsx";
@@ -195,6 +196,7 @@ async function startStripeCheckout({
       },
       body: JSON.stringify({
         plan,
+        measure: location.origin === "https://marketvendortoolkit.com" && choice() === "yes",
         selectedModules: selectedModules || []
       })
     });
@@ -207,6 +209,7 @@ async function startStripeCheckout({
       return;
     }
 
+    rememberCheckout(data.confirmation);
     window.location.href = data.url;
   } catch (error) {
     console.error("Stripe checkout error:", error);

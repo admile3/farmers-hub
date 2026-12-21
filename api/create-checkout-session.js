@@ -1,5 +1,6 @@
 import { priceIds, limits, modules, cleanModules } from "../server/plans.js";
 import { billingIdentity, billingProfile } from "../server/billingIdentity.js";
+import { randomUUID } from "node:crypto";
 import Stripe from "stripe";
 
 if (!process.env.STRIPE_SECRET_KEY) {
@@ -50,6 +51,7 @@ export default async function handler(req, res) {
 
     const modulesMetadata = finalSelectedModules.join(",");
 
+    const confirmation = req.body.measure === true ? randomUUID() : null;
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer_email: email,
@@ -61,6 +63,7 @@ export default async function handler(req, res) {
       ],
       client_reference_id: uid,
       metadata: {
+        ...(confirmation ? { confirmation } : {}),
         uid,
         plan,
         selectedModules: modulesMetadata
@@ -78,6 +81,7 @@ export default async function handler(req, res) {
     });
 
     return res.status(200).json({
+      confirmation,
       url: session.url
     });
   } catch (error) {

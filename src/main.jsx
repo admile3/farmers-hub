@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import WorkspacePreferences from "./WorkspacePreferences.jsx";
+import Privacy from "./Privacy.jsx";
 import App from "./App.jsx";
 import { AuthProvider } from "./AuthContext.jsx";
 import { UnsavedChangesProvider } from "./UnsavedChangesContext.jsx";
@@ -15,6 +16,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
         <WorkspacePreferences>
           <UnsavedChangesProvider>
             <App />
+            <Privacy />
           </UnsavedChangesProvider>
         </WorkspacePreferences>
       </AuthProvider>

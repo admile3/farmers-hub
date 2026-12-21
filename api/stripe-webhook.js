@@ -69,6 +69,10 @@ export default async function handler(req, res) {
       await db.runTransaction(async tx => {
         const profile = (await tx.get(ref)).data();
         const changes = subscriptionChange(profile, subscription, checkout);
+        if (changes && checkout && object.payment_status === "paid" && object.amount_total > 0 &&
+            subscription.status === "active" && object.metadata?.confirmation) {
+          changes.paidConfirmation = object.metadata.confirmation;
+        }
         if (changes) tx.update(ref, { ...changes, updatedAt: FieldValue.serverTimestamp() });
       });
     }

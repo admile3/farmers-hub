@@ -81,7 +81,7 @@ export default function LandingPage({ signedIn, tools, plans, AuthBox }) {
         document.querySelector(".lp nav").focus({preventScroll:true});
         window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
       }}><ArrowUp size={21}/></button>}
-    <footer><Sprout/> Market Vendor Toolkit <a href="#tour">Back to tour ↑</a></footer>
+    <footer><Sprout/> Market Vendor Toolkit <button className="mvtPrivacyLink" type="button" onClick={() => window.dispatchEvent(new Event("mvt-privacy"))}>Privacy &amp; cookies</button> <a href="#tour">Back to tour ↑</a></footer>
     <dialog ref={dialog} aria-label={panel?.label || "Account access"} className={panel?.id ? "lpZoom" : ""} onClose={() => setPanel(null)}>
       <button className="lpClose" aria-label="Close" onClick={() => dialog.current.close()}><X size={20}/></button>
       {panel?.id ? <div><img alt={panel.label} src={"/tour/"+panel.id+".webp"}/></div> :
