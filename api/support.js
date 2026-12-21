@@ -24,10 +24,9 @@ export default async function handler(req, res) {
       (await billingProfile(uid).get()).data()?.subscriptionStatus === "admin";
     const db = getFirestore(billingApp());
     const tickets = db.collection("supportRequests");
+    const preview = process.env.VERCEL_ENV !== "production";
     const news = db.collection(
-      process.env.VERCEL_ENV === "preview"
-        ? "previewAnnouncements"
-        : "toolkitAnnouncements",
+      preview ? "previewAnnouncements" : "toolkitAnnouncements",
     );
     const reader = db.collection("supportReaders").doc(uid);
     const body = req.body || {};
@@ -69,15 +68,14 @@ export default async function handler(req, res) {
           unread: notify && (reads[doc.id] || 0) < version(d),
         };
       };
-      return res
-        .status(200)
-        .json({
-          admin,
-          items: [
-            ...requests.docs.map((d) => summarize(d, false)),
-            ...posts.docs.map((d) => summarize(d, true)),
-          ].sort((a, b) => b.time - a.time),
-        });
+      return res.status(200).json({
+        admin,
+        preview,
+        items: [
+          ...requests.docs.map((d) => summarize(d, false)),
+          ...posts.docs.map((d) => summarize(d, true)),
+        ].sort((a, b) => b.time - a.time),
+      });
     }
     if (get) {
       if (!validId(id)) return res.status(400).end();
@@ -97,21 +95,17 @@ export default async function handler(req, res) {
               status: m.status,
               time: m.createdAt.toMillis(),
             }));
-      return res
-        .status(200)
-        .json({
-          id,
-          subject: d.subject,
-          description: d.description,
-          topic: d.topic,
-          version: version(d),
-          time: d.createdAt.toMillis(),
-          status: announcement ? null : d.status || "Submitted",
-          messages,
-          ...(admin && !announcement && uid !== d.uid
-            ? { email: d.email }
-            : {}),
-        });
+      return res.status(200).json({
+        id,
+        subject: d.subject,
+        description: d.description,
+        topic: d.topic,
+        version: version(d),
+        time: d.createdAt.toMillis(),
+        status: announcement ? null : d.status || "Submitted",
+        messages,
+        ...(admin && !announcement && uid !== d.uid ? { email: d.email } : {}),
+      });
     }
     const { action = "create", subject, topic, description, status } = body;
     if (action === "read") {
@@ -214,7 +208,18 @@ export default async function handler(req, res) {
     });
     if (!accepted) return res.status(429).end();
     return res.status(201).json({ id: ticket.id });
-  } catch {
-    return res.status(503).json({ error: "Support unavailable." });
+  } catch (error) {
+    const code =
+      error.message === "Firebase Admin is not configured"
+        ? "firebase-setup"
+        : error.code === 7 || error.code === "auth/insufficient-permission"
+          ? "firebase-permission"
+          : error.code === "app/invalid-credential" || error.code === 16
+            ? "firebase-credential"
+            : error.code === 8
+              ? "firebase-quota"
+              : "support-unavailable";
+    console.error("Support request failed", code, error.code);
+    return res.status(503).json({ code });
   }
 }

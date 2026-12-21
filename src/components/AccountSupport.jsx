@@ -119,6 +119,8 @@ export function SupportCenter({ user, children }) {
     [offline, fail] = useState(false),
     [busy, wait] = useState(false),
     [receipt, setReceipt] = useState("");
+  const [audience, setAudience] = useState("");
+  const [review, setReview] = useState(false);
   const dialog = useRef(null),
     seq = useRef(0);
   const count = items.filter((i) => i.unread).length;
@@ -144,15 +146,37 @@ export function SupportCenter({ user, children }) {
       },
       body: body ? JSON.stringify(body) : undefined,
     });
-    if (!response.ok)
+    if (
+      response.redirected ||
+      response.headers.get("content-type")?.includes("text/html")
+    )
       throw Error(
-        response.status === 429
-          ? "Please wait 15 seconds before sending another message."
-          : response.status === 409
-            ? "This conversation changed. Reopen it to read the latest reply."
-            : "Unable to complete this request. Please try again.",
+        "Reopen the preview and sign in to Vercel before trying again.",
       );
-    return response.json();
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) {
+      const reasons = {
+        400: "Check the topic, subject and description.",
+        401: "Your sign-in could not be verified. Sign in again.",
+        403: "Only a verified administrator can make this change.",
+        404: "This request is no longer available.",
+        409: "This conversation changed. Reopen it to read the latest reply.",
+        429: "Please wait 15 seconds before sending another message.",
+        "firebase-setup":
+          "Firebase Admin is not configured for this deployment.",
+        "firebase-credential":
+          "Firebase could not verify this deployment’s service account.",
+        "firebase-permission":
+          "The support service lacks permission to access Firebase.",
+        "firebase-quota": "Firebase has reached a usage limit.",
+      };
+      throw Error(
+        reasons[data?.code] ||
+          reasons[response.status] ||
+          "Support service unavailable (HTTP " + response.status + ").",
+      );
+    }
+    return data;
   }
   async function refresh() {
     const n = ++seq.current;
@@ -160,10 +184,17 @@ export function SupportCenter({ user, children }) {
       const data = await api();
       if (n === seq.current) {
         setItems(data.items);
+        setAudience(
+          data.admin
+            ? data.preview
+              ? "preview users only"
+              : "all production users"
+            : "",
+        );
         fail(false);
       }
-    } catch {
-      if (n === seq.current) fail(true);
+    } catch (e) {
+      if (n === seq.current) fail(e.message);
     }
   }
   useEffect(() => {
@@ -185,6 +216,7 @@ export function SupportCenter({ user, children }) {
   if (!user) return children;
   function open(name) {
     warn("");
+    setReview(false);
     setReceipt("");
     setDetail(null);
     filterBy("");
@@ -352,6 +384,7 @@ export function SupportCenter({ user, children }) {
               </div>
             ) : compose ? (
               <form
+                onChange={() => setReview(false)}
                 onSubmit={(e) => {
                   e.preventDefault();
                   const payload = Object.fromEntries(
@@ -359,13 +392,15 @@ export function SupportCenter({ user, children }) {
                   );
                   if (!payload.description.trim() || !payload.subject.trim())
                     return warn("Enter a subject and description.");
-                  if (
-                    publish &&
-                    !window.confirm(
-                      "Publish this message to all users of this environment?",
-                    )
-                  )
+                  if (publish && (!audience || offline))
+                    return warn(
+                      offline || "Could not verify administrator access.",
+                    );
+                  if (publish && !review) {
+                    warn("");
+                    setReview(true);
                     return;
+                  }
                   run(async () => {
                     const result = await api({
                       ...payload,
@@ -407,11 +442,20 @@ export function SupportCenter({ user, children }) {
                 </label>
                 <small>
                   {publish
-                    ? "All users will see this message in their notification bell."
+                    ? offline ||
+                      (audience
+                        ? "Audience · " + audience
+                        : "Checking publishing access…")
                     : "Replies appear in My Support Requests. Please leave out passwords and payment details."}
                   <br />
                   {brand} · {contact}
                 </small>
+                {publish && review && (
+                  <strong role="status">
+                    Publish this message to {audience}? It will appear in their
+                    notification bell.
+                  </strong>
+                )}
                 <div className="mvtHead">
                   <button
                     type="button"
@@ -422,7 +466,13 @@ export function SupportCenter({ user, children }) {
                     Cancel
                   </button>
                   <button className="primaryButton" disabled={busy}>
-                    {publish ? "Publish" : "Submit request"}
+                    {publish
+                      ? busy
+                        ? "Publishing…"
+                        : review
+                          ? "Confirm publish"
+                          : "Review announcement"
+                      : "Submit request"}
                   </button>
                 </div>
               </form>
@@ -467,7 +517,7 @@ export function SupportCenter({ user, children }) {
                 )}
                 {offline ? (
                   <p role="alert">
-                    Couldn’t refresh.{" "}
+                    {offline}{" "}
                     <button className="textButton" onClick={refresh}>
                       Try again
                     </button>
