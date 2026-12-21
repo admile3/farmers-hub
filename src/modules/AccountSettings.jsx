@@ -4,6 +4,7 @@ import "./accountSettings.css";
 import { usePreferences } from "../WorkspacePreferences.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Mail, Bug, Lightbulb,
   CreditCard,
   Download,
   ExternalLink,
@@ -29,6 +30,13 @@ import {
   importHubData,
   isToolkitBackup
 } from "../services/hubBackupService.js";
+
+const supportEmail = "marketvendortoolkit@gmail.com";
+const supportOptions = [
+  [Mail, "Contact Us", "My question about Market Vendor Toolkit is…"],
+  [Bug, "Report a Bug", "Module or page:\nSteps to reproduce:\nWhat I expected:\nWhat happened instead:\nDevice and browser:"],
+  [Lightbulb, "Suggest a Feature", "What I’d like to do:\nHow this would help my business:"]
+];
 
 const defaultSettings = {
   dashboardDensity: "comfortable"
@@ -449,6 +457,21 @@ export default function AccountSettings({ Link }) {
         <button className={`primaryButton acSave ${hasUnsavedChanges ? "acPending" : ""}`} onClick={saveSettings} disabled={saving || !hasUnsavedChanges}>
           <Save size={16} />{saving ? "Saving…" : hasUnsavedChanges ? "Save Changes" : "Save Settings"}
         </button>
+      </section>
+
+      <section className="workspacePanel acPanel">
+        <div>
+          <h3><Mail /> Support &amp; feedback</h3>
+          <p>Choose a topic to open a draft in your email app, or email <strong>{supportEmail}</strong> directly.</p>
+        </div>
+        <div className="acSupport">
+          {supportOptions.map(([Icon, topic, body]) => (
+            <a key={topic} className="secondaryButton"
+              href={`mailto:${supportEmail}?subject=${encodeURIComponent("[Market Vendor Toolkit] " + topic)}&body=${encodeURIComponent(body)}`}>
+              <Icon size={17} /> {topic}
+            </a>
+          ))}
+        </div>
       </section>
 
       <section className="workspacePanel acPanel">
