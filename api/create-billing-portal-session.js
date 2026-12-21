@@ -14,7 +14,7 @@ export default async function handler(req, res) {
     const profile = (await billingProfile(identity.uid).get()).data();
     const customer = await portalCustomer(identity.uid, profile, stripe);
     if (!customer) return res.status(403).json({ error: "No verified billing account is linked to this sign-in." });
-    const baseUrl = process.env.SITE_URL || "https://farmers-hub-inky.vercel.app";
+    const baseUrl = process.env.SITE_URL || "https://marketvendortoolkit.com";
 
     const session = await stripe.billingPortal.sessions.create({
       customer,

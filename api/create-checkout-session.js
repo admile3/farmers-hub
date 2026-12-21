@@ -46,7 +46,7 @@ export default async function handler(req, res) {
       return res.status(409).json({ error: "Check your account settings before starting a new subscription." });
     }
     const baseUrl =
-      process.env.SITE_URL || "https://farmers-hub-inky.vercel.app";
+      process.env.SITE_URL || "https://marketvendortoolkit.com";
 
     const modulesMetadata = finalSelectedModules.join(",");
 

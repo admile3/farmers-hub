@@ -4,7 +4,7 @@ Start here when opening a new chat. Use [design standards](DESIGN_STANDARDS.md) 
 
 ## Working on the app
 
-- [Repository](https://github.com/admile3/farmers-hub) • [Production](https://vendortoolkit.armifarms.com) • [Preview](https://farmers-hub-git-market-vendor-toolkit-ui-admile3s-projects.vercel.app)
+- [Repository](https://github.com/admile3/farmers-hub) • [Production](https://marketvendortoolkit.com) • [Preview](https://farmers-hub-git-market-vendor-toolkit-ui-admile3s-projects.vercel.app)
 - Develop on `market-vendor-toolkit-ui`. Review the preview before promoting approved changes to `main`. Compare branch tips and check Vercel because a Git commit alone does not confirm a successful deployment.
 - React and Vite power the interface. Start with [App.jsx](../src/App.jsx) for navigation, access and the module catalog. Individual tools live in [modules](../src/modules). Server endpoints live in [api](../api).
 - For plan changes, compare the pricing page with [checkout](../api/create-checkout-session.js) and [Stripe webhooks](../api/stripe-webhook.js). For support, follow [AccountSupport.jsx](../src/components/AccountSupport.jsx) through [support.js](../api/support.js).

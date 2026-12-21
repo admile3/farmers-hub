@@ -5,8 +5,12 @@ import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  // Only the production host has a registered Google callback.
-  authDomain: window.location.hostname === "vendortoolkit.armifarms.com"
+  // Only use same-origin auth on hosts with registered Google callbacks.
+  authDomain: [
+    "marketvendortoolkit.com",
+    "www.marketvendortoolkit.com",
+    "vendortoolkit.armifarms.com",
+  ].includes(window.location.hostname)
     ? window.location.hostname
     : import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,

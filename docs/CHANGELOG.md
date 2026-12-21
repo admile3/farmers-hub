@@ -4,6 +4,10 @@
 
 This is a branch snapshot at the first documentation update. Confirm live deployments in Vercel.
 
+## Domain migration
+
+Both new hosts serve the app. Preview code supports Google callbacks on the apex, www and legacy hosts and defaults Stripe returns to the apex. Production SITE_URL overrides the fallback. Coordinate SQUARE_REDIRECT_URL with the Square developer console before switching.
+
 ## Preview only at handoff
 
 - `a468b020` added an unread count to My Support Requests, put unread personal requests first and added a dismissible workspace reminder. The bell remains. Opening one update goes straight to its conversation. Dismissal lasts for the page session and does not mark a thread read. The build, 66 automated tests and local customer and admin flow passed.

@@ -590,7 +590,7 @@ function TrialSignupBox({ initialMode = "create", accountEntry = false }) {
           {googleError === "auth/unauthorized-domain" ? (
             <>
               Google sign-in isn’t enabled at this address.{" "}
-              <a href="https://vendortoolkit.armifarms.com/">Open the live Market Vendor Toolkit</a>
+              <a href="https://marketvendortoolkit.com/">Open the live Market Vendor Toolkit</a>
               {" "}and choose Continue with Google there.
             </>
           ) : googleError === "auth/popup-blocked" ? (

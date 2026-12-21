@@ -14,6 +14,6 @@ These are follow-ups from the original project discussion. No dates or release c
 
 - [ ] Test MUNBYN models with one physical label each before batch printing. Record model, browser, operating system, connection type, label dimensions and scan result. A Bluetooth attempt cannot establish USB compatibility.
 - [ ] Review pronunciation, pacing and phone readability of the first social video before adopting its narrator for a series.
-- [ ] Confirm domain ownership before changing public links. Keep using the current production address until a replacement is verified.
+- [ ] Verify Google sign-in, Stripe returns, Stripe webhook delivery and Square OAuth on marketvendortoolkit.com before redirecting the old host.
 
 Move completed work to the changelog with a commit reference. Track proposed ideas separately from approved changes.

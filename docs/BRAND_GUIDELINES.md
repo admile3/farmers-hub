@@ -8,7 +8,7 @@ Speak to independent vendors preparing for a real market day. Start with a quest
 
 “Market day is tomorrow. What are you bringing?” leads naturally into checking margins, packing the right quantities, organizing pickups and reviewing sales.
 
-- Write **Market Vendor Toolkit** in customer-facing copy. Use [the current website](https://vendortoolkit.armifarms.com) and marketvendortoolkit@gmail.com for support.
+- Write **Market Vendor Toolkit** in customer-facing copy. Use [the current website](https://marketvendortoolkit.com) and marketvendortoolkit@gmail.com for support.
 - Explain that vendors can record sales themselves. Square is an optional way to import sales data for reporting. Avoid suggesting the app takes Square payments.
 - Make plan choice explicit. Vendors pick their own modules on Basic and Growth. Check current prices, trial length and module count before publishing.
 - Use authentic product captures with fictional sample records. Show meaningful tasks and results. Keep personal data, credentials and private conversations out of media.
