@@ -5,8 +5,40 @@
       "destination": "https://farmers-hub2026.firebaseapp.com/__/auth/:path*"
     },
     {
-      "source": "/((?!api/.*).*)",
+      "source": "/",
       "destination": "/index.html"
+    },
+    {
+      "source": "/welcome/:tool",
+      "destination": "/welcome/:tool.html"
+    },
+    {
+      "source": "/((?!api/.*).*)",
+      "destination": "/workspace.html"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/:rest((?!api/|__/).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.marketvendortoolkit.com"
+        }
+      ],
+      "destination": "https://marketvendortoolkit.com/:rest",
+      "permanent": true
+    },
+    {
+      "source": "/:rest((?!api/|__/).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "vendortoolkit.armifarms.com"
+        }
+      ],
+      "destination": "https://marketvendortoolkit.com/:rest",
+      "permanent": true
     }
   ]
 }

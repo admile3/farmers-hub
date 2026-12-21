@@ -2,11 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { tours } from "../src/components/toolTours.js";
+import catalog from "../src/catalog.mjs";
 
 test("each module beyond the live baking demo has multiple distinct sample screens", () => {
-  const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-  const catalog = app.slice(app.indexOf("const modules ="), app.indexOf("const pricingPlans ="));
-  const paths = Array.from(catalog.matchAll(/path: "\/([^"]+)"/g), match => match[1]);
+  const paths = catalog.map(tool => tool.path.slice(1));
   assert.deepEqual([...Object.keys(tours), "baking-planner"].sort(), paths.sort());
   for (const [name, steps] of Object.entries(tours)) {
     assert.ok(steps.length >= 2, name);

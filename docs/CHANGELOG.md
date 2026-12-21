@@ -21,3 +21,7 @@ Both new hosts serve the app. Preview code supports Google callbacks on the apex
 - `953af5dd` and `961ee988` added supply details, supplier links, selectable tag previews and confirmations that preserve list position.
 - `6d5ae243` separated Supply Manager from Daily Operations while retaining Firebase reorder records.
 - `8fa6191d`, `f2cd276e` and `467d223c` introduced interactive guides, expanded coverage and improved the first product workflow.
+
+## Search and sharing preview
+
+The build generates metadata for the homepage and all public module tours from src/catalog.mjs. Check sitemap.xml, robots.txt and share.jpg after rollout. Redirects preserve paths on www and the previous vendor domain, excluding API and Firebase callbacks. Analytics remains off pending consent and Google setup.
