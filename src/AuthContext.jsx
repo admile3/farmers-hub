@@ -1,4 +1,6 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { doc, onSnapshot } from "firebase/firestore";
+import { confirmedProfile } from "./lib/accountJourney.mjs";
+import { useCallback, createContext, useContext, useEffect, useMemo, useState } from "react";
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
@@ -6,7 +8,7 @@ import {
   signInWithPopup,
   signOut
 } from "firebase/auth";
-import { auth, googleProvider } from "./firebase";
+import { auth, db, googleProvider } from "./firebase";
 import {
   getAccessStatus,
   getOrCreateAccountProfile
@@ -127,6 +129,18 @@ export function AuthProvider({ children }) {
     }
   }
 
+  // Only listen during the checkout return. The signed webhook owns plan access.
+  const watchActivation = useCallback((onError) => {
+    return onSnapshot(doc(db, "users", user.uid, "account", "profile"),
+      { includeMetadataChanges: true }, snapshot => {
+        const profile = confirmedProfile(snapshot, user.uid, auth.currentUser?.uid);
+        if (!profile) return;
+        const access = getAccessStatus(profile);
+        setAccountProfile(profile);
+        setAccessStatus(access);
+      }, onError);
+  }, [user]);
+
   function canAccessModule(moduleKey) {
     if (!accessStatus?.hasAccess) return false;
 
@@ -158,10 +172,11 @@ export function AuthProvider({ children }) {
       createAccountWithEmail,
       loginWithEmail,
       logout,
+      watchActivation,
       refreshAccountProfile,
       canAccessModule
     }),
-    [user, accountProfile, accessStatus, authLoading, accountLoading]
+    [user, accountProfile, accessStatus, authLoading, accountLoading, watchActivation]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,3 +1,4 @@
+import { PasswordReset, CheckoutReturn, ExpiredAccess } from "./components/AccountJourney.jsx";
 import { SupportCenter, NotificationBell } from "./components/AccountSupport.jsx";
 import { tasks as setupTasks } from "./lib/vendorSetup.js";
 import { choice, rememberCheckout } from "./metrics.mjs";
@@ -377,6 +378,10 @@ function TrialSignupBox({ initialMode = "create", accountEntry = false }) {
     }
   }
 
+  if (authMode === "reset") {
+    return <PasswordReset email={email} setEmail={setEmail} back={() => setAuthMode("signin")} />;
+  }
+
   const modeSwitch = (
       <button
         className="textButton authSwitchButton"
@@ -465,6 +470,11 @@ function TrialSignupBox({ initialMode = "create", accountEntry = false }) {
             </button>
           </div>
         </label>
+
+        {authMode === "signin" && <button type="button" className="textButton journeyForgot"
+          disabled={!!authActionLoading} onClick={() => {
+            setAuthError(""); setPassword(""); setShowPassword(false); setAuthMode("reset");
+          }}>Forgot password?</button>}
 
         {authError ? <p className="authErrorText">{authError}</p> : null}
 
@@ -1089,6 +1099,10 @@ function AccessGate({ children, modulePath, accountOnly = false }) {
   } = useAuth();
 
   const location = useLocation();
+  const [enteredFromSignIn, setEnteredFromSignIn] = useState(false);
+  useEffect(() => {
+    if (!authLoading && !user && accountOnly) setEnteredFromSignIn(true);
+  }, [authLoading, user, accountOnly]);
 
   if (authLoading || accountLoading) {
     return (
@@ -1101,6 +1115,10 @@ function AccessGate({ children, modulePath, accountOnly = false }) {
     );
   }
 
+  if (accountOnly && enteredFromSignIn && hasAccess && accountProfile?.subscriptionStatus === "trial" && !accountProfile.onboardingComplete) {
+    return <Navigate to="/onboarding" replace />;
+  }
+  if (user && isExpired && !accountOnly) return <AppShell><ExpiredAccess /></AppShell>;
   const tool = modules.find(entry => entry.path === modulePath);
   if (tool && !canAccessModule(tool.key)) {
     return (
@@ -1122,14 +1140,6 @@ function AccessGate({ children, modulePath, accountOnly = false }) {
   }
 
   if (accountOnly) return <AppShell>{children}</AppShell>;
-
-  if (!hasAccess || isExpired) {
-    return (
-      <AppShell>
-        <Subscribe />
-      </AppShell>
-    );
-  }
 
   const canSkipOnboardingRedirect =
     location.pathname === "/onboarding" ||
@@ -1194,13 +1204,7 @@ function OnboardingRoute({ preview = false, edit = false }) {
     );
   }
 
-  if (!hasAccess || isExpired) {
-    return (
-      <AppShell>
-        <Subscribe />
-      </AppShell>
-    );
-  }
+  if (!hasAccess || isExpired) return <AppShell><ExpiredAccess /></AppShell>;
 
   if ((preview && accessStatus.status !== "admin") || (!edit && !preview && accountProfile?.onboardingComplete)) {
     return <Navigate to="/" replace />;
@@ -1214,8 +1218,12 @@ function OnboardingRoute({ preview = false, edit = false }) {
 }
 
 function Subscribe() {
-  const { user, accessStatus } = useAuth();
+  const { user, accessStatus, accountProfile } = useAuth();
   const [checkoutLoading, setCheckoutLoading] = useState("");
+
+  if (user && accessStatus.isTrial && !accountProfile?.onboardingComplete) {
+    return <Navigate to="/onboarding" replace />;
+  }
 
   if (user && ["active", "admin"].includes(accessStatus.status)) {
     return <div className="emptyState">
@@ -1254,7 +1262,7 @@ function Subscribe() {
       <section className="moduleHero compactHero noActionHero">
         <div>
           <p className="eyebrow">Choose your plan</p>
-          <h2>Keep Market Vendor Toolkit active after your trial.</h2>
+          <h2>{accessStatus.isExpired ? "Choose a plan to resume your work" : "Keep Market Vendor Toolkit active after your trial."}</h2>
           <p>
             Choose any 2 modules with Basic or any 4 with Growth. Pro includes every module.
           </p>
@@ -1271,7 +1279,8 @@ function Subscribe() {
 }
 
 function DashboardRoute({ welcome = false }) {
-  const { user, authLoading, accountLoading, accountProfile } = useAuth();
+  const { search } = useLocation();
+  const { user, authLoading, accountLoading, accountProfile, accessStatus } = useAuth();
 
   if (authLoading || accountLoading) {
     return (
@@ -1285,6 +1294,10 @@ function DashboardRoute({ welcome = false }) {
   }
 
   if (!user || welcome) return <LandingPage signedIn={!!user} tools={modules} plans={pricingPlans} AuthBox={TrialSignupBox} />;
+  if (new URLSearchParams(search).get("subscription") === "success" && accessStatus.status !== "admin") {
+    return <AppShell><CheckoutReturn key={user.uid} /></AppShell>;
+  }
+  if (accessStatus.isExpired) return <AppShell><ExpiredAccess /></AppShell>;
   if (user && accountProfile && !accountProfile.onboardingComplete) {
     return <Navigate to="/onboarding" replace />;
   }

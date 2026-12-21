@@ -17,3 +17,4 @@ button.mvtPrivacyLink,.mvtPolicy a {background:none;border:0;color:inherit;text-
 .lp footer {flex-wrap:wrap}
 .lp footer .mvtPrivacyLink {margin-left:12px;color:white}
 @media print {.mvtNotice,.mvtPolicy,.mvtPrivacyLink {display:none}}
+.mvtNotice .mvtClose {width:36px;height:36px;line-height:1;margin:-6px -6px 0 4px;padding:0}

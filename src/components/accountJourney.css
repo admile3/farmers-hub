@@ -1,0 +1,22 @@
+.journeyCard {
+  max-width: 620px;
+  margin: clamp(12px, 8vh, 96px) auto;
+  padding: clamp(20px, 4vw, 42px);
+  display: grid;
+  gap: 18px;
+  border-top: 5px solid #3b6030;
+  overflow-wrap: anywhere;
+}
+.journeyCard .eyebrow, .journeyActions {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.journeyCard h2 {font: bold clamp(25px, 3vw, 36px)/1.12 Georgia,serif; color:#203820;margin:0}
+.journeyCard p, .journeyReset p {font-size:15px;line-height:1.55;color:#455943;margin:10px 0 0}
+.journeyReset form,.journeyReset label {display:grid;gap:10px}
+.journeyReset form,.journeyReset .secondaryButton,.journeyReset .textButton {margin-top:16px}
+.journeyReset svg {color:#3b6030;margin-bottom:10px}
+.trialSignupBox .journeyForgot {justify-self:start;text-decoration:underline;text-underline-offset:3px;color:#34562c;padding:6px 0}
+@media(max-width:540px) {
+  .journeyActions > * {width:100%;text-align:center;white-space:normal}
+}
+.trialEmailForm .journeyForgot {grid-column:1/-1}
+.journeyReset label {font-weight:700}
+.journeyReset input {width:100%;min-height:44px}

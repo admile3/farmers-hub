@@ -10,6 +10,7 @@ export default function Privacy() {
   const { user, authLoading } = useAuth();
   const { pathname } = useLocation();
   const [value, setValue] = useState(choice);
+  const [dismissed, setDismissed] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const dialog = useRef(null);
   const open = () => dialog.current.showModal();
@@ -50,7 +51,8 @@ export default function Privacy() {
     <button onClick={() => save("yes")}>Allow analytics</button>
   </div>;
   return <>
-    {!value && !blocked && <aside className="mvtNotice" aria-label="Cookie preferences">
+    {!value && !blocked && !dismissed && <aside className="mvtNotice" aria-label="Cookie preferences">
+      <button className="mvtClose" aria-label="Dismiss and keep analytics off" onClick={() => setDismissed(true)}>×</button>
       <strong>Help improve the toolkit</strong>
       <p>May we use Google Analytics cookies to measure visits, module tours, signups and paid subscriptions? The toolkit works either way.</p>
       <button className="mvtPrivacyLink" onClick={open}>Privacy &amp; cookies</button>
