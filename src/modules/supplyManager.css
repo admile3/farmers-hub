@@ -321,3 +321,66 @@
     border: none;
   }
 }
+.supplyLibraryItem {
+  position: relative;
+}
+.supplyLibraryItem:hover {
+  background: #f8faf5;
+}
+.supplyLibraryItem .supplyActions {
+  position: relative;
+}
+.supplyManager .supplyInspect {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  color: #253e22;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.supplyInspect::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.supplyInspect:focus-visible::after {
+  outline: 2px solid #56734b;
+  border-radius: 8px;
+}
+.supplyManager .supplyProductLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #36582c;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 8px 0;
+}
+.supplyManager .supplyDetails {
+  padding: 22px;
+  overflow-wrap: anywhere;
+}
+.supplyDetails .supplyFields {
+  margin: 16px 0;
+  padding: 16px 0;
+  border-block: 1px solid #dfe6d8;
+}
+.supplyDetails dt {
+  font-size: 13px;
+  color: #566a4b;
+  font-weight: 700;
+}
+.supplyDetails dd {
+  margin: 5px 0 0;
+  white-space: pre-wrap;
+}
+.supplyDetails .supplyFields > div:last-child {
+  grid-column: 1/-1;
+}

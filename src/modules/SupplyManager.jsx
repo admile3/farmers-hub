@@ -2,6 +2,8 @@ import Toast from "../components/Toast";
 import { useId, useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
+  ExternalLink,
+  ChevronRight,
   Barcode,
   ShoppingCart,
   Package,
@@ -167,6 +169,79 @@ function Camera({ scan, close }) {
       {error}
       <Button onClick={close}>Close camera</Button>
     </div>
+  );
+}
+
+function ProductLink({ item }) {
+  const url = safeLink(item.purchaseUrl);
+  return url ? (
+    <a
+      className="supplyProductLink"
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Open product link for ${item.name} in a new tab`}
+    >
+      Product link <ExternalLink size={14} />
+    </a>
+  ) : null;
+}
+
+function SupplyDetails({ item, stock, close, onEdit }) {
+  const ref = useRef(null);
+  const title = useId();
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  const linked = stock.find((s) => s.id === item.inventoryId);
+  const priced = item.cost != null && item.cost !== "";
+  const fields = [
+    ["Supplier", item.vendor],
+    ["Product number", item.sku],
+    ["Category", item.category],
+    ["Location", item.location],
+    ["Default reorder", (item.quantity || 1) + " " + (item.unit || "pack")],
+    ["Units per purchase unit", item.packageSize || 1],
+    ["Cost per purchase unit", priced ? money(item.cost) : "Unknown"],
+    ["Reorder total", priced ? money(amount(item)) : "Unknown"],
+    ["Supply tag", item.barcode],
+    ["Tag format", item.tagFormat === "code128" ? "Barcode" : "QR code"],
+    ["Manufacturer barcode / UPC", item.upc],
+    ["Status", item.active === false ? "Archived" : "Active"],
+    [
+      "Linked inventory",
+      linked && linked.name + " · " + (linked.quantityOnHand || 0) + " on hand",
+    ],
+    ["Notes", item.notes],
+  ];
+  return (
+    <dialog
+      className="supplyDialog supplyDetails"
+      ref={ref}
+      aria-labelledby={title}
+      onCancel={close}
+    >
+      <div className="supplyHeading">
+        <h2 id={title}>{item.name}</h2>
+        <Button onClick={close}>Close</Button>
+      </div>
+      <ProductLink item={item} />
+      <dl className="supplyFields">
+        {fields
+          .filter(([, value]) => value)
+          .map(([key, value]) => (
+            <div key={key}>
+              <dt>{key}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+      </dl>
+      <div className="supplyActions">
+        <Button onClick={onEdit}>Edit supply</Button>
+      </div>
+    </dialog>
   );
 }
 
@@ -602,9 +677,26 @@ export default function SupplyManager({ preview = false }) {
   const list = matches.map((i) => {
     const link = stock.find((s) => s.id === i.inventoryId);
     return (
-      <div key={i.id} className="supplyRow">
+      <div
+        key={i.id}
+        className={
+          view === views[2] ? "supplyRow supplyLibraryItem" : "supplyRow"
+        }
+      >
         <div>
-          <strong>{i.name}</strong>
+          {view === views[2] ? (
+            <button
+              type="button"
+              className="supplyInspect"
+              aria-haspopup="dialog"
+              onClick={() => openForm(i, "details")}
+            >
+              {i.name}
+              <ChevronRight size={16} />
+            </button>
+          ) : (
+            <strong>{i.name}</strong>
+          )}
           <small>
             {[i.vendor, i.location, i.category].filter(Boolean).join(" · ")}
           </small>
@@ -623,6 +715,7 @@ export default function SupplyManager({ preview = false }) {
         <div className="supplyActions">
           {view === views[2] && (
             <>
+              <ProductLink item={i} />
               <Button onClick={() => openForm(i)}>Edit</Button>
               <Button
                 disabled={busy}
@@ -1000,15 +1093,24 @@ export default function SupplyManager({ preview = false }) {
           warn={warn}
         />
       )}
-      {draft && (
-        <Editor
-          draft={draft}
-          items={items}
+      {draft?.kind === "details" ? (
+        <SupplyDetails
+          item={draft.item}
           stock={stock}
           close={() => edit(null)}
-          busy={busy}
-          save={save}
+          onEdit={() => openForm(draft.item)}
         />
+      ) : (
+        draft && (
+          <Editor
+            draft={draft}
+            items={items}
+            stock={stock}
+            close={() => edit(null)}
+            busy={busy}
+            save={save}
+          />
+        )
       )}
       {!preview && (
         <ModuleWalkthrough
