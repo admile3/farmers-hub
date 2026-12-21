@@ -503,7 +503,7 @@ function getCurrentModuleTitle(pathname) {
   return modules.find((module) => module.path === pathname)?.title || "Market Vendor Toolkit";
 }
 
-function TrialSignupBox({ initialMode = "create" }) {
+function TrialSignupBox({ initialMode = "create", accountEntry = false }) {
   const { loginWithGoogle, createAccountWithEmail, loginWithEmail } = useAuth();
 
   const [authMode, setAuthMode] = useState(initialMode);
@@ -552,9 +552,7 @@ function TrialSignupBox({ initialMode = "create" }) {
     }
   }
 
-  return (
-    <div className="workspacePanel compactPanel trialSignupBox">
-      <h3>{authMode === "create" ? "Create your account" : "Sign in"}</h3>
+  const modeSwitch = (
       <button
         className="textButton authSwitchButton"
         type="button"
@@ -565,8 +563,18 @@ function TrialSignupBox({ initialMode = "create" }) {
       >
         {authMode === "create"
           ? "Have an account? Sign in"
-          : "Create an account"}
+          : accountEntry ? "New here? Start a free 15-day trial" : "Create an account"}
       </button>
+  );
+
+  return (
+    <div className="workspacePanel compactPanel trialSignupBox">
+      {accountEntry ? <div className="accountEntryIntro">
+        <div className="eyebrow"><Sprout size={18}/> Market Vendor Toolkit</div>
+        <h1>{authMode === "create" ? "Start your 15-day trial" : "Welcome back"}</h1>
+        <p>{authMode === "create" ? "Try every tool free for 15 days. No credit card required." : "Sign in to manage your account and view support replies."}</p>
+      </div> : <h3>{authMode === "create" ? "Create your account" : "Sign in"}</h3>}
+      {!accountEntry && modeSwitch}
       <button
         className="primaryButton fullButton"
         type="button"
@@ -647,6 +655,7 @@ function TrialSignupBox({ initialMode = "create" }) {
               : "Sign in with email"}
         </button>
       </form>
+      {accountEntry && modeSwitch}
 
 
     </div>
@@ -1249,7 +1258,6 @@ function AccessGate({ children, modulePath, accountOnly = false }) {
     authLoading,
     accountLoading,
     accountProfile,
-    loginWithGoogle,
     hasAccess,
     canAccessModule,
     isExpired
@@ -1281,18 +1289,8 @@ function AccessGate({ children, modulePath, accountOnly = false }) {
   if (!user) {
     return (
       <AppShell>
-        <div className="emptyState">
-          <h2>Start your 15-day trial</h2>
-          <p>Create an account to use every Market Vendor Toolkit module free for 15 days.</p>
-
-          <button className="primaryButton" onClick={loginWithGoogle}>
-            <LogIn size={16} />
-            Start with Google
-          </button>
-
-          <GuardedLink to="/subscribe" className="secondaryButton">
-            View all sign-in options
-          </GuardedLink>
+        <div className="accountEntry">
+          <TrialSignupBox initialMode="signin" accountEntry />
         </div>
       </AppShell>
     );

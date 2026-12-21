@@ -86,3 +86,19 @@
 .acContact .acActions { justify-content:end; }
 .acContact .acMessages p { white-space:pre-wrap; }
 .accountCenter .acContact [role=alert] { color:#962c16; }
+
+.accountEntry { display: grid; place-items: center; padding-block: clamp(12px, 6vh, 72px); }
+.accountEntry .trialSignupBox {
+  display: flex; flex-direction: column; gap: 20px; width: min(100%, 480px); min-width: 0;
+  margin: 0; padding: clamp(20px, 4vw, 36px); box-sizing: border-box; text-align: left;
+  border-radius: 22px; border-top: 5px solid #446b38; box-shadow: 0 12px 36px #2636200d;
+}
+.accountEntryIntro .eyebrow { display:flex; align-items:center; gap:8px; margin:0; color:#48683c; }
+.accountEntryIntro h1 { font: 700 clamp(29px, 3vw, 38px)/1.1 Georgia, serif; margin:14px 0 8px; letter-spacing:-.03em; color:#192c18; }
+.accountEntryIntro p { margin:0; line-height:1.5; color:#52634c; }
+.accountEntry .trialEmailForm { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; margin:0; }
+.accountEntry .trialEmailForm::before { content:"or use email"; text-align:center; font-size:13px; color:#52634c; background:linear-gradient(#dde3da,#dde3da) left center/calc(50% - 52px) 1px no-repeat,linear-gradient(#dde3da,#dde3da) right center/calc(50% - 52px) 1px no-repeat; }
+.accountEntry .trialEmailForm label { display:grid; gap:7px; margin:0; font-weight:700; }
+.accountEntry .trialEmailForm input { margin:0; font-size:16px; min-height:44px; }
+.accountEntry .trialSignupBox .fullButton { width:100%; min-height:44px; margin:0; justify-content:center; white-space:normal; }
+.accountEntry .trialSignupBox .authSwitchButton { order:1; margin:0; padding:16px 0 0; border-top:1px solid #e2e6dc; color:#35592f; text-align:center; text-decoration:underline; text-underline-offset:3px; }

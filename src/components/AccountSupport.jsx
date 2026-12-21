@@ -392,10 +392,7 @@ export function SupportCenter({ user, children }) {
                   );
                   if (!payload.description.trim() || !payload.subject.trim())
                     return warn("Enter a subject and description.");
-                  if (publish && (!audience || offline))
-                    return warn(
-                      offline || "Could not verify administrator access.",
-                    );
+                  if (publish && (!audience || offline)) return;
                   if (publish && !review) {
                     warn("");
                     setReview(true);
@@ -441,16 +438,33 @@ export function SupportCenter({ user, children }) {
                   />
                 </label>
                 <small>
-                  {publish
-                    ? offline ||
-                      (audience
-                        ? "Audience · " + audience
-                        : "Checking publishing access…")
-                    : "Replies appear in My Support Requests. Please leave out passwords and payment details."}
+                  {publish ? (
+                    offline ? (
+                      <span role="alert">
+                        {offline}{" "}
+                        <button
+                          type="button"
+                          className="textButton"
+                          onClick={() => {
+                            warn("");
+                            refresh();
+                          }}
+                        >
+                          Retry
+                        </button>
+                      </span>
+                    ) : audience ? (
+                      "Audience · " + audience
+                    ) : (
+                      "Checking publishing access…"
+                    )
+                  ) : (
+                    "Replies appear in My Support Requests. Please leave out passwords and payment details."
+                  )}
                   <br />
                   {brand} · {contact}
                 </small>
-                {publish && review && (
+                {publish && review && !offline && (
                   <strong role="status">
                     Publish this message to {audience}? It will appear in their
                     notification bell.
@@ -465,7 +479,10 @@ export function SupportCenter({ user, children }) {
                   >
                     Cancel
                   </button>
-                  <button className="primaryButton" disabled={busy}>
+                  <button
+                    className="primaryButton"
+                    disabled={busy || (publish && (!audience || !!offline))}
+                  >
                     {publish
                       ? busy
                         ? "Publishing…"
