@@ -1,0 +1,19 @@
+# Selected development history
+
+[Project context](PROJECT_CONTEXT.md) · [Open work](ROADMAP.md)
+
+This is a branch snapshot at the first documentation update. Confirm live deployments in Vercel.
+
+## Preview only at handoff
+
+- `a468b020` added an unread count to My Support Requests, put unread personal requests first and added a dismissible workspace reminder. The bell remains. Opening one update goes straight to its conversation. Dismissal lasts for the page session and does not mark a thread read. The build, 66 automated tests and local customer and admin flow passed.
+
+## Included in main through 777e6e31
+
+- `ddd95283` improved signed-out settings and checked service access before announcement review.
+- `b6e425bd` introduced private support conversations, notifications and announcements. Later work clarified the intended audience and service errors.
+- `f3ac5733` moved support submissions into the application and kept pending account saves within reach.
+- `ec892fe3` added Supply Manager to the landing page and introduced its guided preview.
+- `953af5dd` and `961ee988` added supply details, supplier links, selectable tag previews and confirmations that preserve list position.
+- `6d5ae243` separated Supply Manager from Daily Operations while retaining Firebase reorder records.
+- `8fa6191d`, `f2cd276e` and `467d223c` introduced interactive guides, expanded coverage and improved the first product workflow.
