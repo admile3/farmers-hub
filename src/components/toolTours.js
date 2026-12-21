@@ -1,5 +1,11 @@
 // Each step references a capture from the isolated sample workspace.
 export const tours = {
+  "supply-manager": [
+    [0,"Build your supply library","Save where you buy each supply, what you pay and how much to reorder. Keep the product link handy when it’s time to buy again."],
+    [1,"Print shelf tags","Choose a barcode or QR code for each supply. Preview the label and print one test tag before printing a batch."],
+    [2,"Scan or add by hand","When jars run low, scan the shelf tag or choose “Add to list” beside the jars. A second scan asks you to confirm before increasing the quantity."],
+    [3,"Order by supplier","See each supplier’s subtotal, mark a whole order placed and check items in as they arrive. Linked supplies can update Inventory when you receive them."]
+  ],
   "butcherboard": [
     [0,"Track processing batches","Keep beef, lamb and pork batches organized by animal and processing status."],
     [6,"Measure yield","Compare live, hanging and packaged weights and account for processor fees."],[7,"Price the cuts","Enter packaged quantities and retail prices to compare sales value against costs."]],

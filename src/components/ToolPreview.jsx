@@ -42,7 +42,8 @@ export default function ToolPreview({ tool, paid, signedIn, Link, available = fa
         <Link className="secondaryButton" to="/welcome"><ArrowLeft size={17} aria-hidden="true"/> Return to Home</Link>
       </div>
       {tool.key === "supply-manager" ? <>
-        <div className="workspacePanel tourBanner"><span><strong>Try Supply Manager</strong> · Sample data only. Enter SUP-100 to try a shelf tag.</span>
+        <ScreenTour tool={tool}/>
+        <div className="workspacePanel tourBanner"><span><strong>Try Supply Manager with sample data.</strong> Enter <strong>SUP-100</strong> below and choose “Add to list”. Open “Reorder List” to see two cases of jars grouped under Glassworks.</span>
         <button className="secondaryButton" onClick={()=>setReset(value=>value+1)}>Reset demo</button></div>
         <SupplyManager key={reset} preview/>
       </> : tool.key === "baking" ? <>

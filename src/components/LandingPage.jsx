@@ -5,6 +5,7 @@ import "./landing.css";
 
 const tour = [
   ["inventory", "Inventory", "Know what to make next.", "Six jars of honey left? Set a reorder point and see when stock runs low. Check the cost, wholesale value and retail value of everything on your shelves before you restock."],
+  ["supply-manager", "Supply Manager", "Down to your last case of jars?", "Scan a shelf tag or add supplies by hand. Your reorder list groups jars, bags and labels by supplier so you can see what to buy, what it will cost and what’s still on the way.", "supply-manager-3"],
   ["orders", "Orders", "Keep pickups separate from walk-up sales.", "See who ordered what, when it’s due and how much they owe. Mark orders ready as you pack so you know which bags to set aside at the booth."],
   ["sales", "Sales", "Track sales your way.", "Record what you sold and who bought it, or enter one total at the end of the day. Compare market days and export reports without a Square account. Already use Square? Connect it to import daily totals for the dates you choose.", "sales-3"]
 ];
@@ -28,7 +29,7 @@ export default function LandingPage({ signedIn, tools, plans, AuthBox }) {
     <button className="lpStart" onClick={() => setPanel({mode:"create"})}>Start my free trial <ArrowRight size={18}/></button>;
 
   function shot(id, label) {
-    const [width, height] = id === "dashboard" ? [1660, 620] : id === "sales-3" ? [1280, 900] : [1340, 820];
+    const [width, height] = id === "dashboard" ? [1660, 620] : ["sales-3", "supply-manager-3"].includes(id) ? [1280, 900] : [1340, 820];
     return <button className="lpShot" onClick={() => setPanel({id,label})} aria-label={"Enlarge " + label}>
       <img width={width} height={height} loading={id === "dashboard" ? "eager" : "lazy"} src={"/tour/"+id+".webp"} alt={label}/>
       <Maximize2 size={34}/>
