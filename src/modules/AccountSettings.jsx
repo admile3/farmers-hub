@@ -1,3 +1,4 @@
+import BusinessFields from "../components/BusinessFields.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
 import "./accountSettings.css";
 import { usePreferences } from "../WorkspacePreferences.jsx";
@@ -79,13 +80,15 @@ export default function AccountSettings({ Link }) {
   const [importFileName, setImportFileName] = useState("");
   const [importData, setImportData] = useState(null);
 
+  const [business, setBusiness] = useState({});
+  const changeBusiness = key => value => setBusiness(current => ({ ...current, [key]: value }));
+
   const currentSnapshot = useMemo(
     () =>
       JSON.stringify({
-        displayName,
-        settings
+        displayName, settings, business
       }),
-    [displayName, settings]
+    [displayName, settings, business]
   );
 
   const hasUnsavedChanges = savedSnapshot && currentSnapshot !== savedSnapshot;
@@ -106,12 +109,16 @@ export default function AccountSettings({ Link }) {
       dashboardDensity: values.density
     };
 
+    const prior = accountProfile?.workspace?.setup || {};
+    const nextBusiness = { business: prior.business || "", zip: prior.zip || "",
+      units: prior.units || "", currency: prior.currency || "" };
+    setBusiness(nextBusiness);
     setDisplayName(nextDisplayName);
     setSettings(nextSettings);
     setSavedSnapshot(
       JSON.stringify({
         displayName: nextDisplayName,
-        settings: nextSettings
+        settings: nextSettings, business: nextBusiness
       })
     );
   }, [accountProfile, user]);
@@ -199,19 +206,13 @@ export default function AccountSettings({ Link }) {
     setSaving(true);
 
     try {
+      const setup = { ...business, business: business.business.trim(), zip: business.zip.trim() };
       await updateAccountProfile(user.uid, {
-        displayName,
-        settings
+        displayName, settings, workspace: { setup }
       });
-
-      await refreshAccountProfile();
-
-      setSavedSnapshot(
-        JSON.stringify({
-          displayName,
-          settings
-        })
-      );
+      await refreshAccountProfile({ background: true });
+      setBusiness(setup);
+      setSavedSnapshot(JSON.stringify({ displayName, settings, business: setup }));
 
       showStatus("Account settings saved.");
     } catch (error) {
@@ -413,16 +414,21 @@ export default function AccountSettings({ Link }) {
         </section>
       </div>
 
-      {accessStatus.hasAccess && <section className="workspacePanel acPanel">
+      <section className="workspacePanel acPanel">
         <div className="acRow">
-          <div><h3><Sparkles /> Personalize your toolkit</h3>
-            <p>Review your business goals, recommended tools and getting-started tasks.</p></div>
-          <div className="acActions">
-            <Link className="secondaryButton" to="/onboarding/edit">Personalize toolkit</Link>
+          <h3><Settings2 /> Business preferences</h3>
+          {accessStatus.hasAccess && <div className="acActions">
+            <Link className="secondaryButton" to="/onboarding/edit">Edit products &amp; goals</Link>
             {admin && <Link className="secondaryButton" to="/onboarding/preview">Preview onboarding</Link>}
-          </div>
+          </div>}
         </div>
-      </section>}
+        <fieldset className="setupFields acBusiness" disabled={saving} aria-label="Business preferences">
+          <BusinessFields name={business.business ?? ""} setName={changeBusiness("business")}
+            zip={business.zip ?? ""} setZip={changeBusiness("zip")}
+            units={business.units ?? ""} setUnits={changeBusiness("units")}
+            currency={business.currency ?? ""} setCurrency={changeBusiness("currency")} />
+        </fieldset>
+      </section>
 
       <section className="workspacePanel acPanel acDisplay">
         <h3><LayoutDashboard /> Workspace spacing</h3>

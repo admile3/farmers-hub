@@ -105,10 +105,10 @@ export function AuthProvider({ children }) {
     await signOut(auth);
   }
 
-  async function refreshAccountProfile() {
+  async function refreshAccountProfile({ background = false } = {}) {
     if (!user) return null;
 
-    setAccountLoading(true);
+    if (!background) setAccountLoading(true);
 
     try {
       const profile = await getOrCreateAccountProfile(user);
@@ -123,7 +123,7 @@ export function AuthProvider({ children }) {
       console.error("Could not refresh account profile:", error);
       return null;
     } finally {
-      if (auth.currentUser?.uid === user.uid) setAccountLoading(false);
+      if (!background && auth.currentUser?.uid === user.uid) setAccountLoading(false);
     }
   }
 

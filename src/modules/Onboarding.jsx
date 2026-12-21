@@ -1,3 +1,4 @@
+import BusinessFields from "../components/BusinessFields.jsx";
 import { useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Hammer, Package, Sprout, ClipboardList } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
@@ -126,15 +127,7 @@ export default function Onboarding({ modules, preview }) {
         else finish(first ? taskPath(first) : "/");
       }}>
         {step === 0 && <div className="setupFields">
-          <label>Business name<input value={name} maxLength={80} autoComplete="organization" placeholder="Willow Creek Farm" onChange={e => setName(e.target.value)}/></label>
-          <label>ZIP or postal code<input value={zip} maxLength={12} autoComplete="postal-code" placeholder="Postal code" onChange={e => setZip(e.target.value)}/></label>
-          <label>Preferred measurements<select value={units} onChange={e => setUnits(e.target.value)}>
-            <option value="">No preference</option><option>US customary</option><option>Metric</option><option>Both</option>
-          </select></label>
-          <label>Preferred currency<select value={currency} onChange={e => setCurrency(e.target.value)}>
-            <option value="">No preference</option>{["USD","CAD","GBP","EUR","AUD","Other"].map(c => <option key={c}>{c}</option>)}
-          </select></label>
-          <small>Saved for your profile only. Tools keep their original units and currency.</small>
+          <BusinessFields {...{ name, setName, zip, setZip, units, setUnits, currency, setCurrency }} />
           <label>Workspace spacing<select value={density} onChange={e => setDensity(e.target.value)}>
             <option value="comfortable">Comfortable</option><option value="compact">Compact</option>
           </select></label>
