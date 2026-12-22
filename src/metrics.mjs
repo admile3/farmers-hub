@@ -23,6 +23,8 @@ export function syncConsent() {
 }
 export function choose(value) {
   write(key,value,180*86400);
+  // Prior Google-only consent does not cover first-party module statistics.
+  write("mvt_module_stats",value==="yes"?"yes":"",value==="yes"?180*86400:0);
   syncConsent();
 }
 function tag() { window.dataLayer.push(arguments); }

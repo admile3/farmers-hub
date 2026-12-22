@@ -1,3 +1,5 @@
+import { Activity } from "lucide-react";
+import Business from "./components/Business";
 import PlanManager, { UpgradeDemo } from "./components/PlanManager.jsx";
 import { pricingPlans } from "./lib/trialSummary.mjs";
 import { TrialActivity } from "./components/TrialActivity.jsx";
@@ -300,6 +302,7 @@ function ScrollToTop() {
 
 function getCurrentModuleTitle(pathname) {
   if (pathname === "/") return "Dashboard";
+  if (pathname === "/admin/business") return "Business overview";
   if (pathname === "/subscribe") return "Plans";
   if (pathname === "/account-settings") return "Account";
   if (pathname.startsWith("/onboarding")) return "Setup";
@@ -1050,6 +1053,7 @@ function AppShell({ children, preview = false, reminderDays }) {
               <span>Dashboard</span>
             </GuardedLink>
 
+            {accountProfile?.subscriptionStatus === "admin" && !preview && <GuardedLink to="/admin/business" className={`navLink modernNavLink dashboardNav ${location.pathname==="/admin/business"?"active":""}`}><Activity size={18}/><span>Business overview</span></GuardedLink>}
             <ModuleGroups key={user?.uid || "guest"} pathname={location.pathname} uid={user?.uid} />
           </nav>
 
@@ -1394,6 +1398,7 @@ export default function App() {
       <UnsavedChangesPrompt />
 
       <Routes>
+        <Route path="/admin/business" element={<Business AppShell={AppShell} SignIn={TrialSignupBox} />} />
         <Route path="/" element={<DashboardRoute />} />
         {modules.map(tool => <Route key={tool.key} path={"/welcome" + tool.path} element={<TourRoute tool={tool} />} />)}
         <Route path="/upgrade-preview" element={<TrialPreview upgrades />} />

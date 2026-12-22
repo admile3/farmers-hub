@@ -1,0 +1,30 @@
+.biz{display:grid;gap:16px;max-width:1400px;margin:auto;color:#1e3626;grid-template-columns:minmax(0,1fr)}
+.biz section,.biz header{padding:clamp(16px,2vw,26px);background:white;border:1px solid #e2e6dc;border-radius:18px;box-shadow:0 5px 16px #263d2406;min-width:0}
+.biz header,.bizActions,.bizRow,.biz .eyebrow,.bizStats section>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.biz header{background:linear-gradient(115deg,#173d29,#325b37);color:white;justify-content:space-between}
+.biz h1,.biz h2{margin:5px 0;font:700 clamp(28px,3vw,42px)/1.12 Georgia,serif;color:inherit}
+.biz h2{font-size:23px;margin:0 0 14px}
+.biz small{display:block;color:#566857;line-height:1.5;font-size:14px}
+.biz header small,.biz header .eyebrow{color:#e0efcf}
+.bizActions>div,.bizRow strong{flex:1 1 135px}
+.bizActions strong{font-size:17px}
+.bizStats,.bizGrid,.bizPeriods,.bizTrend{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.bizStats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.bizStats section>div{font-weight:700;font-size:14px;color:#3d623d}
+.bizStats strong,.bizPeriods strong{display:block;font-size:32px;margin:6px 0;overflow-wrap:anywhere}
+.bizStats section:last-child,.bizConversion{background:#eef5e6}
+.bizPeriods{grid-template-columns:repeat(3,1fr);font-size:14px}
+.bizPeriods strong{font-size:23px}
+.bizTrend{grid-template-columns:repeat(14,1fr);gap:3px;margin:20px 0 10px;align-items:end;font-size:12px;text-align:center}
+.bizTrend i{display:block;background:#507e4a;border-radius:4px 4px 0 0;margin:4px auto;width:80%}
+.bizTrend small{font-size:11px;height:16px}
+.bizRow{padding:10px 0;border-bottom:1px solid #ecefe8;justify-content:space-between}
+.bizRow b{text-align:right;min-width:78px}
+.bizConversion{padding:12px;margin:14px 0 8px;border-radius:10px}
+.bizConversion strong{font-size:21px;margin-right:6px}
+.bizTool{display:grid;grid-template-columns:1.5fr 1fr auto;gap:10px;align-items:center;margin:14px 0;font-size:14px}
+.bizTool meter{width:100%;accent-color:#507e4a}
+.biz a{color:#375931}
+@media(max-width:1150px){.bizStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.bizGrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.bizStats{gap:8px}.bizStats section{padding:12px}.bizStats small{font-size:12px}.bizActions button{width:100%}.bizTrend{gap:1px}.bizStats strong{font-size:25px}}

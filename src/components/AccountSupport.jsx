@@ -649,3 +649,14 @@ export function SupportCenter({ user, children, previewDays, Link }) {
     </Center.Provider>
   );
 }
+
+export function BusinessActions({data}) {
+  const {open}=useContext(Center);
+  return <section className="bizActions">
+    <div><strong>Support &amp; announcements</strong>
+      <small>{data ? data.support+" open requests · "+data.waiting+" awaiting reply" : "Manage customer messages"}</small>
+    </div>
+    <button className="secondaryButton" onClick={()=>open("Support inbox")}><Inbox size={16}/>Support inbox</button>
+    <button className="primaryButton" onClick={()=>open("Publish announcement")}><Megaphone size={16}/>Publish announcement</button>
+  </section>;
+}
