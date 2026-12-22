@@ -179,7 +179,19 @@ async function run(){
   if(connected){
     const declined=await client.paymentMethods.attach("pm_card_chargeCustomerFail",{customer:customer.id});
     const original=(await client.customers.retrieve(customer.id)).invoice_settings.default_payment_method;
-    await client.subscriptions.update(current.id,{default_payment_method:declined.id});
+    // The downgrade invoice can still be a draft 30s into the new period.
+    // Settle that invoice before testing a decline on the following renewal.
+    const previousId=current.latest_invoice;
+    const previous=await client.invoices.retrieve(previousId);
+    if(previous.status==="draft"){
+      await client.invoices.finalizeInvoice(previousId,{auto_advance:false});
+    }
+    if((await client.invoices.retrieve(previousId)).status==="open"){
+      await client.invoices.pay(previousId,{payment_method:original});
+    }
+    assert.equal((await client.invoices.retrieve(previousId)).status,"paid");
+    console.log("PASS downgrade invoice settled before testing renewal");
+    // Leave the customer's good default intact. Decline only the target invoice.
     // Stop at the renewal boundary. Advancing hours can exhaust sandbox retries.
     const renewal=current.items.data[0].current_period_end;
     await client.testHelpers.testClocks.advance(clock.id,{frozen_time:renewal+10});
@@ -191,15 +203,17 @@ async function run(){
     assert.ok(ready,"Renewal clock timed out");
     current=await client.subscriptions.retrieve(current.id,{expand:["latest_invoice"]});
     const invoice=current.latest_invoice;
+    assert.notEqual(invoice.id,previousId);
+    assert.equal(invoice.period_end,renewal);
     assert.equal(invoice.billing_reason,"subscription_cycle");
     assert.equal(invoice.amount_due,500);
     if(invoice.status==="draft"){
       await client.invoices.finalizeInvoice(invoice.id,{auto_advance:false});
     }
     const open=await client.invoices.retrieve(invoice.id);
-    if(!open.attempted){
-      await assert.rejects(client.invoices.pay(invoice.id,{payment_method:declined.id}),e=>e.type==="StripeCardError");
-    }
+    assert.equal(open.status,"open");
+    assert.equal(open.attempted,false);
+    await assert.rejects(client.invoices.pay(invoice.id,{payment_method:declined.id}),e=>e.type==="StripeCardError");
     for(let i=0;i<10;i++){
       current=await client.subscriptions.retrieve(current.id);
       if(current.status!=="active")break;
@@ -215,8 +229,10 @@ async function run(){
     }
     assert.equal(current.status,"past_due");
     assert.equal((await sync()).subscriptionStatus,"expired");
-    await client.subscriptions.update(current.id,{default_payment_method:original});
-    await client.invoices.pay(current.latest_invoice,{payment_method:original});
+    assert.equal(current.latest_invoice,invoice.id);
+    const recovered=await client.invoices.pay(invoice.id,{payment_method:original});
+    assert.equal(recovered.status,"paid");
+    assert.equal(recovered.amount_paid,500);
     current=await client.subscriptions.retrieve(current.id);
     assert.equal((await sync()).subscriptionStatus,"active");
   }else{
@@ -231,7 +247,7 @@ async function run(){
   else current.status="canceled";
   assert.equal((await sync("customer.subscription.deleted")).subscriptionStatus,"expired");
   assert.equal((await record.get()).get("name"),"Isolation check");
-  console.log("PASS cancellation, undo and saved work. Payment failure simulated only in fixture mode.");
+  console.log("PASS cancellation and saved work");
 }
 const report=console.error;
 console.error=()=>{}; // Do not log Stripe response bodies or session URLs.
