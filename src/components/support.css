@@ -180,6 +180,7 @@
   display: block;
   margin-bottom: 4px;
 }
+.trialBanner .mvtDismiss,
 .mvtReminder .mvtDismiss {
   display: grid;
   place-items: center;

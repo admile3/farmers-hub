@@ -2,7 +2,7 @@ import PlanManager, { UpgradeDemo } from "./components/PlanManager.jsx";
 import { pricingPlans } from "./lib/trialSummary.mjs";
 import { TrialActivity } from "./components/TrialActivity.jsx";
 import { PasswordReset, CheckoutReturn, ExpiredAccess } from "./components/AccountJourney.jsx";
-import { SupportCenter, NotificationBell } from "./components/AccountSupport.jsx";
+import { SupportCenter, NotificationBell, DashboardReminder } from "./components/AccountSupport.jsx";
 import { tasks as setupTasks } from "./lib/vendorSetup.js";
 import { choice, rememberCheckout } from "./metrics.mjs";
 import LandingPage from "./components/LandingPage.jsx";
@@ -926,7 +926,7 @@ function ModuleGroups({ pathname, uid }) {
   });
 }
 
-function AppShell({ children, preview = false }) {
+function AppShell({ children, preview = false, reminderDays }) {
   const { user, accountProfile, authLoading, accountLoading } = useAuth();
 
   const location = useLocation();
@@ -967,7 +967,7 @@ function AppShell({ children, preview = false }) {
   }
 
   return (
-    <SupportCenter key={user?.uid} user={preview ? null : user}>
+    <SupportCenter Link={GuardedLink} previewDays={reminderDays} key={user?.uid} user={preview ? null : user}>
     <div className={`app ${densityClass} ${sidebarHidden ? "sidebarHidden" : ""}`}>
       <aside className="sidebar modernSidebar appSidebar">
         <div className="mobileTopBar">
@@ -1074,6 +1074,7 @@ function AppShell({ children, preview = false }) {
 
       {sidebarHidden && <div className="hiddenMenuBell"><NotificationBell /></div>}
       <main className="main modernMain">
+        {!preview && location.pathname === "/" && !new URLSearchParams(location.search).has("subscription") && <DashboardReminder Link={GuardedLink}/>}
         {!preview && user && accountProfile && ["/", "/account-settings", "/herd-tracker", "/butcherboard", "/baking-planner"].includes(location.pathname) &&
           <LegacyImport GuardedLink={GuardedLink} user={user} path={location.pathname} />}
         {children}
@@ -1293,13 +1294,24 @@ function Subscribe({ preview = false, previewDays }) {
   );
 }
 
-function TrialPreview({ plans = false, upgrades = false, previewDays }) {
+function TrialPreview({ plans = false, upgrades = false, previewDays, reminders = false }) {
+  const sampleDays = Number(new URLSearchParams(useLocation().search).get("days"));
+  const [days,setDays] = useState(7);
+  const [reset,setReset] = useState(0);
   const { authLoading, accountLoading, isAdmin, user } = useAuth();
   if (authLoading || accountLoading) return <div role="status">Checking access…</div>;
   if (!user) return <AppShell><TrialSignupBox initialMode="signin" accountEntry /></AppShell>;
   if (!isAdmin) return <Navigate to="/" replace />;
+  if (reminders) return <AppShell key={reset} reminderDays={days}>
+    <div className="upgradeDemo"><strong>Admin preview · Trial reminders</strong>
+      <div>{[7,3,1].map(n=><button key={n} className="secondaryButton" aria-pressed={days===n} onClick={()=>setDays(n)}>{n} {n===1?"day":"days"}</button>)}
+      <button className="secondaryButton" onClick={()=>setReset(r=>r+1)}>Reset preview</button></div>
+    </div>
+    <DashboardReminder Link={GuardedLink}/>
+    <p>Open Notifications to see the current reminder. Dismissals here only affect this preview.</p>
+  </AppShell>;
   if (upgrades) return <AppShell><UpgradeDemo /></AppShell>;
-  return <AppShell>{plans ? <Subscribe preview previewDays={previewDays} /> : <ExpiredAccess preview />}</AppShell>;
+  return <AppShell>{plans ? <Subscribe preview previewDays={plans && [1,3,7].includes(sampleDays) ? sampleDays : previewDays} /> : <ExpiredAccess preview />}</AppShell>;
 }
 
 function DashboardRoute({ welcome = false }) {
@@ -1386,6 +1398,7 @@ export default function App() {
         {modules.map(tool => <Route key={tool.key} path={"/welcome" + tool.path} element={<TourRoute tool={tool} />} />)}
         <Route path="/upgrade-preview" element={<TrialPreview upgrades />} />
         <Route path="/trial-preview" element={<TrialPreview />} />
+        <Route path="/trial-preview/reminders" element={<TrialPreview reminders />} />
         <Route path="/trial-preview/active" element={<TrialPreview plans previewDays={3} />} />
         <Route path="/trial-preview/plans" element={<TrialPreview plans />} />
         <Route path="/welcome" element={<DashboardRoute welcome />} />

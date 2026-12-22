@@ -1,3 +1,4 @@
+import { TrialBanner, useTrialReminder } from "./TrialReminder";
 import { createContext, useContext, useState, useRef, useEffect } from "react";
 import {
   Mail,
@@ -146,7 +147,13 @@ export default function AccountSupport({ admin }) {
   );
 }
 
-export function SupportCenter({ user, children }) {
+export function DashboardReminder({Link}) {
+  const center = useContext(Center);
+  return <TrialBanner notice={center?.notice} Link={Link}/>;
+}
+
+export function SupportCenter({ user, children, previewDays, Link }) {
+  const notice = useTrialReminder(user,previewDays);
   const [items, setItems] = useState([]),
     [page, show] = useState(""),
     [topic, choose] = useState(""),
@@ -161,7 +168,7 @@ export function SupportCenter({ user, children }) {
   const [review, setReview] = useState(false);
   const dialog = useRef(null),
     seq = useRef(0);
-  const count = items.filter((i) => i.unread).length;
+  const count = items.filter((i) => i.unread).length + (notice?.unread ? 1 : 0);
   const updates = items.filter((i) => i.mine && !i.announcement && i.unread);
   const compact = page === "Notifications",
     feed = compact || page === "All notifications",
@@ -220,6 +227,7 @@ export function SupportCenter({ user, children }) {
     return data;
   }
   async function refresh() {
+    if (previewDays) return;
     const n = ++seq.current;
     try {
       const data = await api();
@@ -295,7 +303,7 @@ export function SupportCenter({ user, children }) {
   const close = () => dialog.current.close();
   return (
     <Center.Provider
-      value={{ items, count, open, supportCount: updates.length }}
+      value={{ items, count, notice, open, supportCount: updates.length }}
     >
       {children}
       {!page && (
@@ -557,7 +565,7 @@ export function SupportCenter({ user, children }) {
                       className="textButton"
                       disabled={busy || !count}
                       onClick={() =>
-                        run(() => mark(items.filter((i) => i.unread)))
+                        run(async () => { await mark(items.filter((i) => i.unread)); notice?.read(); })
                       }
                     >
                       Mark all as read
@@ -595,12 +603,18 @@ export function SupportCenter({ user, children }) {
                     </button>
                   </p>
                 ) : (
-                  !listing.length && (
+                  !listing.length && !(feed && notice) && (
                     <p>
                       {feed ? "No notifications yet." : "No matching requests."}
                     </p>
                   )
                 )}
+                {feed && notice && <Link className="mvtNotice" to={notice.to} onClick={()=>{notice.read();close();}}>
+                  <small>{notice.unread && <b>Unread · </b>}Free trial</small>
+                  <strong>{notice.title}</strong>
+                  <small>{notice.body}</small>
+                  <strong>Compare plans →</strong>
+                </Link>}
                 {listing.slice(0, compact ? 5 : listing.length).map((i) => (
                   <button
                     className="mvtNotice"

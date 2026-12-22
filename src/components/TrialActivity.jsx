@@ -8,7 +8,7 @@ import "./trialActivity.css";
 // Reuse counts between the summary and plan picker. Never persist records or
 // selections in browser storage, URLs or analytics.
 const recent = new WeakMap();
-function load(user) {
+export function loadTrialSummary(user) {
   const prior = recent.get(user);
   if (prior && prior.until > Date.now()) return prior.request;
   const controller = new AbortController();
@@ -37,7 +37,7 @@ export function TrialActivity({ children, preview = false }) {
   useEffect(() => {
     if (!enabled) return;
     let current = true;
-    load(user).then(summary => {
+    loadTrialSummary(user).then(summary => {
       if (current) setResult({user, summary});
     }, () => {
       if (current) setResult({user, failed:true});

@@ -27,3 +27,10 @@
 .trialCoverage strong {display:block;margin-bottom:4px}
 .trialCoverage summary {cursor:pointer;font-weight:700;margin-top:8px}
 .trialCoverage ul {margin:6px 0 0;padding-left:20px}
+.trialBanner {display:flex;align-items:center;gap:16px;margin:0 0 16px;padding:16px 20px;background:#eff5e7;border:1px solid #d3dfc7;border-radius:16px;color:#244325}
+.trialBanner>div {flex:1}
+.trialBanner strong {display:flex;align-items:center;gap:8px}
+.trialBanner p,.trialBanner small{display:block;margin:5px 0 0;line-height:1.45}
+.trialBanner .mvtDismiss {align-self:flex-start}
+.mvtCenter a.mvtNotice {text-decoration:none}
+@media(max-width:680px){.trialBanner{display:grid;grid-template-columns:1fr auto;padding:14px;gap:10px}.trialBanner .mvtDismiss{grid-area:1/2}.trialBanner a{justify-self:start}}
