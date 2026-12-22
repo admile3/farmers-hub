@@ -50,7 +50,7 @@ export default function ToolPreview({ tool, paid, signedIn, Link, available = fa
         <div className="workspacePanel tourBanner">
           <div><strong>Try a sample bake</strong> · Change a loaf quantity and check the dough total or Production Sheet. Saving and printing are off.</div>
           <button className="secondaryButton" onClick={() => setReset(value => value + 1)}><RotateCcw size={16}/> Reset demo</button>
-          <Link className="primaryButton" to={available ? tool.path : paid ? "/account-settings" : "/subscribe"}>
+          <Link className="primaryButton" to={available ? tool.path : "/subscribe"}>
             {available ? "Open my planner" : signedIn ? "View plan options" : "Start free trial"}
           </Link>
         </div>
@@ -63,7 +63,7 @@ export default function ToolPreview({ tool, paid, signedIn, Link, available = fa
       <section className="workspacePanel previewOffer">
         <div>
           <h3><Eye size={18} aria-hidden="true" />{paid ? "Explore your options" : "Want to use " + tool.title + "?"}</h3>
-          <p>{paid ? "This tool isn’t included in your plan. To review upgrade options, select Manage Billing in Account Settings." :
+          <p>{paid ? "Review your plan to see how to add this tool." :
             signedIn ? "Choose a plan to start using this tool with your own data." : "Try all tools free for 15 days."}</p>
           <ul className="previewPrices">
             <li><b>Basic</b> Choose any 2 modules · $5/month</li>
@@ -72,7 +72,7 @@ export default function ToolPreview({ tool, paid, signedIn, Link, available = fa
           </ul>
         </div>
         <div className="previewLinks">
-          <Link className="primaryButton" to={paid ? "/account-settings" : "/subscribe"}>
+          <Link className="primaryButton" to="/subscribe">
             {paid ? "Review subscription" : signedIn ? "View plans" : "Explore free trial"}
           </Link>
           <Link className="secondaryButton" to="/welcome#tools">Browse all tools</Link>

@@ -69,11 +69,11 @@ export function ExpiredAccess({ preview = false }) {
   </JourneyCard>;
 }
 
-export function CheckoutReturn() {
+export function CheckoutReturn({ target }) {
   const { accessStatus, accountProfile, watchActivation } = useAuth();
   const [delayed, setDelayed] = useState(false);
   const navigate = useNavigate();
-  const active = accessStatus.status === "active";
+  const active = accessStatus.status === "active" && (!target || target === accessStatus.plan);
   useEffect(() => {
     if (active || delayed) return;
     const stop = watchActivation(() => setDelayed(true));
@@ -84,11 +84,12 @@ export function CheckoutReturn() {
   if (active) {
     const plan = {basic:"Basic", growth:"Growth", pro:"Pro"}[accessStatus.plan];
     const setup = !accountProfile.onboardingComplete;
+    const choose = accessStatus.plan === "growth" && accessStatus.allowedModules?.length < 4;
     return <JourneyCard icon={CheckCircle2} label="Subscription confirmed"
       title={plan ? "Your "+plan+" plan is active" : "Your subscription is active"}
-      description="Your plan is ready. Open your toolkit to continue with your saved work.">
-      <button className="primaryButton" onClick={() => navigate(setup ? "/onboarding" : "/", {replace:true})}>
-        {setup ? "Finish setup" : "Go to dashboard"}
+      description={choose ? "Your current tools are ready. Choose the rest of your four Growth tools at no extra cost." : "Your plan is ready. Open your toolkit to continue with your saved work."}>
+      <button className="primaryButton" onClick={() => navigate(choose ? "/subscribe" : setup ? "/onboarding" : "/", {replace:true})}>
+        {choose ? "Choose remaining tools" : setup ? "Finish setup" : "Go to dashboard"}
       </button>
     </JourneyCard>;
   }

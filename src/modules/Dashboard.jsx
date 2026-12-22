@@ -1,3 +1,4 @@
+import { planAction } from "../components/PlanManager.jsx";
 import { usePreferences } from "../WorkspacePreferences.jsx";
 import SetupChecklist from "../components/SetupChecklist.jsx";
 import MarketDay from "../components/MarketDay";
@@ -1191,10 +1192,11 @@ export default function Dashboard({
       {!isAdmin && <section className="dashboardFooterBanner dashboardSubscriptionBanner">
         <div className="dashboardFooterCopy">
           <p className="eyebrow">Subscription</p>
-          <h3>{isTrial ? "Need more time?" : "Keep your Market Vendor Toolkit active."}</h3>
+          <h3>{isTrial ? "Need more time?" : accessStatus.plan === "pro" ? "Your Pro plan includes every tool" : "Manage your tools"}</h3>
           <p>
-            Manage your subscription or upgrade anytime to keep your saved tools,
-            workflows, and records available.
+            {isTrial ? "Choose a plan to keep using your tools after the trial." :
+              accessStatus.plan === "pro" ? "Review invoices and payment details in Account Settings." :
+              "Review your current tools, plan options and billing details."}
           </p>
         </div>
 
@@ -1203,9 +1205,9 @@ export default function Dashboard({
             Manage Subscription
           </GuardedLink>
 
-          <GuardedLink to="/subscribe" className="primaryButton dashboardFooterButton">
-            Upgrade Now
-          </GuardedLink>
+          {planAction(accessStatus) && <GuardedLink to="/subscribe" className="primaryButton dashboardFooterButton">
+            {planAction(accessStatus)}
+          </GuardedLink>}
         </div>
       </section>}
     </>

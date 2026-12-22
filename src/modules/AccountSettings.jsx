@@ -1,3 +1,4 @@
+import { planAction } from "../components/PlanManager.jsx";
 import AccountSupport from "../components/AccountSupport.jsx";
 import BusinessFields from "../components/BusinessFields.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
@@ -410,6 +411,8 @@ export default function AccountSettings({ Link }) {
             {admin ? <span className="acBadge"><Shield size={16} /> Administrator access</span> :
               trial ? <span>{daysRemaining} {daysRemaining === 1 ? "day" : "days"} left in your trial</span> :
               !paid && <span>Your settings and backups are still available.</span>}
+            {paid && planAction(accessStatus) &&
+              <Link to="/subscribe" className="primaryButton"><Sparkles size={16}/>{planAction(accessStatus)}</Link>}
             {(paid || accountProfile?.stripeSubscriptionId) &&
               <button className="primaryButton" onClick={openBillingPortal} disabled={billingLoading}>
                 <ExternalLink size={16} />{billingLoading ? "Opening…" : "Manage Billing"}

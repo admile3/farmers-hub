@@ -1,0 +1,17 @@
+.planManager,.upgradeDemo{width:min(900px,100%);margin:16px auto;color:#203a27}
+.planManager{display:grid;gap:16px;overflow-wrap:anywhere}
+.planManager .workspacePanel{padding:clamp(16px,3vw,28px);margin:0;display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+.planManager :is(h2,h3,p){margin:0;line-height:1.42}
+.planManager :is(h3,h2) span {font:600 16px system-ui;color:#48663e;margin-left:6px}
+.planManager :is(h3,h2){font:700 26px Georgia,serif}
+.planManager p {color:#4e6352}
+.planManager p[role=alert]{color:#952e17}
+.planManager .planCurrent{border-top:5px solid #32572d}
+.planIncluded,.upgradeDemo,.upgradeDemo div,.planIncluded span,.planCurrent .eyebrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.planIncluded span{padding:7px 12px;background:#edf4e6;border-radius:14px;font-weight:600;font-size:14px}
+.upgradeOptions,.slotGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;width:100%}
+.upgradeOptions .primaryButton{margin-top:auto}
+.upgradeDemo {background:#fff4db;padding:16px;justify-content:space-between;border-radius:14px}
+.slotGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px}
+.slotGrid button,.planManager .primaryButton,.planManager .secondaryButton{white-space:normal;text-align:center;min-height:42px}
+.slotGrid button[aria-pressed=true],.upgradeDemo button[aria-pressed=true]{background:#34552d;color:white;opacity:1}

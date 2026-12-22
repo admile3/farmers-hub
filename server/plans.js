@@ -48,7 +48,11 @@ export function subscriptionChange(profile, subscription, checkout) {
   const plan = Object.entries(priceIds()).find(([, value]) => value && value === price)?.[0];
   if (active && !plan) throw new Error("Unrecognized Stripe subscription price");
   const selected = cleanModules((metadata?.selectedModules || metadata?.selectedModule || "").split(","));
-  const allowed = plan === "pro" ? "all" : selected.slice(0, limits[plan]);
+  // Stripe keeps the original checkout metadata after a portal upgrade.
+  const completed = linked && profile.completedSelection?.subscription === id
+    ? cleanModules(profile.completedSelection.tools) : [];
+  const allowed = plan === "pro" ? "all" :
+    cleanModules([...completed, ...selected]).slice(0, limits[plan]);
   return {
     subscriptionStatus: active ? "active" : "expired",
     subscriptionPlan: active ? plan : null,

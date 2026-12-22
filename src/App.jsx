@@ -1,3 +1,4 @@
+import PlanManager, { UpgradeDemo } from "./components/PlanManager.jsx";
 import { pricingPlans } from "./lib/trialSummary.mjs";
 import { TrialActivity } from "./components/TrialActivity.jsx";
 import { PasswordReset, CheckoutReturn, ExpiredAccess } from "./components/AccountJourney.jsx";
@@ -1208,7 +1209,11 @@ function Subscribe({ preview = false }) {
     return <Navigate to="/onboarding" replace />;
   }
 
-  if (!preview && user && ["active", "admin"].includes(accessStatus.status)) {
+  if (!preview && user && accessStatus.status === "active") {
+    return <PlanManager key={user.uid + accessStatus.plan}/>;
+  }
+
+  if (!preview && user && accessStatus.status === "admin") {
     return <div className="emptyState">
       <h2>Your account already has access</h2>
       <GuardedLink className="primaryButton" to="/account-settings">Manage account</GuardedLink>
@@ -1265,11 +1270,12 @@ function Subscribe({ preview = false }) {
   );
 }
 
-function TrialPreview({ plans = false }) {
+function TrialPreview({ plans = false, upgrades = false }) {
   const { authLoading, accountLoading, isAdmin, user } = useAuth();
   if (authLoading || accountLoading) return <div role="status">Checking access…</div>;
   if (!user) return <AppShell><TrialSignupBox initialMode="signin" accountEntry /></AppShell>;
   if (!isAdmin) return <Navigate to="/" replace />;
+  if (upgrades) return <AppShell><UpgradeDemo /></AppShell>;
   return <AppShell>{plans ? <Subscribe preview /> : <ExpiredAccess preview />}</AppShell>;
 }
 
@@ -1290,7 +1296,8 @@ function DashboardRoute({ welcome = false }) {
 
   if (!user || welcome) return <LandingPage signedIn={!!user} tools={modules} plans={pricingPlans} AuthBox={TrialSignupBox} />;
   if (new URLSearchParams(search).get("subscription") === "success" && accessStatus.status !== "admin") {
-    return <AppShell><CheckoutReturn key={user.uid} /></AppShell>;
+    const target = new URLSearchParams(search).get("upgrade");
+    return <AppShell><CheckoutReturn key={user.uid + search} target={["growth","pro"].includes(target) ? target : null} /></AppShell>;
   }
   if (accessStatus.isExpired) return <AppShell><ExpiredAccess /></AppShell>;
   if (user && accountProfile && !accountProfile.onboardingComplete) {
@@ -1354,6 +1361,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<DashboardRoute />} />
         {modules.map(tool => <Route key={tool.key} path={"/welcome" + tool.path} element={<TourRoute tool={tool} />} />)}
+        <Route path="/upgrade-preview" element={<TrialPreview upgrades />} />
         <Route path="/trial-preview" element={<TrialPreview />} />
         <Route path="/trial-preview/plans" element={<TrialPreview plans />} />
         <Route path="/welcome" element={<DashboardRoute welcome />} />
