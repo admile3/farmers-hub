@@ -1,3 +1,4 @@
+import { movement,historyRef } from "../server/business.js";
 import Stripe from "stripe";
 import { billingApp } from "../server/billingIdentity.js";
 import { subscriptionChange } from "../server/plans.js";
@@ -73,7 +74,15 @@ export default async function handler(req, res) {
             subscription.status === "active" && object.metadata?.confirmation) {
           changes.paidConfirmation = object.metadata.confirmation;
         }
-        if (changes) tx.update(ref, { ...changes, updatedAt: FieldValue.serverTimestamp() });
+        if (changes) {
+          tx.update(ref, { ...changes, updatedAt: FieldValue.serverTimestamp() });
+          const delta=movement(profile,{...profile,...changes});
+          if(delta){
+            const daily=historyRef(db,Date.now());
+            tx.set(daily,{date:daily.id,mrr:FieldValue.increment(delta.mrr),
+              subscribers:FieldValue.increment(delta.subscribers)},{merge:true});
+          }
+        }
       });
     }
 

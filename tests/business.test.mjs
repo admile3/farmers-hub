@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {businessSummary,loadAccounts,cancellations} from "../server/business.js";
+import {businessSummary,loadAccounts,billingSignals} from "../server/business.js";
 const now=Date.parse("2026-03-09T04:30:00Z");
 const day=86400000;
 const base={trialStart:new Date(now-20*day),trialEnd:new Date(now-day),subscriptionStatus:"trial"};
@@ -32,6 +32,35 @@ test("pagination and missing profiles count signups without granting subscriptio
 test("only verified matching cancellations within 30 days are reported",async()=>{
  const sub={ended_at:now/1000,metadata:{verifiedCheckout:"1"},items:{data:[{price:{id:"price"}}]}};
  const stripe={subscriptions:{list:()=>[sub,{...sub,metadata:{}},{...sub,ended_at:(now-31*day)/1000}]}};
- assert.deepEqual(await cancellations(stripe,now,{basic:"price"}),[{plan:"basic",end:now}]);
- assert.deepEqual(await cancellations(stripe,now,{basic:"other"}),[]);
+ assert.deepEqual((await billingSignals(stripe,now,{basic:"price"})).ended,[{plan:"basic",end:now}]);
+ assert.deepEqual((await billingSignals(stripe,now,{basic:"other"})).ended,[]);
+});
+import {milestones,movement,history} from "../server/business.js";
+test("trial health and independent milestones exclude admins and separate unavailable reads",()=>{
+ const profile={...base,trialEnd:new Date(now+3*day),onboardingComplete:true};
+ const rows=[0,1,2,3,9,10,11,undefined].map(records=>({profile,records,created:now-day,last:records===11?now:now-day}));
+ rows.push({profile:{subscriptionStatus:"admin"},created:now});
+ const {health,funnel}=milestones(rows,now);
+ assert.deepEqual(health,{none:1,low:2,moderate:3,high:1,ending:1,unknown:1});
+ assert.deepEqual(funnel,{registered:8,setup:8,saved:6,returned:1,paid:0,unknown:1});
+});
+test("linked transitions record net movement only once",()=>{
+ const paid={subscriptionStatus:"active",subscriptionPlan:"basic",stripeSubscriptionId:"s"};
+ const pro={...paid,subscriptionPlan:"pro"};
+ assert.deepEqual(movement(base,paid),{subscribers:1,mrr:5});
+ assert.equal(movement(paid,paid),null);
+ assert.deepEqual(movement(paid,pro),{subscribers:0,mrr:10});
+ assert.deepEqual(movement(pro,paid),{subscribers:0,mrr:-10});
+ assert.deepEqual(movement(pro,base),{subscribers:-1,mrr:-15});
+});
+test("snapshots preserve daily movement and overwrite same-day totals",async()=>{
+ let data={mrr:5,subscribers:1};
+ const db={collection:()=>db,doc:()=>db,id:"2026-03-09",parent:null,set:async(v,o)=>{assert.ok(o.merge);Object.assign(data,v)},orderBy:()=>db,limit:()=>db,get:async()=>({docs:[{data:()=>data}]})};
+ db.parent=db;
+ for(const n of [1,2]) assert.deepEqual(await history(db,now,{subscriptions:[{amount:n*5,count:n}]}),[{date:db.id,revenue:n*5,active:n,mrr:5,subscribers:1}]);
+});
+test("billing signals ignore unrelated checkouts",async()=>{
+ const sub={status:"active",start_date:now/1000,cancel_at_period_end:true,metadata:{verifiedCheckout:"1"},items:{data:[{price:{id:"price"}}]}};
+ const stripe={subscriptions:{list:()=>[sub,{...sub,status:"past_due"},{...sub,metadata:{}}]}};
+ assert.deepEqual(await billingSignals(stripe,now,{basic:"price"}),{recent:1,scheduled:1,overdue:1,ended:[]});
 });

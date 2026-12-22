@@ -1,3 +1,4 @@
+import BusinessInsights from "./BusinessInsights";
 import { useEffect, useState } from "react";
 import { Navigate, Link } from "react-router-dom";
 import { RefreshCw, Users, Clock, CreditCard, TrendingUp, ShieldCheck } from "lucide-react";
@@ -27,6 +28,7 @@ function Report({data:d}) {
       <Metric icon={TrendingUp} label="Estimated MRR" value={money(mrr)} detail="Monthly at current list prices"/>
     </div>
     <div className="bizGrid">
+      <BusinessInsights data={d} mrr={mrr} subs={subs}/>
       <section>
         <h2>New accounts</h2>
         <div className="bizPeriods">{[["Today",d.today],["This week",d.week],["This month",d.month]].map(([label,n])=><div key={label}><strong>{n}</strong>{label}</div>)}</div>

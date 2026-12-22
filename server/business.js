@@ -57,24 +57,84 @@ export async function loadAccounts(auth,db) {
     const refs=page.users.map(u=>db.collection("users").doc(u.uid).collection("account").doc("profile"));
     const profiles=refs.length ? await db.getAll(...refs,{fieldMask:[
       "trialStart","trialEnd","subscriptionStatus","subscriptionPlan","stripeSubscriptionId",
-      "paidConfirmation","workspace.moduleDays"
+      "paidConfirmation","workspace.moduleDays","onboardingComplete"
     ]}) : [];
-    page.users.forEach((u,i)=>rows.push({created:Date.parse(u.metadata.creationTime),profile:profiles[i].data()}));
+    page.users.forEach((u,i)=>rows.push({uid:u.uid,last:Date.parse(u.metadata.lastSignInTime),created:Date.parse(u.metadata.creationTime),profile:profiles[i].data()}));
     token=page.pageToken;
   } while(token);
   return rows;
 }
 
 // Never send Stripe customer details or unrelated subscriptions to the browser.
-export async function cancellations(stripe,now,prices) {
+export async function billingSignals(stripe,now,prices) {
+  let overdue=0,scheduled=0,recent=0;
   const rows=[];
   let checked=0;
-  for await (const sub of stripe.subscriptions.list({status:"canceled",limit:100})) {
+  for await (const sub of stripe.subscriptions.list({status:"all",limit:100})) {
     if (++checked>2000) return null;
-    if (!sub.ended_at || sub.ended_at*1000<now-30*day || sub.metadata?.verifiedCheckout!=="1") continue;
+    if (sub.metadata?.verifiedCheckout!=="1") continue;
     const price=sub.items.data[0]?.price?.id;
     const plan=Object.keys(prices).find(k=>price && prices[k]===price);
-    if (plan) rows.push({plan,end:sub.ended_at*1000});
+    if (!plan) continue;
+    if (["past_due","unpaid"].includes(sub.status)) overdue++;
+    if (sub.status==="active") {
+      if (sub.cancel_at_period_end || sub.cancel_at) scheduled++;
+      if (sub.start_date*1000>=now-7*day) recent++;
+    }
+    if (sub.ended_at && sub.ended_at*1000>=now-30*day && (!sub.status || sub.status==="canceled")) rows.push({plan,end:sub.ended_at*1000});
   }
-  return rows.sort((a,b)=>b.end-a.end);
+  return {overdue,scheduled,recent,ended:rows.sort((a,b)=>b.end-a.end)};
+}
+
+const linkedRate=p=>p?.subscriptionStatus==="active" && p.stripeSubscriptionId &&
+  Object.hasOwn(rates,p.subscriptionPlan) ? rates[p.subscriptionPlan] : 0;
+
+export function movement(before,after) {
+  const a=linkedRate(before), b=linkedRate(after);
+  if(a===b) return null;
+  return {mrr:b-a, subscribers:Number(!!b)-Number(!!a)};
+}
+
+export const historyRef=(db,now)=>db.collection(process.env.VERCEL_ENV==="production" ?
+  "businessHistory" : "businessHistoryPreview").doc(dateKey(now));
+
+export async function history(db,now,summary) {
+  const ref=historyRef(db,now);
+  const totals=summary.subscriptions.reduce((v,p)=>({
+    revenue:v.revenue+p.amount,active:v.active+p.count
+  }),{revenue:0,active:0});
+  await ref.set({...totals,date:ref.id},{merge:true});
+  const result=await ref.parent.orderBy("date","desc").limit(30).get();
+  return result.docs.map(doc=>{
+    const {date,revenue,active,mrr=0,subscribers=0}=doc.data();
+    return {date,revenue,active,mrr,subscribers};
+  });
+}
+
+export function milestones(accounts,now) {
+  const funnel={registered:0,setup:0,saved:0,returned:0,paid:0,unknown:0};
+  const health={high:0,moderate:0,low:0,none:0,unknown:0,ending:0};
+  for(const {created,last,profile:p,records} of accounts){
+    if(p?.subscriptionStatus==="admin") continue;
+    const start=Math.floor(created/day);
+    const returned=(last<=now && Math.floor(last/day)>start) || modules.some(k=>{
+      const seen=p?.workspace?.moduleDays?.[k];
+      return Number.isInteger(seen) && seen>start && seen<=Math.floor(now/day);
+    });
+    const end=time(p?.trialEnd);
+    if(p?.subscriptionStatus==="trial" && end>now){
+      const level=records==null?"unknown":records===0?"none":records<3?"low":
+        records>=10 && returned?"high":"moderate";
+      health[level]++;
+      if(level==="high" && end<=now+3*day) health.ending++;
+    }
+    if(created<now-30*day || created>now) continue;
+    funnel.registered++;
+    if(p?.onboardingComplete) funnel.setup++;
+    if(records==null) funnel.unknown++;
+    else if(records>0) funnel.saved++;
+    if(returned) funnel.returned++;
+    if(linkedRate(p) || p?.paidConfirmation) funnel.paid++;
+  }
+  return {health,funnel};
 }
