@@ -41,6 +41,8 @@ function dispatch(event,params) {
     script.referrerPolicy = "no-referrer";
     script.src = "https://www.googletagmanager.com/gtag/js?id="+id;
     tag("consent","default",{analytics_storage:"granted",ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied"});
+    // Disable automatic views before Google initializes, including linked destinations.
+    tag("set",{send_page_view:false});
     tag("js",new Date());
     tag("config",id,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,
       cookie_domain:"none",cookie_expires:180*86400,cookie_update:false,

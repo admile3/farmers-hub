@@ -34,6 +34,10 @@ test("allowlisted public pages only, no identifiers or duplicate events",()=>{
   page("/welcome/sales",false);
   trialStarted();
   assert.equal(scripts.length,1);
+  const commands = window.dataLayer.map(args => args[0]);
+  assert.deepEqual(commands.slice(0,4), ["consent","set","js","config"]);
+  assert.equal(window.dataLayer[1][1].send_page_view,false);
+  assert.equal(window.dataLayer[3][2].send_page_view,false);
   assert.deepEqual(events(),["page_view","module_interest","sign_up"]);
   assert.doesNotMatch(JSON.stringify(window.dataLayer),/private|secret/);
 });
