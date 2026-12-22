@@ -54,6 +54,7 @@ async function connect(){
   }
   const options={business_profile:{headline:"Market Vendor Toolkit sandbox"},
     metadata:{purpose:"mvt-billing-check"},features:{
+      payment_method_update:{enabled:true},
       subscription_cancel:{enabled:true,mode:"at_period_end"},
       subscription_update:{enabled:true,default_allowed_updates:["price"],products,
         proration_behavior:"always_invoice",schedule_at_period_end:{conditions:[{type:"decreasing_item_amount"}]}}
