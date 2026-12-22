@@ -669,7 +669,7 @@ function PricingCards({
             ) : null}
 
             {mode === "checkout" && summary && !isPro && <div className="trialCoverage" role="status">
-              {excluded.length ? "Saved tools outside this selection: "+excluded.map(t=>t.title).join(", ") : "All the tool with saved works are included."}
+              {excluded.length ? "Saved tools outside this selection: "+excluded.map(t=>t.title).join(", ") : "All your saved tools are included."}
             </div>}
             {mode === "checkout" ? (
               <button
