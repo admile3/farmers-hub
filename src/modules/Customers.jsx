@@ -286,7 +286,7 @@ export default function Customers() {
       {statusMessage ? (
         <div className="floatingStatus" role="status">
           <span>{statusMessage}</span>
-          <button type="button" onClick={() => setStatusMessage("")}>
+          <button type="button" aria-label="Dismiss message" onClick={() => setStatusMessage("")}>
             <X size={16} />
           </button>
         </div>

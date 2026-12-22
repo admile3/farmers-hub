@@ -15985,3 +15985,32 @@ body:has(.tourZoom[open]) { overflow:hidden; }
   .tourSteps { grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); }
   .tourLayout p[aria-live] { min-height:0; }
 }
+
+/* Keep phone form controls readable on focus, including compact layouts. */
+@media (max-width: 767px) {
+  body :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) {
+    font-size: max(16px, 1rem) !important;
+  }
+
+  .floatingStatus button,
+  .statusBanner button,
+  .farmhubToastClose,
+  .modalCloseButton,
+  .confirmDialogClose {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  button.stockName { min-height: 44px; }
+
+  .listsSharedModule .listsFilterBar .permitSearch input {
+    min-height: 44px !important;
+  }
+}
+
+@media (max-width: 374px) {
+  .salesModule .salesFormGrid.saleBasics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
