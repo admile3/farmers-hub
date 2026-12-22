@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Check, ArrowUpRight, Sprout } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
@@ -12,7 +12,7 @@ export function planAction(access) {
   if (access.status !== "active") return "Choose a plan";
   if (Array.isArray(access.allowedModules) && access.allowedModules.length < capacity[access.plan] && access.plan !== "pro")
     return "Choose remaining tools";
-  return access.plan === "basic" ? "Upgrade to Growth or Pro" : access.plan === "growth" ? "Upgrade to Pro" : "";
+  return access.plan === "basic" ? "Upgrade to Growth or Pro" : "Change plan";
 }
 
 export function UpgradeDemo() {
@@ -40,7 +40,7 @@ export default function PlanManager({demo, simulate}) {
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const options = pricingPlans.filter(p=>capacity[p.plan]>capacity[plan]);
-  const disabled = !demo && location.hostname !== "marketvendortoolkit.com";
+  const disabled = !demo && location.hostname !== "marketvendortoolkit.com" && location.hostname !== "www.marketvendortoolkit.com";
   const chosen = [...included.map(t=>t.key),...picked];
   async function submit(target) {
     if (busy || disabled) return;
@@ -91,6 +91,7 @@ export default function PlanManager({demo, simulate}) {
       <button className="primaryButton" disabled={disabled || busy || picked.length!==missing}
         onClick={()=>review ? submit() : setReview(true)}>{busy ? "Saving…" : review ? "Confirm tools" : "Review choices"}</button>
     </div>}
+    {plan!=="basic" && <Downgrade {...{plan,included,user,demo,simulate,disabled}}/>}
     {options.length>0 && <>
       <h2>Upgrade your plan</h2>
       <div className="upgradeOptions">{options.map(p=><div key={p.plan} className="workspacePanel">
@@ -106,4 +107,85 @@ export default function PlanManager({demo, simulate}) {
     {error && <p role="alert">{error}</p>}
     {!demo && <Link to="/">Back to dashboard</Link>}
   </section>;
+}
+
+async function billingRequest(user, payload) {
+  const response = await fetch("/api/create-billing-portal-session", {
+    method:"POST",
+    headers:{"Content-Type":"application/json",Authorization:"Bearer "+await user.getIdToken()},
+    body:JSON.stringify(payload)
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Please try again.");
+  return data;
+}
+
+function Downgrade({plan,included,user,demo,simulate,disabled}) {
+  const [change,setChange] = useState(null);
+  const [picked,setPicked] = useState([]);
+  const [busy,setBusy] = useState(!demo && !disabled);
+  const [error,setError] = useState("");
+  useEffect(()=>{
+    if (demo || disabled) return;
+    let active = true;
+    billingRequest(user,{action:"schedule"}).then(({change})=>{
+      if (!active) return;
+      setChange(change);
+      setPicked(change?.tools || []);
+    }).catch(e=>{if(active) setError(e.message);})
+      .finally(()=>{if(active) setBusy(false);});
+    return ()=>{active=false;};
+  },[user,demo,disabled]);
+
+  const next = pricingPlans.find(p=>p.plan===change?.target);
+  const count = capacity[next?.plan];
+  const saved = change?.tools.length === count && !!next && picked.length === count &&
+    picked.every(k=>change.tools.includes(k));
+  const pool = included.length >= count ? included : catalog;
+  async function submitChange() {
+    setBusy(true);
+    setError("");
+    try {
+      if (!change) {
+        const {url} = await billingRequest(user,{});
+        window.location.assign(url);
+        return;
+      }
+      if (!demo) await billingRequest(user,{action:"retain",change,modules:picked});
+      setChange({...change,tools:picked});
+    } catch(e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  return <div className="workspacePanel">
+    {next ? <>
+      <div className="eyebrow">Scheduled change</div>
+      <h3>{next.eyebrow} starting {new Date(change.start*1000).toLocaleDateString(undefined,{dateStyle:"medium"})}</h3>
+      <p>Keep your current access until then. Choose {count} tools for {next.eyebrow}. Your work in other tools stays saved.</p>
+      <strong aria-live="polite">{picked.length} of {count} selected</strong>
+      <div className="slotGrid">{pool.map(t=>{
+        const on = picked.includes(t.key);
+        return <button key={t.key} className="secondaryButton" aria-pressed={on}
+          disabled={busy || (!on && picked.length>=count)}
+          onClick={()=>setPicked(on ? picked.filter(k=>k!==t.key) : [...picked,t.key])}>
+          {on && <Check size={16}/>}{t.title}</button>;
+      })}</div>
+      <button className="primaryButton" disabled={busy || saved || picked.length!==count}
+        onClick={submitChange}>Save renewal choices</button>
+      <p role="status">{saved ? "Choices saved. You can edit them until the change takes effect." :
+        "Without saved choices, you’ll need to pick your tools when the new plan starts."}</p>
+      {demo && <div className="planIncluded">
+        <button className="secondaryButton" onClick={()=>{setChange(null);setPicked([]);}}>Simulate cancellation of change</button>
+        <button className="secondaryButton" onClick={()=>simulate({plan:change.target,tools:change.tools})}>Simulate renewal</button>
+      </div>}
+    </> : <>
+      <h3>Switch to a smaller plan</h3>
+      <p>Check the effective date in Stripe before confirming. To keep your current access through this billing period, only confirm a change scheduled for renewal. Return here to choose your tools.</p>
+      {demo ? pricingPlans.filter(p=>capacity[p.plan]<capacity[plan]).map(p=>
+        <button key={p.plan} className="secondaryButton" onClick={()=>setChange({
+          target:p.plan, start:Math.floor(Date.now()/1000)+7*86400,tools:[]
+        })}>Simulate {p.eyebrow} downgrade</button>) :
+        <button className="secondaryButton" disabled={disabled || busy} onClick={submitChange}>Review plans in Stripe</button>}
+    </>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
 }

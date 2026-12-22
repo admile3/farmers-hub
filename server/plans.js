@@ -49,11 +49,28 @@ export function subscriptionChange(profile, subscription, checkout) {
   if (active && !plan) throw new Error("Unrecognized Stripe subscription price");
   const selected = cleanModules((metadata?.selectedModules || metadata?.selectedModule || "").split(","));
   // Stripe keeps the original checkout metadata after a portal upgrade.
-  const completed = linked && profile.completedSelection?.subscription === id
-    ? cleanModules(profile.completedSelection.tools) : [];
+  const saved = linked && profile.completedSelection?.subscription === id;
+  const previous = profile.subscriptionPlan || (linked && profile.lastActivePlan);
+  const lower = active && linked && limits[plan] &&
+    (previous === "pro" || limits[previous] > limits[plan]);
+  const pending = profile.pendingSelection;
+  const start = subscription.items?.data?.[0]?.current_period_start ?? subscription.current_period_start;
+  const schedule = subscription.schedule?.id || subscription.schedule;
+  const matches = pending && pending.subscription === id && pending.from === previous &&
+    pending.target === plan && start && pending.start === start && (!schedule || schedule === pending.schedule);
+  const choices = matches ? cleanModules(pending.tools) : [];
   const allowed = plan === "pro" ? "all" :
-    cleanModules([...completed, ...selected]).slice(0, limits[plan]);
+    lower ? (choices.length === limits[plan] ? choices : []) :
+    (saved ? cleanModules(profile.completedSelection.tools) : selected).slice(0, limits[plan]);
+  const extra = {};
+  if (!active && linked && previous) extra.lastActivePlan = previous;
+  if (active && profile.lastActivePlan) extra.lastActivePlan = null;
+  // Even an empty selection supersedes checkout metadata on subsequent events.
+  if (lower) extra.completedSelection = { subscription: id, tools: allowed };
+  if (pending && (!linked || status === "canceled" || subscription.cancel_at_period_end ||
+      (active && (previous !== plan || schedule !== pending.schedule)))) extra.pendingSelection = null;
   return {
+    ...extra,
     subscriptionStatus: active ? "active" : "expired",
     subscriptionPlan: active ? plan : null,
     allowedModules: active ? allowed : [],

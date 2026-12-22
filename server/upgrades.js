@@ -39,3 +39,28 @@ export function completeSelection(profile, subscription, uid, requested) {
       current.some(key => !next.includes(key))) return null;
   return [...current, ...next.filter(key => !current.includes(key))];
 }
+
+// Only expose the next contiguous phase of the customer's own schedule.
+export function scheduledChange(profile, sub, uid, schedule) {
+  if (!matchesSubscription(profile, sub, uid) || !schedule?.id ||
+      schedule.id !== sub.schedule || schedule.subscription !== sub.id ||
+      schedule.status !== "active" || sub.cancel_at_period_end || sub.cancel_at) return null;
+  const start = schedule.current_phase?.end_date;
+  if (!start || start !== (sub.items.data[0].current_period_end ?? sub.current_period_end)) return null;
+  const phase = schedule.phases.find(p => p.start_date === start);
+  if (phase?.items.length !== 1 || phase.items[0].quantity !== 1) return null;
+  const price = phase.items[0].price;
+  const target = Object.keys(limits).find(k => priceIds()[k] && priceIds()[k] === (price?.id || price));
+  if (!target || limits[target] >= (limits[profile.subscriptionPlan] ?? Infinity)) return null;
+  return { subscription: sub.id, schedule: schedule.id, from: profile.subscriptionPlan, target, start };
+}
+
+export function futureSelection(profile, change, requested) {
+  const tools = cleanModules(requested);
+  const current = cleanModules(profile.allowedModules);
+  const count = limits[change.target];
+  if (!Array.isArray(requested) || requested.length !== count || tools.length !== count) return null;
+  if (change.from === "growth" && (current.length >= count
+    ? tools.some(t => !current.includes(t)) : current.some(t => !tools.includes(t)))) return null;
+  return { ...change, tools };
+}

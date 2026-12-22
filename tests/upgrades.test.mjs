@@ -36,6 +36,39 @@ test("fill Growth only after verification, retain original tools and preserve ad
   const full={...growth,allowedModules:saved,completedSelection:{subscription:"sub",tools:saved}};
   assert.equal(completeSelection(full,sub,"owner",tools),null);
   assert.deepEqual(subscriptionChange(full,sub,false).allowedModules,saved);
-  assert.deepEqual(subscriptionChange(full,subscription(),false).allowedModules,profile.allowedModules);
+  assert.deepEqual(subscriptionChange(full,subscription(),false).allowedModules,[]);
   assert.equal(subscriptionChange(full,subscription("pro"),false).allowedModules,"all");
 });
+
+import { scheduledChange, futureSelection } from "../server/upgrades.js";
+for (const [from,target] of [["growth","basic"],["pro","basic"],["pro","growth"]]) {
+  test(from+" to "+target+" applies only at verified renewal and survives retries",()=>{
+    const tools=["inventory","pricing","orders","sales"].slice(0,target==="basic"?2:4);
+    const current={...profile,subscriptionPlan:from,allowedModules:from==="pro"?"all":["orders","sales","inventory","pricing"]};
+    const sub={...subscription(from),schedule:"sched",current_period_end:100};
+    const schedule={id:"sched",subscription:"sub",status:"active",current_phase:{end_date:100},
+      phases:[{start_date:100,items:[{price:"price_"+target,quantity:1}]}]};
+    const change=scheduledChange(current,sub,"owner",schedule);
+    assert.equal(change.target,target);
+    assert.equal(scheduledChange(current,sub,"other",schedule),null);
+    assert.equal(scheduledChange(current,sub,"owner",{...schedule,id:"other"}),null);
+    assert.equal(futureSelection(current,change,["sales","sales"]),null);
+    if(from==="growth") assert.equal(futureSelection(current,change,["sales","calendar"]),null);
+    const prepared={...current,pendingSelection:futureSelection(current,change,tools)};
+    if(from==="growth") prepared.completedSelection={subscription:"sub",tools:current.allowedModules};
+    assert.deepEqual(subscriptionChange(prepared,sub,false).allowedModules,current.allowedModules);
+    assert.equal(subscriptionChange(prepared,{...sub,schedule:null},false).pendingSelection,null);
+    const renewal={...subscription(target),current_period_start:100};
+    const delayed={...prepared,...subscriptionChange(prepared,{...renewal,status:"past_due"},false)};
+    for(const before of [prepared,delayed]){
+      const result=subscriptionChange(before,renewal,false);
+      assert.deepEqual(result.allowedModules,tools);
+      assert.equal(result.pendingSelection,null);
+      assert.deepEqual(subscriptionChange({...before,...result},renewal,false).allowedModules,tools);
+    }
+    const missed=subscriptionChange(prepared,{...renewal,current_period_start:101},false);
+    assert.deepEqual(missed.allowedModules,[]);
+    assert.deepEqual(subscriptionChange({...prepared,...missed},renewal,false).allowedModules,[]);
+    assert.deepEqual(completeSelection({...prepared,...missed},renewal,"owner",tools),tools);
+  });
+}
