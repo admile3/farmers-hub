@@ -669,7 +669,14 @@ function PricingCards({
             ) : null}
 
             {mode === "checkout" && summary && !isPro && <div className="trialCoverage" role="status">
-              {excluded.length ? "Saved tools outside this selection: "+excluded.map(t=>t.title).join(", ") : "All your saved tools are included."}
+              {excluded.length ? <>
+                <strong>You have saved work in {excluded.length} {excluded.length === 1 ? "tool" : "tools"} you haven’t selected.</strong>
+                <div>Your data will stay saved. You’ll need access to {excluded.length === 1 ? "that tool" : "those tools"} to use it.</div>
+                <details>
+                  <summary>See {excluded.length === 1 ? "which tool" : "which tools"}</summary>
+                  <ul>{excluded.map(t=><li key={t.key}>{t.title}</li>)}</ul>
+                </details>
+              </> : "Your selection includes every tool where you’ve saved work."}
             </div>}
             {mode === "checkout" ? (
               <button
@@ -1267,8 +1274,10 @@ function Subscribe({ preview = false, previewDays }) {
       <TrialActivity key={user.uid} preview={preview}>
         {summary => <>
           {summary && <section className="trialSuggestion trialComparison">
-            <div className="eyebrow">Based on your saved work</div>
-            <h3>{pricingPlans.find(p=>p.plan===summary.plan).eyebrow} covers {summary.keys.length === 1 ? "the tool with saved work" : "all "+summary.keys.length+" tools with saved work"}</h3>
+            <div className="eyebrow">Recommended plan</div>
+            <h3>{summary.keys.length === 1
+              ? `You have saved work in ${summary.tools[0].title}. Basic covers it and one more tool.`
+              : `You have saved work in ${summary.keys.length} tools. ${pricingPlans.find(p=>p.plan===summary.plan).eyebrow} covers ${summary.keys.length === 2 ? "both" : "them all"}.`}</h3>
             <ul>{summary.tools.map(tool=><li key={tool.key}>{tool.title}</li>)}</ul>
             <p>Choose the tools you want to keep using. Your records stay saved even if a tool is outside your plan.</p>
           </section>}

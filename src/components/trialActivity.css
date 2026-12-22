@@ -16,3 +16,14 @@
 .trialComparison {margin:16px 0}
 .trialComparison p {margin:12px 0 0;line-height:1.5;color:#385237}
 .trialCoverage {font-size:14px;line-height:1.45;color:#354d34;background:#f3f6ef;padding:10px 12px;border-radius:10px;overflow-wrap:anywhere}
+.subscriptionPricingGrid .modulePickerProgress {
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:4px 16px;
+  margin-block:8px 12px;
+}
+.trialCoverage {margin-block:12px}
+.trialCoverage strong {display:block;margin-bottom:4px}
+.trialCoverage summary {cursor:pointer;font-weight:700;margin-top:8px}
+.trialCoverage ul {margin:6px 0 0;padding-left:20px}
