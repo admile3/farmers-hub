@@ -44,7 +44,10 @@ function Tag({ item, width, height, details }) {
     >
       <rect width={w} height={h} fill="white" />
       {linear ? (
-        <svg ref={ref} y={h * 0.18} preserveAspectRatio="none" />
+        // JsBarcode resets the inner SVG's y to zero. Position its parent instead.
+        <g transform={`translate(0 ${h * 0.18})`}>
+          <svg ref={ref} preserveAspectRatio="none" />
+        </g>
       ) : (
         <QRCodeSVG
           value={item.barcode}
