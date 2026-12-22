@@ -614,7 +614,7 @@ function PricingCards({
               <p className="eyebrow">{plan.eyebrow}</p>
               <h3>{plan.price}</h3>
               <p className="importExportText">{recommended && !isPro ?
-                "We preselected the tool with saved works. You can change them before checkout." : plan.description}</p>
+                "We preselected the tools where you saved work. You can change them before checkout." : plan.description}</p>
             </div>
 
             {mode === "checkout" && isBasic ? (
