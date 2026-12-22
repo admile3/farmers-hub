@@ -601,6 +601,8 @@ function PricingCards({
         const isBasic = plan.plan === "basic";
         const isGrowth = plan.plan === "growth";
         const isPro = plan.plan === "pro";
+        const selection = isBasic ? basicModules : growthModules;
+        const excluded = summary && !isPro ? summary.tools.filter(t=>!selection.includes(t.key)) : [];
 
         return (
           <div
@@ -612,7 +614,7 @@ function PricingCards({
               <p className="eyebrow">{plan.eyebrow}</p>
               <h3>{plan.price}</h3>
               <p className="importExportText">{recommended && !isPro ?
-                "We preselected your saved tools. You can change them before checkout." : plan.description}</p>
+                "We preselected the tool with saved works. You can change them before checkout." : plan.description}</p>
             </div>
 
             {mode === "checkout" && isBasic ? (
@@ -666,6 +668,9 @@ function PricingCards({
               </>
             ) : null}
 
+            {mode === "checkout" && summary && !isPro && <div className="trialCoverage" role="status">
+              {excluded.length ? "Saved tools outside this selection: "+excluded.map(t=>t.title).join(", ") : "All the tool with saved works are included."}
+            </div>}
             {mode === "checkout" ? (
               <button
                 className="primaryButton compactPrimary subscriptionChooseButton"
@@ -673,7 +678,7 @@ function PricingCards({
                 onClick={() => handlePlanClick(plan.plan)}
                 disabled={preview || Boolean(checkoutLoading)}
               >
-                {preview ? "Preview only" : checkoutLoading === plan.plan ? "Opening Checkout..." : "Choose Plan"}
+                {preview ? "Preview only" : checkoutLoading === plan.plan ? "Opening Checkout..." : "Continue to Stripe"}
               </button>
             ) : null}
           </div>
@@ -1201,8 +1206,9 @@ function OnboardingRoute({ preview = false, edit = false }) {
   );
 }
 
-function Subscribe({ preview = false }) {
+function Subscribe({ preview = false, previewDays }) {
   const { user, accessStatus, accountProfile } = useAuth();
+  const remaining = preview ? previewDays : accessStatus.isTrial ? accessStatus.daysRemaining : 0;
   const [checkoutLoading, setCheckoutLoading] = useState("");
 
   if (user && accessStatus.isTrial && !accountProfile?.onboardingComplete) {
@@ -1250,33 +1256,41 @@ function Subscribe({ preview = false }) {
       <section className="moduleHero compactHero noActionHero">
         <div>
           <p className="eyebrow">Choose your plan</p>
-          <h2>{(preview || accessStatus.isExpired) ? "Choose a plan to resume your work" : "Keep Market Vendor Toolkit active after your trial."}</h2>
+          <h2>{remaining ? "Compare plans for your business" : "Choose a plan to resume your work"}</h2>
           <p>
-            Choose any 2 modules with Basic or any 4 with Growth. Pro includes every module.
+            {remaining ? `You have ${remaining} ${remaining === 1 ? "day" : "days"} left to use all 20 tools free. If you subscribe today, billing starts today.` :
+              "Choose any 2 modules with Basic or any 4 with Growth. Pro includes every module."}
           </p>
         </div>
       </section>
 
       <TrialActivity key={user.uid} preview={preview}>
-        {summary => <PricingCards
+        {summary => <>
+          {summary && <section className="trialSuggestion trialComparison">
+            <div className="eyebrow">Based on your saved work</div>
+            <h3>{pricingPlans.find(p=>p.plan===summary.plan).eyebrow} covers {summary.keys.length === 1 ? "the tool with saved work" : "all "+summary.keys.length+" tools with saved work"}</h3>
+            <ul>{summary.tools.map(tool=><li key={tool.key}>{tool.title}</li>)}</ul>
+            <p>Choose the tools you want to keep using. Your records stay saved even if a tool is outside your plan.</p>
+          </section>}
+          <PricingCards
           mode="checkout"
           preview={preview}
           summary={summary}
           checkoutLoading={checkoutLoading}
           setCheckoutLoading={setCheckoutLoading}
-        />}
+        /></>}
       </TrialActivity>
     </div>
   );
 }
 
-function TrialPreview({ plans = false, upgrades = false }) {
+function TrialPreview({ plans = false, upgrades = false, previewDays }) {
   const { authLoading, accountLoading, isAdmin, user } = useAuth();
   if (authLoading || accountLoading) return <div role="status">Checking access…</div>;
   if (!user) return <AppShell><TrialSignupBox initialMode="signin" accountEntry /></AppShell>;
   if (!isAdmin) return <Navigate to="/" replace />;
   if (upgrades) return <AppShell><UpgradeDemo /></AppShell>;
-  return <AppShell>{plans ? <Subscribe preview /> : <ExpiredAccess preview />}</AppShell>;
+  return <AppShell>{plans ? <Subscribe preview previewDays={previewDays} /> : <ExpiredAccess preview />}</AppShell>;
 }
 
 function DashboardRoute({ welcome = false }) {
@@ -1363,6 +1377,7 @@ export default function App() {
         {modules.map(tool => <Route key={tool.key} path={"/welcome" + tool.path} element={<TourRoute tool={tool} />} />)}
         <Route path="/upgrade-preview" element={<TrialPreview upgrades />} />
         <Route path="/trial-preview" element={<TrialPreview />} />
+        <Route path="/trial-preview/active" element={<TrialPreview plans previewDays={3} />} />
         <Route path="/trial-preview/plans" element={<TrialPreview plans />} />
         <Route path="/welcome" element={<DashboardRoute welcome />} />
 

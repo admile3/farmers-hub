@@ -31,8 +31,8 @@ function load(user) {
 }
 
 export function TrialActivity({ children, preview = false }) {
-  const { user, accountProfile, isExpired, isAdmin } = useAuth();
-  const enabled = user && (preview ? isAdmin : isExpired && accountProfile?.subscriptionStatus === "trial" && !accountProfile.stripeSubscriptionId);
+  const { user, accountProfile, isExpired, isTrial, isAdmin } = useAuth();
+  const enabled = user && (preview ? isAdmin : (isExpired || isTrial) && accountProfile?.subscriptionStatus === "trial" && !accountProfile.stripeSubscriptionId);
   const [result, setResult] = useState(null);
   useEffect(() => {
     if (!enabled) return;

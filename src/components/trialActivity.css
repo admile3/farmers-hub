@@ -13,3 +13,6 @@
 .subscriptionPricingGrid .trialMatch {outline:2px solid #416432;outline-offset:-2px}
 .trialBadge {display:inline-block;background:#34572a;color:white;margin-bottom:10px}
 @media(max-width:640px){.trialTotals{grid-template-columns:1fr}.trialSuggestion{padding:14px}}
+.trialComparison {margin:16px 0}
+.trialComparison p {margin:12px 0 0;line-height:1.5;color:#385237}
+.trialCoverage {font-size:14px;line-height:1.45;color:#354d34;background:#f3f6ef;padding:10px 12px;border-radius:10px;overflow-wrap:anywhere}
