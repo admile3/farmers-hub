@@ -175,24 +175,44 @@ async function run(){
     else current.cancel_at_period_end=cancel_at_period_end;
     assert.equal((await sync()).subscriptionStatus,"active");
   }
+  console.log("PASS schedule and undo cancellation");
   if(connected){
     const declined=await client.paymentMethods.attach("pm_card_chargeCustomerFail",{customer:customer.id});
     const original=(await client.customers.retrieve(customer.id)).invoice_settings.default_payment_method;
     await client.subscriptions.update(current.id,{default_payment_method:declined.id});
-    await client.testHelpers.testClocks.advance(clock.id,{frozen_time:current.items.data[0].current_period_end+7200});
+    // Stop at the renewal boundary. Advancing hours can exhaust sandbox retries.
+    const renewal=current.items.data[0].current_period_end;
+    await client.testHelpers.testClocks.advance(clock.id,{frozen_time:renewal+10});
+    let ready=false;
     for(let i=0;i<60;i++){
       await sleep(2000);
-      if((await client.testHelpers.testClocks.retrieve(clock.id)).status==="ready")break;
+      if((await client.testHelpers.testClocks.retrieve(clock.id)).status==="ready"){ready=true;break}
     }
+    assert.ok(ready,"Renewal clock timed out");
     current=await client.subscriptions.retrieve(current.id,{expand:["latest_invoice"]});
-    if(current.latest_invoice.status==="draft"){
-      await client.invoices.finalizeInvoice(current.latest_invoice.id);
+    const invoice=current.latest_invoice;
+    assert.equal(invoice.billing_reason,"subscription_cycle");
+    assert.equal(invoice.amount_due,500);
+    if(invoice.status==="draft"){
+      await client.invoices.finalizeInvoice(invoice.id,{auto_advance:false});
     }
-    if(current.status==="active"){
-      try{await client.invoices.pay(current.latest_invoice.id,{payment_method:declined.id})}
-      catch(error){if(error.type!=="StripeCardError")throw error}
+    const open=await client.invoices.retrieve(invoice.id);
+    if(!open.attempted){
+      await assert.rejects(client.invoices.pay(invoice.id,{payment_method:declined.id}),e=>e.type==="StripeCardError");
     }
-    current=await client.subscriptions.retrieve(current.id);
+    for(let i=0;i<10;i++){
+      current=await client.subscriptions.retrieve(current.id);
+      if(current.status!=="active")break;
+      await sleep(1000);
+    }
+    console.log("Renewal status",current.status);
+    if(current.status==="canceled"){
+      assert.equal(current.cancellation_details.reason,"payment_failed");
+      assert.equal((await sync("customer.subscription.deleted")).subscriptionStatus,"expired");
+      assert.equal((await record.get()).get("name"),"Isolation check");
+      console.log("PASS failed renewal cancellation and saved work. Recovery untested.");
+      throw Error("Recovery requires a recoverable invoice");
+    }
     assert.equal(current.status,"past_due");
     assert.equal((await sync()).subscriptionStatus,"expired");
     await client.subscriptions.update(current.id,{default_payment_method:original});
@@ -205,6 +225,8 @@ async function run(){
     current.status="active";
     assert.equal((await sync()).subscriptionStatus,"active");
   }
+  assert.deepEqual((await profile()).allowedModules,tools.slice(2));
+  console.log("PASS failed payment recovery and module retention");
   if(connected)current=await client.subscriptions.cancel(current.id);
   else current.status="canceled";
   assert.equal((await sync("customer.subscription.deleted")).subscriptionStatus,"expired");
