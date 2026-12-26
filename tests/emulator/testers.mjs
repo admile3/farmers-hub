@@ -10,7 +10,7 @@ import {loadAccounts} from "../../server/business.js";
 assert.match(process.env.FIRESTORE_EMULATOR_HOST || "",/^127\.0\.0\.1:\d+$/);
 const db=getFirestore(initializeApp({projectId:"demo-toolkit"}));
 const id=Date.now().toString();
-const user=name=>({uid:name+id,email:name+"@example.org",metadata:{}});
+const user=name=>({uid:name+id,email:name+"@example.org",displayName:"Sample Baker",metadata:{}});
 const admin=user("admin"),friend=user("friend");
 const auth={getUserByEmail:async()=>friend,listUsers:async()=>({users:[friend]})};
 const ref=u=>db.doc("users/"+u.uid+"/account/profile");
@@ -33,6 +33,7 @@ for(const base of [
   if(base.stripeSubscriptionId) await assert.rejects(request("grant"),{status:409});
   const {grant}=await request("grant",{confirmBilling:true});
   const current=await read();
+  assert.equal((await loadAccounts(auth,db))[0].tester.name,"Sample Baker");
   assert.deepEqual(current,{...original,testerGrant:grant});
   assert.equal(getAccessStatus(current).status,"tester");
   assert.equal(getAccessStatus(current).allowedModules,"all");

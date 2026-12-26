@@ -37,9 +37,9 @@
 .bizGrid section>a{font-weight:700;font-size:14px}
 
 .biz .testerPanel{overflow-wrap:anywhere}
-.biz .testerPanel form{margin:14px 0;align-items:end}
 .biz .testerPanel label{display:grid;gap:6px;flex:1 1 240px;min-width:0;max-width:420px}
-.biz .testerPanel input{min-width:0;width:100%;font-size:16px;border:1px solid #bcccb4;border-radius:10px;padding:10px}
-.biz .testerReview{margin:12px 0;padding:14px;border-radius:12px;background:#f3f7ef}
-.biz .testerPanel summary{cursor:pointer;font-weight:700;padding:10px 0}
-.biz .testerPanel details .bizRow{border-top:1px solid #dae4d4;padding:10px 0}
+.biz .testerPanel :is(input,select){min-width:0;width:100%;font-size:16px;border:1px solid #bcccb4;border-radius:10px;padding:10px}
+.biz .testerReview{flex:1 0 100%;box-sizing:border-box;margin:12px 0;padding:14px;border-radius:12px;background:#f3f7ef}
+.biz .testerList{max-height:min(50vh,420px);overflow:auto;padding:0 4px}
+.biz .testerList select{width:auto;max-width:100%;background:white;color:inherit}
+.biz .testerList strong{min-width:0}

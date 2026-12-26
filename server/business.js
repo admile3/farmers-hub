@@ -58,19 +58,21 @@ export async function loadAccounts(auth,db) {
     const page=await auth.listUsers(500,token);
     const refs=page.users.map(u=>db.collection("users").doc(u.uid).collection("account").doc("profile"));
     const profiles=refs.length ? await db.getAll(...refs,{fieldMask:[
-      "testerGrant","trialStart","trialEnd","subscriptionStatus","subscriptionPlan","stripeSubscriptionId",
+      "displayName","testerGrant","trialStart","trialEnd","subscriptionStatus","subscriptionPlan","stripeSubscriptionId",
       "paidConfirmation","workspace.moduleDays","onboardingComplete"
     ]}) : [];
     page.users.forEach((u,i)=>{
       emails.set(u.uid,u.email);
       const profile=profiles[i].data();
       rows.push({uid:u.uid,last:Date.parse(u.metadata.lastSignInTime),created:Date.parse(u.metadata.creationTime),
-        profile,tester:profile?.testerGrant ? testerRow(u,profile) : null});
+        profile,tester:u.email ? {...testerRow(u,profile || {}),
+          name:typeof profile?.displayName==="string" && profile.displayName.trim() || u.displayName || "",
+          disabled:!!u.disabled, incomplete:!profile} : null});
     });
     token=page.pageToken;
   } while(token);
   for(const {tester} of rows) {
-    if(tester) tester.grant={...tester.grant,by:emails.get(tester.grant.by) || "former administrator"};
+    if(tester?.grant) tester.grant={...tester.grant,by:emails.get(tester.grant.by) || "former administrator"};
   }
   return rows;
 }

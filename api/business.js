@@ -30,14 +30,14 @@ export default async function handler(req,res) {
         billingSignals(new Stripe(key,{timeout:4500,maxNetworkRetries:0}),now,prices).catch(()=>null) : null
     ]);
     const open=tickets.docs.filter(d=>d.get("uid")!==identity.uid && d.get("status")!=="Resolved");
-    const testers=accounts.filter(a=>a.profile?.testerGrant).map(a=>a.tester);
+    const directory=accounts.slice().sort((a,b)=>b.created-a.created).map(a=>a.tester).filter(Boolean);
     const customers=accounts.filter(a=>!a.profile?.testerGrant);
     const summary=businessSummary(customers,now);
     const [activity,points]=await Promise.all([
       activityReport(customers,db,now),history(db,now,summary).catch(()=>null)
     ]);
     const ended=signals?.ended ?? null;
-    return res.status(200).json({...summary,testers,...activity,points,
+    return res.status(200).json({...summary,directory,...activity,points,
       billing:signals && {scheduled:signals.scheduled,overdue:signals.overdue,recent:signals.recent},
       unanswered:open.filter(d=>!d.get("bySupport")).length,
       support:open.length,waiting:open.filter(d=>d.get("status")==="Awaiting reply").length,

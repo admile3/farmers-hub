@@ -1,66 +1,80 @@
 import { useState } from "react";
 
-export default function TesterAccess({user,testers,refresh}) {
-  const [email,setEmail]=useState("");
-  const [selected,setSelected]=useState(null);
+export default function TesterAccess({user,directory,refresh}) {
+  const [query,setQuery]=useState("");
+  const [onlyTesters,setOnlyTesters]=useState(false);
+  const [pending,setPending]=useState(null);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
   const [error,setError]=useState("");
-  async function request(action) {
+  const rows=directory || [];
+  const matches=rows.filter(t=>(!onlyTesters || t.grant) &&
+    (t.email+" "+t.name).toLowerCase().includes(query.trim().toLowerCase()));
+
+  async function save(t) {
     setBusy(true);
     setError("");
-    setMessage("");
     try {
       const token=await user.getIdToken();
       const response=await fetch("/api/business",{
-        method:"POST", headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
-        body:JSON.stringify({action,email:email.trim(),uid:selected?.uid,
-          confirmBilling:selected?.billing,grantId:selected?.grant?.id})
+        method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+        body:JSON.stringify({action:t.grant?"revoke":"grant",email:t.email,uid:t.uid,
+          confirmBilling:t.billing,grantId:t.grant?.id})
       });
-      const row=await response.json();
-      if(!response.ok) throw new Error(row.error || "Check administrator access.");
-      setSelected(row);
-      setEmail(row.email);
-      if(action!=="lookup") {
-        setMessage(row.grant ? "Tester access granted." : "Tester access revoked. Normal plan and trial rules apply.");
-        refresh();
-      }
+      const result=await response.json();
+      if(!response.ok) throw new Error(result.error || "Check administrator access.");
+      setMessage(t.email+(result.grant?" now has tester access.":" returned to standard access."));
     } catch(err) {
-      setSelected(null);
       setError(err instanceof SyntaxError ? "Refresh and check this account again." : err.message);
-    } finally { setBusy(false); }
+    } finally {
+      setPending(null);
+      setBusy(false);
+      refresh();
+    }
   }
   return <section className="testerPanel">
-    <h2>Tester access {testers && <span>({testers.length})</span>}</h2>
-    <small>Give a registered user all 20 tools for free until you revoke access. Admin permissions stay separate.</small>
-    <form className="bizRow" onSubmit={e=>{e.preventDefault();request("lookup");}}>
-      <label>Account email
-        <input type="email" required autoComplete="off" disabled={busy} value={email}
-          onChange={e=>{setEmail(e.target.value);setSelected(null);setError("");setMessage("");}}/>
+    <h2>Tester access</h2>
+    <small>Testers get all 20 tools for free until you switch them back to standard access.</small>
+    <div className="bizRow">
+      <label>Find a user
+        <input type="search" placeholder="Name or email" value={query} disabled={busy}
+          onChange={e=>{setQuery(e.target.value);setPending(null);}}/>
       </label>
-      <button disabled={busy} className="secondaryButton">Find account</button>
-    </form>
+      <button className="secondaryButton" disabled={busy} aria-pressed={onlyTesters}
+        onClick={()=>{setOnlyTesters(!onlyTesters);setPending(null);}}>
+        {onlyTesters?"Show everyone":"Testers only ("+rows.filter(t=>t.grant).length+")"}
+      </button>
+    </div>
     {error && <p role="alert">{error}</p>}
-    <div role="status">{busy?"Checking account…":message}</div>
-    {selected && <div className="testerReview">
-      <strong>{selected.email}</strong>
-      <small>Underlying plan · {selected.status} {selected.plan || ""}</small>
-      {selected.billing && <p>Stripe billing is linked. Changing tester access will not cancel or pause any payments.</p>}
-      <p>{selected.grant?"Revoking restores the original trial or plan. Saved work stays intact.":"Grant full access indefinitely without requiring a card?"}</p>
-      <div className="bizRow">
-        <button className="primaryButton" disabled={busy} onClick={()=>request(selected.grant?"revoke":"grant")}>
-          {selected.grant?"Revoke tester access":"Grant tester access"}
-        </button>
-        <button className="secondaryButton" disabled={busy} onClick={()=>{setSelected(null);setMessage("");}}>Close</button>
-      </div>
-    </div>}
-    {testers?.length>0 && <details>
-      <summary>Active testers ({testers.length})</summary>
-      {testers.map(t=><div key={t.uid} className="bizRow">
-        <strong>{t.email}<small>Granted {new Date(t.grant.at).toLocaleDateString()} by {t.grant.by}</small></strong>
-        <button className="secondaryButton" disabled={busy} aria-label={"Review "+t.email}
-          onClick={()=>{setEmail(t.email);setSelected(t);setMessage("");setError("");}}>Review</button>
-      </div>)}
-    </details>}
+    <div role="status">{busy?"Updating access…":message}</div>
+    {directory && !matches.length && <p>No matching users.</p>}
+    <div className="testerList">
+      {matches.map(t=>{
+        const reviewing=pending===t;
+        const locked=t.status==="admin"?"Administrator":t.incomplete?"Setup pending":
+          t.disabled && !t.grant?"Disabled":null;
+        return <div key={t.uid} className="bizRow">
+          <strong>{t.email}<small>{[t.name,t.status==="active"?t.plan || "Subscribed":t.status].filter(Boolean).join(" · ")}</small>
+            {t.grant && <small>Granted {new Date(t.grant.at).toLocaleDateString()} by {t.grant.by}</small>}
+          </strong>
+          {locked?<small>{locked}</small>:<select aria-label={"Access for "+t.email} disabled={busy}
+            value={Boolean(t.grant)!==reviewing?"tester":"standard"}
+            onChange={()=>{setPending(reviewing?null:t);setMessage("");setError("");}}>
+            <option value="standard">Standard</option>
+            <option value="tester">Tester</option>
+          </select>}
+          {reviewing && <div className="testerReview">
+            {t.billing && <p>Stripe billing is linked. This change won’t cancel or pause payments.</p>}
+            <p>{t.grant?"Restore the original trial or plan for ":"Grant free access indefinitely to "}{t.email}?</p>
+            <div className="bizRow">
+              <button className="primaryButton" disabled={busy} onClick={()=>save(t)}>
+                {t.grant?"Revoke tester access":"Grant tester access"}
+              </button>
+              <button className="secondaryButton" disabled={busy} onClick={()=>setPending(null)}>Cancel</button>
+            </div>
+          </div>}
+        </div>;
+      })}
+    </div>
   </section>;
 }
