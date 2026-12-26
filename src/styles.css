@@ -16014,3 +16014,29 @@ body:has(.tourZoom[open]) { overflow:hidden; }
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Size each Remove action against the available card width, including split views. */
+.bakingPlanner .panel:has(.editable-row) {
+  container-type: inline-size;
+  container-name: bake-editor;
+}
+.bakingPlanner .recipe-row.editable-row {
+  grid-template-columns: minmax(0, 1fr) clamp(150px, 28%, 210px) max-content;
+  gap: 14px;
+}
+.bakingPlanner .editable-row > :not(.btn) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bakingPlanner .editable-row .input-wrap input { min-width: 0; }
+@container bake-editor (max-width: 540px) {
+  .bakingPlanner .recipe-row.editable-row {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: end;
+  }
+  .bakingPlanner .editable-row > :first-child { grid-column: 1 / -1; }
+}
+@container bake-editor (max-width: 355px) {
+  .bakingPlanner .recipe-row.editable-row { grid-template-columns: minmax(0, 1fr); }
+  .bakingPlanner .editable-row .btn { width: 100%; justify-content: center; }
+}
