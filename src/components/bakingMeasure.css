@@ -1,0 +1,15 @@
+.bakingPlanner .bakingMeasure{min-width:0}
+.bakingPlanner .bakingMeasure .input-wrap input{min-width:0;flex:1 1 0}
+.bakingPlanner .bakingMeasure .input-wrap select{
+  width:auto;max-width:46%;min-width:62px;min-height:44px;padding:6px 7px;
+  align-self:stretch;border:0;border-left:1px solid #dce4d9;border-radius:0;
+  color:#25442d;background:#f5f8f1;font:inherit;font-weight:700;cursor:pointer
+}
+.bakingPlanner .bakingMeasure select:focus-visible{outline:2px solid #436b37;outline-offset:-3px}
+.bakingPlanner .measureFactor{background:none;border:0;color:#345c31;text-align:left;font-size:13px;text-decoration:underline;padding:5px 0;cursor:pointer}
+.bakingPlanner .bakingMeasure dialog{width:min(410px,90vw);box-sizing:border-box;border:1px solid #d4ddca;border-radius:18px;padding:22px;color:#253a25;background:white;margin:auto}
+.bakingPlanner .bakingMeasure dialog::backdrop{background:#15261980}
+.bakingPlanner .bakingMeasure dialog label{display:grid;gap:6px;margin:14px 0}
+.bakingPlanner .bakingMeasure dialog input{width:100%;padding:10px;border:1px solid #b3c1ac;border-radius:10px;font-size:16px}
+.bakingPlanner .bakingMeasure dialog p{font-size:14px;font-weight:400;line-height:1.5}
+.bakingPlanner .bakingMeasure [role=alert]{color:#963710}

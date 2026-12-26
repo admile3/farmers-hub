@@ -1,3 +1,16 @@
+import BakingMeasure from "../components/BakingMeasure.jsx";
+import {
+  defaultSettings, starterFeedingPresets, pantryCategories, blankPantryItem,
+  makeId, pantryAmount, formatPackageSize, formatMoney,
+  normalizePantryItem, formatLowStockAlert, getRemainingPackageCount, findPantryMatch,
+  getInventoryStatus, formatSmartWeight, formatPullWeight, formatCompactPackagePull,
+  buildIngredientPullRow, calculatePlanIngredientCost, round, formatNumber,
+  formatGrams, formatWeight, getRecipeIngredientMode, formatIngredientCompanion,
+  minutesToLabel, minutesToClock, addMinutesToTime, getTodayISODate,
+  formatDisplayDate, getBakingProductName, getBakingProductUnit, getBakingProductCategory,
+  getBakingProductId, resourceLabel, normalizeRecipe, calculateRecipePlan,
+  buildProductionSchedule, buildPlanCostRows
+} from "../lib/bakingCalculations.mjs";
 import Walkthrough, { useWalkthrough } from "../components/Walkthrough.jsx";
 import { guideForMode, bakingStep } from "../lib/bakingWalkthrough.js";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
@@ -195,1205 +208,6 @@ const initialRecipes = [
   }
 ];
 
-const defaultSettings = {
-  altitudeFt: 980,
-  baselineTempF: 72,
-  baselineHumidityPct: 55,
-  starterHydrationPct: 100,
-  levainBufferPct: 10,
-  ingredientBufferPct: 3,
-  mixerCapacityG: 7000,
-  proofingCapacityUnits: 24,
-  defaultStartTime: "06:00",
-  bakingPlannerMode: "",
-  starterName: "",
-  useStarterNameInLabels: false,
-  starterFeedingPreset: "1:2:2",
-  starterSeedParts: 1,
-  starterFlourParts: 2,
-  starterWaterParts: 2
-};
-
-const starterFeedingPresets = {
-  "1:1:1": { seed: 1, flour: 1, water: 1 },
-  "1:2:2": { seed: 1, flour: 2, water: 2 },
-  "1:3:3": { seed: 1, flour: 3, water: 3 },
-  "1:5:5": { seed: 1, flour: 5, water: 5 }
-};
-
-const pantryCategories = [
-  "Flour",
-  "Grain",
-  "Starter",
-  "Sweetener",
-  "Fat",
-  "Salt",
-  "Dairy",
-  "Add-In",
-  "Seed",
-  "Spice",
-  "Packaging",
-  "Other"
-];
-
-const pantryUnits = ["g", "kg", "oz", "lb"];
-
-const blankPantryItem = {
-  id: "",
-  name: "",
-  category: "Flour",
-  source: "",
-  packageSize: "",
-  packageUnit: "lb",
-  packageCost: "",
-  trackInventory: false,
-  quantityOnHand: "",
-  onHandUnit: "lb",
-  lowStockThreshold: "",
-  lowStockAlertMode: "weight",
-  lowStockPackageThreshold: "",
-  notes: ""
-};
-
-const unitToGrams = {
-  g: 1,
-  kg: 1000,
-  oz: 28.349523125,
-  lb: 453.59237
-};
-
-function makeId(prefix = "item") {
-  return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-function convertToGrams(size, unit) {
-  return (Number(size) || 0) * (unitToGrams[unit] || 1);
-}
-
-function formatMoney(value, digits = 4) {
-  const number = Number(value) || 0;
-
-  return number.toLocaleString("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: number > 0 && number < 1 ? digits : 2,
-    maximumFractionDigits: number > 0 && number < 1 ? digits : 2
-  });
-}
-
-function normalizePantryItem(item = {}) {
-  const packageSize = item.packageSize === "" ? "" : Number(item.packageSize) || 0;
-  const packageCost = item.packageCost === "" ? "" : Number(item.packageCost) || 0;
-  const packageUnit = pantryUnits.includes(item.packageUnit) ? item.packageUnit : "lb";
-  const onHandUnit = pantryUnits.includes(item.onHandUnit) ? item.onHandUnit : packageUnit;
-  const quantityOnHand =
-    item.quantityOnHand === "" ? "" : Number(item.quantityOnHand) || 0;
-  const lowStockThreshold =
-    item.lowStockThreshold === "" ? "" : Number(item.lowStockThreshold) || 0;
-  const lowStockAlertMode = item.lowStockAlertMode === "package" ? "package" : "weight";
-  const lowStockPackageThreshold =
-    item.lowStockPackageThreshold === "" ? "" : Number(item.lowStockPackageThreshold) || 0;
-  const packageGrams = convertToGrams(packageSize, packageUnit);
-  const quantityOnHandGrams = convertToGrams(quantityOnHand, onHandUnit);
-  const lowStockThresholdGrams =
-    lowStockAlertMode === "package"
-      ? packageGrams * (Number(lowStockPackageThreshold) || 0)
-      : convertToGrams(lowStockThreshold, onHandUnit);
-  const costPerGram =
-    packageGrams > 0 && Number(packageCost) > 0
-      ? Number(packageCost) / packageGrams
-      : 0;
-
-  return {
-    ...blankPantryItem,
-    ...item,
-    id: item.id || makeId("pantry"),
-    packageSize,
-    packageUnit,
-    packageCost,
-    trackInventory: Boolean(item.trackInventory),
-    quantityOnHand,
-    onHandUnit,
-    lowStockThreshold,
-    lowStockAlertMode,
-    lowStockPackageThreshold,
-    packageGrams,
-    quantityOnHandGrams,
-    lowStockThresholdGrams,
-    costPerGram,
-    costPerOunce: costPerGram * 28.349523125,
-    costPerPound: costPerGram * 453.59237
-  };
-}
-
-function formatLowStockAlert(item) {
-  if (!item?.trackInventory) return "None";
-
-  if (item.lowStockAlertMode === "package") {
-    const threshold = Number(item.lowStockPackageThreshold) || 0;
-    if (threshold <= 0) return "None";
-    const label = threshold === 1 ? "package" : "packages";
-    return `Below ${formatNumber(threshold, 2)} ${label}`;
-  }
-
-  return Number(item.lowStockThresholdGrams) > 0
-    ? formatSmartWeight(item.lowStockThresholdGrams)
-    : "None";
-}
-
-function getRemainingPackageCount(item) {
-  const packageGrams = Number(item?.packageGrams) || 0;
-  const onHand = Number(item?.quantityOnHandGrams) || 0;
-
-  return packageGrams > 0 ? onHand / packageGrams : 0;
-}
-
-function normalizeIngredientName(value) {
-  return String(value || "")
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function findPantryMatch(ingredientName, pantryItems) {
-  const target = normalizeIngredientName(ingredientName);
-  if (!target) return null;
-
-  const normalizedPantry = pantryItems.map((item) => ({
-    item,
-    name: normalizeIngredientName(item.name)
-  }));
-
-  const exactMatch = normalizedPantry.find(({ name }) => name === target);
-  if (exactMatch) return exactMatch.item;
-
-  const containedMatch = normalizedPantry.find(({ name }) => {
-    if (!name) return false;
-    return name.includes(target) || target.includes(name);
-  });
-
-  return containedMatch?.item || null;
-}
-
-function getInventoryStatus(row) {
-  const item = row?.pantryItem;
-
-  if (!item?.trackInventory) {
-    return {
-      status: "not-tracked",
-      label: "Current inventory not tracked",
-      className: "muted tiny"
-    };
-  }
-
-  const onHand = Number(item.quantityOnHandGrams) || 0;
-  const needed = Number(row.grams) || 0;
-  const lowThreshold = Number(item.lowStockThresholdGrams) || 0;
-  const lowPackageThreshold = Number(item.lowStockPackageThreshold) || 0;
-  const remainingAfterPull = onHand - needed;
-  const remainingPackagesAfterPull =
-    Number(item.packageGrams) > 0 ? remainingAfterPull / Number(item.packageGrams) : 0;
-
-  if (needed > onHand) {
-    return {
-      status: "short",
-      label: `Short ${formatSmartWeight(needed - onHand)}`,
-      className: "warning-text tiny"
-    };
-  }
-
-  if (
-    item.lowStockAlertMode === "package" &&
-    lowPackageThreshold > 0 &&
-    remainingPackagesAfterPull <= lowPackageThreshold
-  ) {
-    return {
-      status: "low",
-      label: `Low after pull, ${formatNumber(remainingPackagesAfterPull, 2)} package${remainingPackagesAfterPull === 1 ? "" : "s"} left`,
-      className: "warning-text tiny"
-    };
-  }
-
-  if (item.lowStockAlertMode !== "package" && lowThreshold > 0 && remainingAfterPull <= lowThreshold) {
-    return {
-      status: "low",
-      label: `Low after pull, ${formatSmartWeight(remainingAfterPull)} left`,
-      className: "warning-text tiny"
-    };
-  }
-
-  return {
-    status: "ok",
-    label: `${formatSmartWeight(remainingAfterPull)} left after pull`,
-    className: "muted tiny"
-  };
-}
-
-
-function formatSmartWeight(value, label = "") {
-  const grams = Number(value) || 0;
-  let base = formatGrams(grams);
-
-  if (grams >= 453.59237) {
-    base = `${(grams / 453.59237).toLocaleString("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    })} lb (${formatGrams(grams)})`;
-  } else if (grams > GRAMS_PER_OUNCE) {
-    base = `${formatOunces(grams)} oz (${formatGrams(grams)})`;
-  }
-
-  return label ? `${base} ${label}` : base;
-}
-
-
-function formatPullWeight(value) {
-  const grams = Number(value) || 0;
-  const roundedGrams = Math.round(grams).toLocaleString("en-US");
-
-  if (grams >= 453.59237) {
-    const pounds = (grams / 453.59237).toLocaleString("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
-
-    return `${pounds} lb (${roundedGrams} g)`;
-  }
-
-  if (grams >= GRAMS_PER_OUNCE) {
-    const ounces = (grams / GRAMS_PER_OUNCE).toLocaleString("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
-
-    return `${ounces} oz (${roundedGrams} g)`;
-  }
-
-  return `${roundedGrams} g`;
-}
-
-function formatCompactPackagePull(row) {
-  if (row?.isNonCosted) return "N/A";
-  if (!row?.pantryItem?.packageGrams || !row.packageCount) return "No match";
-
-  const item = row.pantryItem;
-  const packageSize = formatNumber(item.packageSize, 2);
-  const packageCount = row.packageCount.toLocaleString("en-US", {
-    minimumFractionDigits: row.packageCount < 1 ? 2 : 1,
-    maximumFractionDigits: 2
-  });
-
-  return `${packageCount} × ${packageSize}${item.packageUnit}`;
-}
-
-function buildIngredientPullRow(name, grams, pantryItems, options = {}) {
-  const isNonCosted = Boolean(options.isNonCosted);
-  const pantryItem = isNonCosted ? null : findPantryMatch(name, pantryItems);
-  const amount = Number(grams) || 0;
-  const estimatedCost = pantryItem?.costPerGram ? amount * pantryItem.costPerGram : 0;
-  const packageCount = pantryItem?.packageGrams ? amount / pantryItem.packageGrams : 0;
-
-  return {
-    name,
-    grams: amount,
-    pantryItem,
-    estimatedCost,
-    packageCount,
-    isNonCosted
-  };
-}
-
-function formatPackagePull(row) {
-  if (!row?.pantryItem?.packageGrams || !row.packageCount) return "";
-
-  const item = row.pantryItem;
-  const packageSize = formatNumber(item.packageSize, 2);
-  const packageCount = row.packageCount.toLocaleString("en-US", {
-    minimumFractionDigits: row.packageCount < 1 ? 2 : 1,
-    maximumFractionDigits: 2
-  });
-
-  return `Pull ${packageCount} × ${packageSize}${item.packageUnit} package${row.packageCount === 1 ? "" : "s"}`;
-}
-
-
-function buildPlanCostRows(plan, pantryItems, starterLabel, includeBuffer = false, ingredientBufferPct = 0) {
-  if (!plan) return [];
-
-  const multiplier = includeBuffer ? 1 + (Number(ingredientBufferPct) || 0) / 100 : 1;
-  const rows = [];
-
-  plan.flourBreakdown.forEach((flour) => {
-    rows.push(buildIngredientPullRow(flour.name, flour.grams * multiplier, pantryItems));
-  });
-
-  rows.push(
-    buildIngredientPullRow("Water", plan.waterG * multiplier, pantryItems, {
-      isNonCosted: true
-    })
-  );
-
-  if (plan.bassinageWaterG > 0) {
-    rows.push(
-      buildIngredientPullRow(
-        "Bassinage Water",
-        plan.bassinageWaterG * multiplier,
-        pantryItems,
-        { isNonCosted: true }
-      )
-    );
-  }
-
-  rows.push(
-    buildIngredientPullRow(starterLabel, plan.starterG * multiplier, pantryItems, {
-      isNonCosted: true
-    })
-  );
-  rows.push(buildIngredientPullRow("Salt", plan.saltG * multiplier, pantryItems));
-
-  plan.otherBreakdown.forEach((ingredient) => {
-    rows.push(buildIngredientPullRow(ingredient.name, ingredient.grams * multiplier, pantryItems));
-  });
-
-  return rows.filter((row) => row.grams > 0);
-}
-
-function calculatePlanIngredientCost(plan, pantryItems, starterLabel, includeBuffer = false, ingredientBufferPct = 0) {
-  const rows = buildPlanCostRows(
-    plan,
-    pantryItems,
-    starterLabel,
-    includeBuffer,
-    ingredientBufferPct
-  );
-
-  const totalCost = rows.reduce((sum, row) => sum + (row.estimatedCost || 0), 0);
-  const costedRows = rows.filter((row) => !row.isNonCosted);
-  const matchedRows = costedRows.filter((row) => row.pantryItem).length;
-  const totalRows = costedRows.length;
-  const unmatchedRows = costedRows.filter((row) => !row.pantryItem);
-
-  return {
-    rows,
-    totalCost,
-    costPerUnit: plan?.quantity ? totalCost / plan.quantity : totalCost,
-    matchedRows,
-    totalRows,
-    unmatchedRows
-  };
-}
-
-
-function round(value, digits = 0) {
-  const factor = Math.pow(10, digits);
-  return Math.round((Number(value) || 0) * factor) / factor;
-}
-
-function formatNumber(value, digits = 2) {
-  const rounded = round(value, digits);
-  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
-}
-
-const GRAMS_PER_OUNCE = 28.349523125;
-
-function formatGrams(value) {
-  return `${Math.round(Number(value) || 0).toLocaleString("en-US")}g`;
-}
-
-function formatOunces(value) {
-  return ((Number(value) || 0) / GRAMS_PER_OUNCE).toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
-
-function formatWeight(value, label = "") {
-  const grams = Number(value) || 0;
-  const base =
-    grams > GRAMS_PER_OUNCE
-      ? `${formatGrams(grams)}/${formatOunces(grams)}oz`
-      : formatGrams(grams);
-
-  return label ? `${base} ${label}` : base;
-}
-
-function getRecipeIngredientMode(recipe) {
-  return recipe?.ingredientMode === "weight" ? "weight" : "percentage";
-}
-
-function getIngredientModeLabel(mode) {
-  return mode === "weight" ? "Fixed Weights" : "Baker's Percentages";
-}
-
-function getOtherIngredientPctValue(ingredient) {
-  return Number(ingredient?.pct) || 0;
-}
-
-function getOtherIngredientWeightValue(ingredient) {
-  return Number(ingredient?.grams) || 0;
-}
-
-function getSaltWeightValue(recipe) {
-  return Number(recipe?.saltWeightG) || 0;
-}
-
-function getHydrationWeightValue(recipe) {
-  return Number(recipe?.hydrationWeightG) || 0;
-}
-
-function getInitialHydrationWeightValue(recipe) {
-  return Number(recipe?.initialHydrationWeightG) || 0;
-}
-
-function getBassinageWeightValue(recipe) {
-  return Number(recipe?.bassinageWeightG) || 0;
-}
-
-function getStarterWeightValue(recipe) {
-  return Number(recipe?.starterWeightG) || 0;
-}
-
-function getFlourPctValue(flour) {
-  return Number(flour?.pct) || 0;
-}
-
-function getFlourWeightValue(flour) {
-  return Number(flour?.grams) || 0;
-}
-
-function roundRecipeValue(value, digits = 1) {
-  const factor = Math.pow(10, digits);
-  return Math.round((Number(value) || 0) * factor) / factor;
-}
-
-function formatIngredientCompanion(value, mode) {
-  if (mode === "weight") {
-    return `${formatNumber(value, 2)}%`;
-  }
-
-  return formatGrams(value);
-}
-
-function minutesToLabel(minutes) {
-  const h = Math.floor(minutes / 60);
-  const m = Math.round(minutes % 60);
-  if (h <= 0) return `${m} min`;
-  if (m === 0) return `${h} hr`;
-  return `${h} hr ${m} min`;
-}
-
-function timeToMinutes(time) {
-  const [h, m] = time.split(":").map(Number);
-  return h * 60 + m;
-}
-
-function minutesToClock(totalMinutes) {
-  const dayMin = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
-  const hour24 = Math.floor(dayMin / 60);
-  const minute = dayMin % 60;
-  const ampm = hour24 >= 12 ? "PM" : "AM";
-  let hour12 = hour24 % 12;
-  if (hour12 === 0) hour12 = 12;
-  return `${hour12}:${String(minute).padStart(2, "0")} ${ampm}`;
-}
-
-function addMinutesToTime(time, minutes) {
-  return minutesToClock(timeToMinutes(time) + Math.round(minutes));
-}
-
-function getTodayISODate() {
-  const date = new Date();
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function formatDisplayDate(dateString) {
-  if (!dateString) return "";
-  const [year, month, day] = dateString.split("-").map(Number);
-  const date = new Date(year, month - 1, day);
-
-  return date.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric"
-  });
-}
-
-
-function getBakingProductName(recipe = {}) {
-  return recipe.productDirectory?.productName || recipe.name || "Untitled Baking Product";
-}
-
-function getBakingProductUnit(recipe = {}) {
-  return recipe.productDirectory?.sellingUnit || recipe.unitsLabel || "unit";
-}
-
-function getBakingProductCategory(recipe = {}) {
-  if (
-    recipe.category === "Loaf" ||
-    recipe.category === "Baguette" ||
-    recipe.category === "Pan Loaf"
-  ) {
-    return "Bread";
-  }
-
-  return "Baked Goods";
-}
-
-function getBakingProductId(recipe = {}) {
-  return `baking-${recipe.id}`;
-}
-
-function resourceLabel(resource) {
-  if (!resource) return "";
-  return resource.charAt(0).toUpperCase() + resource.slice(1);
-}
-
-function tempFermentationFactor(tempF, baselineF) {
-  const diff = tempF - baselineF;
-  const factor = 1 - diff * 0.035;
-  return Math.min(1.35, Math.max(0.62, factor));
-}
-
-function humidityHydrationAdjustment(humidityPct, baselineHumidityPct) {
-  const diff = humidityPct - baselineHumidityPct;
-  if (diff <= -20) return 1.5;
-  if (diff <= -10) return 0.8;
-  if (diff >= 20) return -1.0;
-  if (diff >= 10) return -0.5;
-  return 0;
-}
-
-function altitudeBakeAdjustment(altitudeFt) {
-  if (altitudeFt < 1500) return { tempF: 0, timePct: 0, hydrationPct: 0 };
-  if (altitudeFt < 3000) return { tempF: 5, timePct: 3, hydrationPct: 0.5 };
-  if (altitudeFt < 5000) return { tempF: 10, timePct: 6, hydrationPct: 1 };
-  return { tempF: 15, timePct: 10, hydrationPct: 1.5 };
-}
-
-function normalizeRecipe(recipe) {
-  const bakeLossPct = Number(recipe.bakeLossPct) || 0;
-  const preBakeUnitWeight =
-    Number(recipe.preBakeUnitWeight) ||
-    (Number(recipe.finishedUnitWeight)
-      ? Number(recipe.finishedUnitWeight) / (1 - bakeLossPct / 100)
-      : 500);
-  const finishedUnitWeight =
-    Number(recipe.finishedUnitWeight) ||
-    preBakeUnitWeight * (1 - bakeLossPct / 100);
-  const bassinagePct = Number(recipe.bassinagePct) || 0;
-  const hydrationPct = Number(recipe.hydrationPct) || 0;
-  const initialHydrationPct =
-    recipe.initialHydrationPct !== undefined
-      ? Number(recipe.initialHydrationPct) || 0
-      : Math.max(0, hydrationPct - bassinagePct);
-
-  return {
-    ...recipe,
-    preBakeUnitWeight,
-    finishedUnitWeight,
-    listInProductDirectory: Boolean(recipe.listInProductDirectory),
-    productDirectory: {
-      productName: recipe.productDirectory?.productName || recipe.name || "",
-      sellingUnit: recipe.productDirectory?.sellingUnit || recipe.unitsLabel || "unit",
-      unitsPerBatch:
-        recipe.productDirectory?.unitsPerBatch !== undefined
-          ? Number(recipe.productDirectory.unitsPerBatch) || 0
-          : Number(recipe.ovenCapacityUnits) || 1,
-      laborHoursPerBatch:
-        recipe.productDirectory?.laborHoursPerBatch !== undefined
-          ? Number(recipe.productDirectory.laborHoursPerBatch) || 0
-          : 0,
-      notes: recipe.productDirectory?.notes || ""
-    },
-    ingredientMode: getRecipeIngredientMode(recipe),
-    hydrationWeightG:
-      recipe.hydrationWeightG !== undefined
-        ? Number(recipe.hydrationWeightG) || 0
-        : 0,
-    initialHydrationWeightG:
-      recipe.initialHydrationWeightG !== undefined
-        ? Number(recipe.initialHydrationWeightG) || 0
-        : 0,
-    bassinageWeightG:
-      recipe.bassinageWeightG !== undefined
-        ? Number(recipe.bassinageWeightG) || 0
-        : 0,
-    starterWeightG:
-      recipe.starterWeightG !== undefined
-        ? Number(recipe.starterWeightG) || 0
-        : 0,
-    saltWeightG:
-      recipe.saltWeightG !== undefined
-        ? Number(recipe.saltWeightG) || 0
-        : 0,
-    mixingMethod:
-      recipe.mixingMethod ||
-      (Number(recipe.process?.autolyseMin) > 0 ? "autolyse" : "straight"),
-    useBassinage: Boolean(recipe.useBassinage),
-    initialHydrationPct,
-    bassinagePct,
-    flourTypes: (recipe.flourTypes || [{ name: "Bread Flour", pct: 100 }]).map((flour) => ({
-      ...flour,
-      pct: flour.pct !== undefined ? Number(flour.pct) || 0 : 0,
-      grams: flour.grams !== undefined ? Number(flour.grams) || 0 : 0
-    })),
-    otherIngredients: (recipe.otherIngredients || []).map((ingredient) => ({
-      ...ingredient,
-      pct: ingredient.pct !== undefined ? Number(ingredient.pct) || 0 : 0,
-      grams: ingredient.grams !== undefined ? Number(ingredient.grams) || 0 : 0
-    })),
-    process: {
-      autolyseMin: 0,
-      mixMin: 0,
-      bulkMin: 0,
-      foldCount: 0,
-      foldIntervalMin: 30,
-      foldDurationMin: 5,
-      divideAndPreshapeMin: 12,
-      benchRestMin: 0,
-      finalShapeMin: 10,
-      finalProofMin: 0,
-      bakeTempF: 400,
-      bakeMin: 30,
-      coolMin: 60,
-      ...(recipe.process || {})
-    }
-  };
-}
-
-function calculateRecipePlan(rawRecipe, quantity, env, settings) {
-  const recipe = normalizeRecipe(rawRecipe);
-  const qty = Number(quantity) || 0;
-  const ingredientMode = getRecipeIngredientMode(recipe);
-  const percentageMode = ingredientMode === "percentage";
-
-  const rawHydrationPct = recipe.useBassinage
-    ? Number(recipe.initialHydrationPct || 0) + Number(recipe.bassinagePct || 0)
-    : Number(recipe.hydrationPct) || 0;
-
-  const humidityAdj = humidityHydrationAdjustment(
-    env.humidityPct,
-    settings.baselineHumidityPct
-  );
-  const altitudeAdj = altitudeBakeAdjustment(settings.altitudeFt);
-  const hydrationAdjustmentPct = humidityAdj + altitudeAdj.hydrationPct;
-
-  const rawOtherPct = recipe.otherIngredients.reduce(
-    (sum, item) => sum + getOtherIngredientPctValue(item),
-    0
-  );
-
-  const fallbackFormulaTotalPct =
-    100 + rawHydrationPct + Number(recipe.starterPct || 0) +
-    Number(recipe.saltPct || 0) + rawOtherPct;
-  const fallbackBaseFlourPerUnit =
-    fallbackFormulaTotalPct > 0
-      ? Number(recipe.preBakeUnitWeight || 0) / (fallbackFormulaTotalPct / 100)
-      : 0;
-
-  let doughWeight = qty * recipe.preBakeUnitWeight;
-  let baseFlourG = 0;
-  let starterG = 0;
-  let waterG = 0;
-  let initialWaterG = 0;
-  let bassinageWaterG = 0;
-  let saltG = 0;
-  let adjustedHydrationPct = rawHydrationPct + hydrationAdjustmentPct;
-  let adjustedInitialHydrationPct = recipe.useBassinage
-    ? Number(recipe.initialHydrationPct || 0) + hydrationAdjustmentPct
-    : adjustedHydrationPct;
-  let adjustedBassinagePct = recipe.useBassinage ? Number(recipe.bassinagePct || 0) : 0;
-  let effectiveStarterPct = Number(recipe.starterPct) || 0;
-  let effectiveSaltPct = Number(recipe.saltPct) || 0;
-  let flourBreakdown = [];
-  let otherBreakdown = [];
-
-  if (percentageMode) {
-    const formulaTotalPct =
-      100 + adjustedHydrationPct + effectiveStarterPct + effectiveSaltPct + rawOtherPct;
-
-    baseFlourG = formulaTotalPct > 0 ? doughWeight / (formulaTotalPct / 100) : 0;
-    starterG = (baseFlourG * effectiveStarterPct) / 100;
-    waterG = (baseFlourG * adjustedHydrationPct) / 100;
-    initialWaterG = (baseFlourG * adjustedInitialHydrationPct) / 100;
-    bassinageWaterG = (baseFlourG * adjustedBassinagePct) / 100;
-    saltG = (baseFlourG * effectiveSaltPct) / 100;
-
-    flourBreakdown = recipe.flourTypes.map((f) => ({
-      name: f.name,
-      grams: (baseFlourG * getFlourPctValue(f)) / 100,
-      pct: getFlourPctValue(f)
-    }));
-
-    otherBreakdown = recipe.otherIngredients.map((item) => {
-      const pct = getOtherIngredientPctValue(item);
-
-      return {
-        name: item.name,
-        grams: (baseFlourG * pct) / 100,
-        pct
-      };
-    });
-  } else {
-    const flourPerUnitRows = recipe.flourTypes.map((flour) => {
-      const fallbackGrams = (fallbackBaseFlourPerUnit * getFlourPctValue(flour)) / 100;
-      const grams = getFlourWeightValue(flour) || fallbackGrams;
-
-      return {
-        name: flour.name,
-        grams
-      };
-    });
-
-    const flourPerUnitTotal = flourPerUnitRows.reduce(
-      (sum, flour) => sum + (Number(flour.grams) || 0),
-      0
-    );
-    const hydrationPerUnitFallback = (fallbackBaseFlourPerUnit * Number(recipe.hydrationPct || 0)) / 100;
-    const initialHydrationPerUnitFallback =
-      (fallbackBaseFlourPerUnit * Number(recipe.initialHydrationPct || 0)) / 100;
-    const bassinagePerUnitFallback =
-      (fallbackBaseFlourPerUnit * Number(recipe.bassinagePct || 0)) / 100;
-    const starterPerUnitFallback = (fallbackBaseFlourPerUnit * Number(recipe.starterPct || 0)) / 100;
-    const saltPerUnitFallback = (fallbackBaseFlourPerUnit * Number(recipe.saltPct || 0)) / 100;
-
-    const baseInitialWaterPerUnit = recipe.useBassinage
-      ? getInitialHydrationWeightValue(recipe) || initialHydrationPerUnitFallback
-      : getHydrationWeightValue(recipe) || hydrationPerUnitFallback;
-    const baseBassinageWaterPerUnit = recipe.useBassinage
-      ? getBassinageWeightValue(recipe) || bassinagePerUnitFallback
-      : 0;
-    const waterAdjustmentPerUnit = (flourPerUnitTotal * hydrationAdjustmentPct) / 100;
-    const starterPerUnit = getStarterWeightValue(recipe) || starterPerUnitFallback;
-    const saltPerUnit = getSaltWeightValue(recipe) || saltPerUnitFallback;
-
-    const otherPerUnitRows = recipe.otherIngredients.map((item) => {
-      const fallbackGrams = (fallbackBaseFlourPerUnit * getOtherIngredientPctValue(item)) / 100;
-      const grams = getOtherIngredientWeightValue(item) || fallbackGrams;
-
-      return {
-        name: item.name,
-        grams
-      };
-    });
-
-    baseFlourG = flourPerUnitTotal * qty;
-    initialWaterG = (baseInitialWaterPerUnit + waterAdjustmentPerUnit) * qty;
-    bassinageWaterG = baseBassinageWaterPerUnit * qty;
-    waterG = initialWaterG + bassinageWaterG;
-    starterG = starterPerUnit * qty;
-    saltG = saltPerUnit * qty;
-    otherBreakdown = otherPerUnitRows.map((item) => {
-      const grams = item.grams * qty;
-      const pct = baseFlourG > 0 ? (grams / baseFlourG) * 100 : 0;
-
-      return {
-        name: item.name,
-        grams,
-        pct
-      };
-    });
-    flourBreakdown = flourPerUnitRows.map((flour) => {
-      const grams = flour.grams * qty;
-      const pct = baseFlourG > 0 ? (grams / baseFlourG) * 100 : 0;
-
-      return {
-        name: flour.name,
-        grams,
-        pct
-      };
-    });
-
-    const fixedOtherG = otherBreakdown.reduce((sum, item) => sum + item.grams, 0);
-    doughWeight = baseFlourG + waterG + starterG + saltG + fixedOtherG;
-    adjustedHydrationPct = baseFlourG > 0 ? (waterG / baseFlourG) * 100 : 0;
-    adjustedInitialHydrationPct = baseFlourG > 0 ? (initialWaterG / baseFlourG) * 100 : 0;
-    adjustedBassinagePct = baseFlourG > 0 ? (bassinageWaterG / baseFlourG) * 100 : 0;
-    effectiveStarterPct = baseFlourG > 0 ? (starterG / baseFlourG) * 100 : 0;
-    effectiveSaltPct = baseFlourG > 0 ? (saltG / baseFlourG) * 100 : 0;
-  }
-
-  const desiredBakedWeight = doughWeight * (1 - recipe.bakeLossPct / 100);
-
-  const fermentationFactor = tempFermentationFactor(
-    env.tempF,
-    settings.baselineTempF
-  );
-
-  const bulkMin = recipe.process.bulkMin * fermentationFactor;
-  const finalProofMin = recipe.process.finalProofMin * fermentationFactor;
-  const bakeMin = recipe.process.bakeMin * (1 + altitudeAdj.timePct / 100);
-  const bakeTempF = recipe.process.bakeTempF + altitudeAdj.tempF;
-
-  const batchesByMixer = Math.ceil(
-    doughWeight / Math.min(recipe.batchMaxDoughG, settings.mixerCapacityG)
-  );
-
-  const recipeOvenCapacity = Math.max(1, Number(recipe.ovenCapacityUnits) || 1);
-  const ovenLoads = Math.ceil(qty / recipeOvenCapacity);
-
-  const totalProcessMin =
-    recipe.process.autolyseMin +
-    recipe.process.mixMin +
-    bulkMin +
-    recipe.process.divideAndPreshapeMin +
-    recipe.process.benchRestMin +
-    recipe.process.finalShapeMin +
-    finalProofMin +
-    bakeMin * ovenLoads +
-    recipe.process.coolMin;
-
-  return {
-    recipe,
-    quantity: qty,
-    desiredBakedWeight,
-    doughWeight,
-    baseFlourG,
-    starterG,
-    starterPct: effectiveStarterPct,
-    waterG,
-    initialWaterG,
-    bassinageWaterG,
-    saltG,
-    saltPct: effectiveSaltPct,
-    ingredientMode,
-    flourBreakdown,
-    otherBreakdown,
-    adjustedHydrationPct,
-    humidityAdj,
-    altitudeAdj,
-    fermentationFactor,
-    bulkMin,
-    finalProofMin,
-    bakeMin,
-    bakeTempF,
-    batchesByMixer,
-    ovenLoads,
-    recipeOvenCapacity,
-    totalProcessMin
-  };
-}
-
-function buildProductionSchedule(plans, settings) {
-  const startMin = timeToMinutes(settings.defaultStartTime || "06:00");
-
-  let bakerAvailableAt = startMin;
-  let mixerAvailableAt = startMin;
-  let ovenAvailableAt = startMin;
-
-  const schedule = [];
-  const productStates = new Map();
-
-  const sortedPlans = [...plans].sort((a, b) => {
-    const aAutolyse = Number(a.recipe.process.autolyseMin) || 0;
-    const bAutolyse = Number(b.recipe.process.autolyseMin) || 0;
-
-    if (bAutolyse !== aAutolyse) return bAutolyse - aAutolyse;
-
-    const aLead = a.bulkMin + a.finalProofMin;
-    const bLead = b.bulkMin + b.finalProofMin;
-
-    return bLead - aLead;
-  });
-
-  const pushTask = ({ plan, name, resource, start, duration, note = "" }) => {
-    const task = {
-      product: plan.recipe.name,
-      qty: plan.quantity,
-      name,
-      resource,
-      start,
-      end: start + duration,
-      duration,
-      note
-    };
-
-    schedule.push(task);
-    return task;
-  };
-
-  const scheduleBakerTask = ({ plan, name, earliestStart, duration, note = "" }) => {
-    const start = Math.max(earliestStart, bakerAvailableAt);
-    const task = pushTask({
-      plan,
-      name,
-      resource: "baker",
-      start,
-      duration,
-      note
-    });
-
-    bakerAvailableAt = task.end;
-    return task;
-  };
-
-  const scheduleMixerTask = ({ plan, name, earliestStart, duration, note = "" }) => {
-    const start = Math.max(earliestStart, bakerAvailableAt, mixerAvailableAt);
-    const task = pushTask({
-      plan,
-      name,
-      resource: "mixer",
-      start,
-      duration,
-      note
-    });
-
-    bakerAvailableAt = task.end;
-    mixerAvailableAt = task.end;
-    return task;
-  };
-
-  const scheduleOvenTask = ({ plan, name, earliestStart, duration, note = "" }) => {
-    const start = Math.max(earliestStart, bakerAvailableAt, ovenAvailableAt);
-    const task = pushTask({
-      plan,
-      name,
-      resource: "oven",
-      start,
-      duration,
-      note
-    });
-
-    ovenAvailableAt = task.end;
-    bakerAvailableAt = start + Math.min(duration, 8);
-    return task;
-  };
-
-  const schedulePassiveTask = ({ plan, name, start, duration, note = "" }) => {
-    return pushTask({
-      plan,
-      name,
-      resource: "passive",
-      start,
-      duration,
-      note
-    });
-  };
-
-  sortedPlans.forEach((plan) => {
-    const mixingMethod = plan.recipe.mixingMethod || "straight";
-    const autolyseMin =
-      mixingMethod === "straight" ? 0 : Number(plan.recipe.process.autolyseMin) || 0;
-    const methodLabels = {
-      autolyse: "Start autolyse",
-      fermentolyse: "Start fermentolyse",
-      saltolyse: "Start saltolyse",
-      straight: "Straight mix"
-    };
-    let autolyseStart = startMin;
-    let autolyseEnd = startMin;
-
-    if (autolyseMin > 0) {
-      const autolyseTask = scheduleBakerTask({
-        plan,
-        name: methodLabels[mixingMethod] || "Start method rest",
-        earliestStart: startMin,
-        duration: autolyseMin,
-        note: ""
-      });
-
-      autolyseStart = autolyseTask.start;
-      autolyseEnd = autolyseTask.end;
-    }
-
-    productStates.set(plan.recipe.id, {
-      plan,
-      autolyseStart,
-      autolyseEnd,
-      mixEnd: null,
-      bulkStart: null,
-      bulkEnd: null,
-      readyForShapeAt: null,
-      readyForBakeAt: null,
-      bakedAt: null
-    });
-  });
-
-  const mixQueue = Array.from(productStates.values()).sort((a, b) => {
-    if (a.autolyseEnd !== b.autolyseEnd) return a.autolyseEnd - b.autolyseEnd;
-    return b.plan.bulkMin - a.plan.bulkMin;
-  });
-
-  mixQueue.forEach((state) => {
-    const plan = state.plan;
-    const process = plan.recipe.process;
-
-    const mixTask = scheduleMixerTask({
-      plan,
-      name: "Mix dough",
-      earliestStart: state.autolyseEnd,
-      duration: Number(process.mixMin) || 0,
-      note: formatWeight(plan.doughWeight, "dough")
-    });
-
-    state.mixEnd = mixTask.end;
-    state.bulkStart = mixTask.end;
-    state.bulkEnd = state.bulkStart + plan.bulkMin;
-
-    schedulePassiveTask({
-      plan,
-      name: "Bulk fermentation",
-      start: state.bulkStart,
-      duration: plan.bulkMin,
-      note: ""
-    });
-
-    state.readyForShapeAt = state.bulkEnd;
-  });
-
-  const foldTasks = [];
-
-  Array.from(productStates.values()).forEach((state) => {
-    const plan = state.plan;
-    const process = plan.recipe.process;
-    const foldCount = Number(process.foldCount) || 0;
-    const foldInterval = Number(process.foldIntervalMin) || 30;
-    const foldDuration = Number(process.foldDurationMin) || 5;
-
-    for (let i = 1; i <= foldCount; i++) {
-      const targetStart = state.bulkStart + i * foldInterval;
-
-      foldTasks.push({
-        plan,
-        name: `Fold ${i}`,
-        earliestStart: targetStart,
-        duration: foldDuration
-      });
-    }
-  });
-
-  foldTasks
-    .sort((a, b) => {
-      if (a.earliestStart !== b.earliestStart) {
-        return a.earliestStart - b.earliestStart;
-      }
-
-      return a.plan.recipe.name.localeCompare(b.plan.recipe.name);
-    })
-    .forEach((fold) => {
-      scheduleBakerTask({
-        plan: fold.plan,
-        name: fold.name,
-        earliestStart: fold.earliestStart,
-        duration: fold.duration,
-        note: ""
-      });
-    });
-
-  const shapingQueue = Array.from(productStates.values()).sort(
-    (a, b) => a.readyForShapeAt - b.readyForShapeAt
-  );
-
-  shapingQueue.forEach((state) => {
-    const plan = state.plan;
-    const process = plan.recipe.process;
-
-    let current = state.readyForShapeAt;
-
-    const divideAndPreshapeMin = Number(process.divideAndPreshapeMin) || 0;
-
-    if (divideAndPreshapeMin > 0) {
-      const divideTask = scheduleBakerTask({
-        plan,
-        name: "Divide and pre-shape",
-        earliestStart: current,
-        duration: divideAndPreshapeMin,
-        note: ""
-      });
-
-      current = divideTask.end;
-    }
-
-    const benchRestMin = Number(process.benchRestMin) || 0;
-
-    if (benchRestMin > 0) {
-      schedulePassiveTask({
-        plan,
-        name: "Bench rest",
-        start: current,
-        duration: benchRestMin,
-        note: ""
-      });
-
-      current += benchRestMin;
-    }
-
-    const finalShapeMin = Number(process.finalShapeMin) || 0;
-
-    if (finalShapeMin > 0) {
-      const shapeTask = scheduleBakerTask({
-        plan,
-        name: "Final shape",
-        earliestStart: current,
-        duration: finalShapeMin,
-        note: ""
-      });
-
-      current = shapeTask.end;
-    }
-
-    schedulePassiveTask({
-      plan,
-      name: "Final proof",
-      start: current,
-      duration: plan.finalProofMin,
-      note: ""
-    });
-
-    state.readyForBakeAt = current + plan.finalProofMin;
-  });
-
-  const bakeQueue = Array.from(productStates.values()).sort(
-    (a, b) => a.readyForBakeAt - b.readyForBakeAt
-  );
-
-  bakeQueue.forEach((state) => {
-    const plan = state.plan;
-    let current = state.readyForBakeAt;
-
-    for (let load = 1; load <= plan.ovenLoads; load++) {
-      const bakeTask = scheduleOvenTask({
-        plan,
-        name: plan.ovenLoads > 1 ? `Bake load ${load}` : "Bake",
-        earliestStart: current,
-        duration: plan.bakeMin,
-        note: `${Math.round(plan.bakeTempF)}°F`
-      });
-
-      current = bakeTask.end;
-    }
-
-    state.bakedAt = current;
-
-    schedulePassiveTask({
-      plan,
-      name: "Cool",
-      start: current,
-      duration: Number(plan.recipe.process.coolMin) || 0,
-      note: ""
-    });
-  });
-
-  return schedule.sort((a, b) => {
-    if (a.start !== b.start) return a.start - b.start;
-
-    const resourceOrder = {
-      baker: 1,
-      mixer: 2,
-      passive: 3,
-      oven: 4
-    };
-
-    return (resourceOrder[a.resource] || 99) - (resourceOrder[b.resource] || 99);
-  });
-}
-
 function ProgressBar({ label, value, max, suffix = "", warningAt = 90 }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   const isWarn = pct >= warningAt;
@@ -1419,7 +233,10 @@ function ProgressBar({ label, value, max, suffix = "", warningAt = 90 }) {
   );
 }
 
-function NumberInput({ walk, label, value, onChange, suffix, min = 0, step = "any" }) {
+function NumberInput({ walk, label, value, onChange, suffix, min = 0, step = "any", measure }) {
+  if (measure && suffix !== "%") {
+    return <BakingMeasure {...{walk,label,value,onChange,measure}} />;
+  }
   return (
     <label data-walk={walk} className="field">
       <span>{label}</span>
@@ -1766,6 +583,31 @@ export default function BakingPlanner({ preview = false }) {
 
   const activePantryEditItem =
     pantryItems.find((item) => item.id === activePantryEditId) || null;
+
+  function recipeMeasure(field,base="g") {
+    const measures = selectedRecipe.measures || {};
+    return {
+      unit:base,base,...measures[field],
+      save: next => updateRecipeField("measures", {...measures, [field]:next})
+    };
+  }
+
+  function pantryMeasure(item,field,update) {
+    const base = field === "packageSize" ? item.packageUnit : item.onHandUnit;
+    const measures = item.measures || {};
+    return {
+      unit:base, ...measures[field], base,
+      factors:{...measures[field]?.factors,...item.conversions},
+      subject:[item.name, field === "packageSize" ? "Package size" :
+        field === "quantityOnHand" ? "Quantity on hand" : "Low stock alert"].filter(Boolean).join(" · "),
+      save: next => {
+        update("conversions",next.factors);
+        const updated = Object.fromEntries(Object.entries(measures).map(([key,m]) =>
+          [key,{...m,factors:next.factors}]));
+        update("measures",{...updated,[field]:next});
+      }
+    };
+  }
 
   function getRecipeIngredientPantryId(ingredient) {
     if (ingredient?.pantryItemId) return ingredient.pantryItemId;
@@ -2117,74 +959,37 @@ export default function BakingPlanner({ preview = false }) {
     if (currentMode === nextMode) return;
 
     const previewPlan = calculateRecipePlan(selectedRecipe, 1, env, settings);
-    const flourByName = new Map(
-      previewPlan.flourBreakdown.map((flour) => [flour.name, flour])
-    );
-    const otherByName = new Map(
-      previewPlan.otherBreakdown.map((ingredient) => [ingredient.name, ingredient])
-    );
-
-    setRecipes((prev) =>
-      prev.map((recipe) => {
-        if (recipe.id !== selectedRecipe.id) return recipe;
-
-        const normalized = normalizeRecipe(recipe);
-
-        if (nextMode === "weight") {
-          return {
-            ...normalized,
-            ingredientMode: "weight",
-            hydrationWeightG: roundRecipeValue(previewPlan.waterG, 1),
-            initialHydrationWeightG: roundRecipeValue(previewPlan.initialWaterG, 1),
-            bassinageWeightG: roundRecipeValue(previewPlan.bassinageWaterG, 1),
-            starterWeightG: roundRecipeValue(previewPlan.starterG, 1),
-            saltWeightG: roundRecipeValue(previewPlan.saltG, 1),
-            flourTypes: normalized.flourTypes.map((flour) => {
-              const preview = flourByName.get(flour.name);
-
-              return {
-                ...flour,
-                grams: roundRecipeValue(preview?.grams || 0, 1)
-              };
-            }),
-            otherIngredients: normalized.otherIngredients.map((ingredient) => {
-              const preview = otherByName.get(ingredient.name);
-
-              return {
-                ...ingredient,
-                grams: roundRecipeValue(preview?.grams || 0, 1)
-              };
-            })
-          };
-        }
-
-        return {
-          ...normalized,
-          ingredientMode: "percentage",
-          hydrationPct: roundRecipeValue(previewPlan.adjustedHydrationPct || 0, 2),
-          initialHydrationPct: roundRecipeValue(previewPlan.adjustedInitialHydrationPct || 0, 2),
-          bassinagePct: roundRecipeValue(previewPlan.adjustedBassinagePct || 0, 2),
-          starterPct: roundRecipeValue(previewPlan.starterPct || 0, 2),
-          saltPct: roundRecipeValue(previewPlan.saltPct || 0, 2),
-          flourTypes: normalized.flourTypes.map((flour) => {
-            const preview = flourByName.get(flour.name);
-
-            return {
-              ...flour,
-              pct: roundRecipeValue(preview?.pct || 0, 2)
-            };
-          }),
-          otherIngredients: normalized.otherIngredients.map((ingredient) => {
-            const preview = otherByName.get(ingredient.name);
-
-            return {
-              ...ingredient,
-              pct: roundRecipeValue(preview?.pct || 0, 2)
-            };
-          })
-        };
-      })
-    );
+    const fixed = nextMode === "weight";
+    const flour = previewPlan.baseFlourG;
+    if (!fixed && !flour) {
+      window.alert("Add flour before switching to baker’s percentages.");
+      return;
+    }
+    // The planner applies climate corrections at calculation time in either mode.
+    const adjustment = (previewPlan.humidityAdj + previewPlan.altitudeAdj.hydrationPct) * flour / 100;
+    const water = Math.max(0,previewPlan.waterG-adjustment);
+    const initial = Math.max(0,previewPlan.initialWaterG-adjustment);
+    const rows = (items, breakdown) => items.map((item,index) => fixed
+      ? {...item,grams:breakdown[index].grams,explicitAmounts:{grams:true}}
+      : {...item,pct:breakdown[index].pct});
+    const amounts = fixed ? {
+      hydrationWeightG:water, initialHydrationWeightG:initial,
+      bassinageWeightG:previewPlan.bassinageWaterG,
+      starterWeightG:previewPlan.starterG, saltWeightG:previewPlan.saltG,
+      explicitAmounts:{hydrationWeightG:true,initialHydrationWeightG:true,
+        bassinageWeightG:true,starterWeightG:true,saltWeightG:true}
+    } : {
+      preBakeUnitWeight:previewPlan.doughWeight,
+      finishedUnitWeight:previewPlan.desiredBakedWeight,
+      hydrationPct:water*100/flour,initialHydrationPct:initial*100/flour,
+      bassinagePct:previewPlan.bassinageWaterG*100/flour,
+      starterPct:previewPlan.starterPct,saltPct:previewPlan.saltPct
+    };
+    setRecipes(prev => prev.map(recipe => recipe.id !== selectedRecipe.id ? recipe : {
+      ...recipe, ...amounts, ingredientMode:nextMode,
+      flourTypes:rows(recipe.flourTypes,previewPlan.flourBreakdown),
+      otherIngredients:rows(recipe.otherIngredients,previewPlan.otherBreakdown)
+    }));
   }
 
   function updateRecipeField(field, value) {
@@ -2197,6 +1002,7 @@ export default function BakingPlanner({ preview = false }) {
         if (r.id !== selectedRecipe.id) return r;
 
         const next = { ...r, [field]: value };
+        if (field.endsWith("WeightG")) next.explicitAmounts = {...r.explicitAmounts,[field]:true};
 
         if (field === "preBakeUnitWeight" || field === "bakeLossPct") {
           const preBake =
@@ -2312,6 +1118,8 @@ export default function BakingPlanner({ preview = false }) {
           itemIndex === index
             ? {
                 ...item,
+                ...(field === "name" ? {measure:null} : {}),
+                ...(field === "grams" ? {explicitAmounts:{grams:true}} : {}),
                 [field]: field === "pct" || field === "grams" ? Number(value) : value
               }
             : item
@@ -2371,12 +1179,14 @@ export default function BakingPlanner({ preview = false }) {
             return {
               ...item,
               pantryItemId: value,
+              measure: null,
               name: pantryItem?.name || item.name || ""
             };
           }
 
           return {
             ...item,
+            ...(field === "grams" ? {explicitAmounts:{grams:true}} : {}),
             [field]: field === "pct" || field === "grams" ? Number(value) : value
           };
         });
@@ -2921,29 +1731,13 @@ export default function BakingPlanner({ preview = false }) {
 
               <NumberInput
                 label="Package Size"
+                measure={pantryMeasure(activePantryEditItem,"packageSize",(field,value) => updatePantryItem(activePantryEditItem.id,field,value))}
                 value={activePantryEditItem.packageSize}
                 onChange={(value) =>
                   updatePantryItem(activePantryEditItem.id, "packageSize", Number(value))
                 }
                 min={0}
               />
-
-              <label className="field">
-                <span>Package Unit</span>
-                <select
-                  className="text-field"
-                  value={activePantryEditItem.packageUnit}
-                  onChange={(event) =>
-                    updatePantryItem(activePantryEditItem.id, "packageUnit", event.target.value)
-                  }
-                >
-                  {pantryUnits.map((unit) => (
-                    <option key={unit} value={unit}>
-                      {unit}
-                    </option>
-                  ))}
-                </select>
-              </label>
 
               <NumberInput
                 label="Package Cost"
@@ -2976,29 +1770,13 @@ export default function BakingPlanner({ preview = false }) {
 
               <NumberInput
                 label="Quantity On Hand"
+                measure={pantryMeasure(activePantryEditItem,"quantityOnHand",(field,value) => updatePantryItem(activePantryEditItem.id,field,value))}
                 value={activePantryEditItem.quantityOnHand}
                 onChange={(value) =>
                   updatePantryItem(activePantryEditItem.id, "quantityOnHand", Number(value))
                 }
                 min={0}
               />
-
-              <label className="field">
-                <span>On Hand Unit</span>
-                <select
-                  className="text-field"
-                  value={activePantryEditItem.onHandUnit}
-                  onChange={(event) =>
-                    updatePantryItem(activePantryEditItem.id, "onHandUnit", event.target.value)
-                  }
-                >
-                  {pantryUnits.map((unit) => (
-                    <option key={unit} value={unit}>
-                      {unit}
-                    </option>
-                  ))}
-                </select>
-              </label>
 
               <label className="field">
                 <span>Low Stock Alert Mode</span>
@@ -3027,6 +1805,7 @@ export default function BakingPlanner({ preview = false }) {
               ) : (
                 <NumberInput
                   label="Low Stock Alert"
+                  measure={pantryMeasure(activePantryEditItem,"lowStockThreshold",(field,value) => updatePantryItem(activePantryEditItem.id,field,value))}
                   value={activePantryEditItem.lowStockThreshold}
                   onChange={(value) =>
                     updatePantryItem(activePantryEditItem.id, "lowStockThreshold", Number(value))
@@ -3296,7 +2075,7 @@ export default function BakingPlanner({ preview = false }) {
                         markBakingDirty();
                         setEnv((p) => ({ ...p, tempF: Number(v) }));
                       }}
-                      suffix="°F"
+                      measure={{unit:"°F",base:"°F",...settings.roomMeasure,save:next=>updateSettingField("roomMeasure",next)}}
                     />
                     <NumberInput
                       label="Room Humidity"
@@ -3486,6 +2265,7 @@ export default function BakingPlanner({ preview = false }) {
                   </div>
                 </div>
 
+                <p className="muted small">In Fixed Weights, choose a unit beside each amount. Enter decimals or fractions like 1 1/2. Cups and spoons use US measures.</p>
                 <div data-walk="name" className="grid two">
                   <label className="field span-two">
                     <span>Product Name</span>
@@ -3521,10 +2301,11 @@ export default function BakingPlanner({ preview = false }) {
 
                   <NumberInput
                     label="Pre-Baked Unit Dough Weight"
-                    value={formatNumber(selectedRecipe.preBakeUnitWeight, 2)}
+                    value={selectedRecipe.preBakeUnitWeight}
                     onChange={(v) =>
                       updateRecipeField("preBakeUnitWeight", Number(v))
                     }
+                    measure={recipeMeasure("preBakeUnitWeight")}
                     suffix="g"
                   />
 
@@ -3537,12 +2318,11 @@ export default function BakingPlanner({ preview = false }) {
                     suffix="%"
                   />
 
-                  <label className="field">
-                    <span>Estimated Finished Unit Weight</span>
-                    <div className="pill">
-                      {formatWeight(selectedRecipe.finishedUnitWeight)}
-                    </div>
-                  </label>
+                  <NumberInput
+                    label="Estimated Finished Unit Weight"
+                    value={selectedRecipe.finishedUnitWeight}
+                    measure={recipeMeasure("finishedUnitWeight")}
+                  />
 
 
                   <NumberInput walk="formula"
@@ -3570,6 +2350,7 @@ export default function BakingPlanner({ preview = false }) {
                         Number(v)
                       )
                     }
+                    measure={recipeMeasure("hydrationWeightG")}
                     suffix={getRecipeIngredientMode(selectedRecipe) === "weight" ? "g" : "%"}
                   />
 
@@ -3596,6 +2377,7 @@ export default function BakingPlanner({ preview = false }) {
                         Number(v)
                       )
                     }
+                    measure={recipeMeasure("starterWeightG")}
                     suffix={getRecipeIngredientMode(selectedRecipe) === "weight" ? "g" : "%"}
                   />
 
@@ -3622,6 +2404,7 @@ export default function BakingPlanner({ preview = false }) {
                         Number(v)
                       )
                     }
+                    measure={recipeMeasure("saltWeightG")}
                     suffix={getRecipeIngredientMode(selectedRecipe) === "weight" ? "g" : "%"}
                   />
 
@@ -3684,6 +2467,7 @@ export default function BakingPlanner({ preview = false }) {
                                 Number(v)
                               )
                             }
+                            measure={recipeMeasure("initialHydrationWeightG")}
                             suffix={getRecipeIngredientMode(selectedRecipe) === "weight" ? "g" : "%"}
                           />
 
@@ -3710,6 +2494,7 @@ export default function BakingPlanner({ preview = false }) {
                                 Number(v)
                               )
                             }
+                            measure={recipeMeasure("bassinageWeightG")}
                             suffix={getRecipeIngredientMode(selectedRecipe) === "weight" ? "g" : "%"}
                           />
                         </>
@@ -3723,6 +2508,7 @@ export default function BakingPlanner({ preview = false }) {
                     onChange={(v) =>
                       updateRecipeField("batchMaxDoughG", Number(v))
                     }
+                    measure={recipeMeasure("batchMaxDoughG")}
                     suffix="g"
                   />
 
@@ -3907,7 +2693,7 @@ export default function BakingPlanner({ preview = false }) {
                     <div>
                       <h3>Flour Formula</h3>
                       <p className="muted small">
-                        Use the recipe entry mode to enter flour as percentages or fixed grams per finished unit. The alternate value is shown beside each field.
+                        Use the recipe entry mode to enter flour as percentages or a quantity per finished unit. The alternate value is shown beside each field.
                       </p>
                     </div>
                     <Button onClick={addFlourType}>
@@ -3928,7 +2714,7 @@ export default function BakingPlanner({ preview = false }) {
                             selectedRecipePreviewPlan?.flourBreakdown?.[index]
                               ? `${
                                   getRecipeIngredientMode(selectedRecipe) === "weight"
-                                    ? "Weight"
+                                    ? "Amount"
                                     : "Percent"
                                 } (${
                                   getRecipeIngredientMode(selectedRecipe) === "weight"
@@ -3942,7 +2728,7 @@ export default function BakingPlanner({ preview = false }) {
                                       )
                                 })`
                               : getRecipeIngredientMode(selectedRecipe) === "weight"
-                                ? "Weight"
+                                ? "Amount"
                                 : "Percent"
                           }
                           value={
@@ -3957,6 +2743,9 @@ export default function BakingPlanner({ preview = false }) {
                               v
                             )
                           }
+                          measure={{factors:pantryItems.find(p=>flour.name && p.name?.trim().toLowerCase()===flour.name.trim().toLowerCase())?.conversions,
+                            ...flour.measure, subject:flour.name || "Ingredient",
+                            save: next => updateFlourType(index,"measure",next)}}
                           suffix={getRecipeIngredientMode(selectedRecipe) === "weight" ? "g" : "%"}
                         />
                         <Button
@@ -3975,7 +2764,7 @@ export default function BakingPlanner({ preview = false }) {
                     <div>
                       <h3>Added Ingredients</h3>
                       <p className="muted small">
-                        Add ingredients using the recipe's selected entry mode. Percentage mode scales from flour weight. Fixed weight mode uses grams per finished unit and still shows the equivalent baker's percentage.
+                        Add ingredients using the recipe's selected entry mode. Percentage mode scales from flour weight. Fixed Weights lets you choose a unit for each ingredient and still shows the equivalent baker's percentage.
                       </p>
                     </div>
 
@@ -4050,32 +2839,13 @@ export default function BakingPlanner({ preview = false }) {
 
                         <NumberInput
                           label="Package Size"
+                          measure={pantryMeasure(quickRecipeIngredient,"packageSize",updateQuickRecipeIngredient)}
                           value={quickRecipeIngredient.packageSize}
                           onChange={(value) =>
                             updateQuickRecipeIngredient("packageSize", Number(value))
                           }
                           min={0}
                         />
-
-                        <label className="field">
-                          <span>Package Unit</span>
-                          <select
-                            className="text-field"
-                            value={quickRecipeIngredient.packageUnit}
-                            onChange={(event) =>
-                              updateQuickRecipeIngredient(
-                                "packageUnit",
-                                event.target.value
-                              )
-                            }
-                          >
-                            {pantryUnits.map((unit) => (
-                              <option key={unit} value={unit}>
-                                {unit}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
 
                         <NumberInput
                           label="Package Cost"
@@ -4146,7 +2916,7 @@ export default function BakingPlanner({ preview = false }) {
                             selectedRecipePreviewPlan?.otherBreakdown?.[index]
                               ? `${
                                   getRecipeIngredientMode(selectedRecipe) === "weight"
-                                    ? "Weight"
+                                    ? "Amount"
                                     : "Percent"
                                 } (${
                                   getRecipeIngredientMode(selectedRecipe) === "weight"
@@ -4160,7 +2930,7 @@ export default function BakingPlanner({ preview = false }) {
                                       )
                                 })`
                               : getRecipeIngredientMode(selectedRecipe) === "weight"
-                                ? "Weight"
+                                ? "Amount"
                                 : "Percent"
                           }
                           value={
@@ -4175,6 +2945,9 @@ export default function BakingPlanner({ preview = false }) {
                               v
                             )
                           }
+                          measure={{factors:pantryItems.find(p=>p.id===ingredient.pantryItemId)?.conversions,
+                            ...ingredient.measure, subject:ingredient.name || "Ingredient",
+                            save: next => updateOtherIngredient(index,"measure",next)}}
                           suffix={getRecipeIngredientMode(selectedRecipe) === "weight" ? "g" : "%"}
                         />
 
@@ -4200,19 +2973,19 @@ export default function BakingPlanner({ preview = false }) {
                       }
                       value={selectedRecipe.process.autolyseMin}
                       onChange={(v) => updateRecipeProcess("autolyseMin", v)}
-                      suffix="min"
+                      measure={recipeMeasure("autolyseMin","min")}
                     />
                     <NumberInput
                       label="Mix"
                       value={selectedRecipe.process.mixMin}
                       onChange={(v) => updateRecipeProcess("mixMin", v)}
-                      suffix="min"
+                      measure={recipeMeasure("mixMin","min")}
                     />
                     <NumberInput
                       label="Bulk"
                       value={selectedRecipe.process.bulkMin}
                       onChange={(v) => updateRecipeProcess("bulkMin", v)}
-                      suffix="min"
+                      measure={recipeMeasure("bulkMin","min")}
                     />
                     <NumberInput walk="folds"
                       label="Fold Count"
@@ -4248,37 +3021,37 @@ export default function BakingPlanner({ preview = false }) {
                       label="Bench Rest"
                       value={selectedRecipe.process.benchRestMin}
                       onChange={(v) => updateRecipeProcess("benchRestMin", v)}
-                      suffix="min"
+                      measure={recipeMeasure("benchRestMin","min")}
                     />
                     <NumberInput
                       label="Final Shape"
                       value={selectedRecipe.process.finalShapeMin}
                       onChange={(v) => updateRecipeProcess("finalShapeMin", v)}
-                      suffix="min"
+                      measure={recipeMeasure("finalShapeMin","min")}
                     />
                     <NumberInput
                       label="Final Proof"
                       value={selectedRecipe.process.finalProofMin}
                       onChange={(v) => updateRecipeProcess("finalProofMin", v)}
-                      suffix="min"
+                      measure={recipeMeasure("finalProofMin","min")}
                     />
                     <NumberInput walk="bake"
                       label="Bake Temp"
                       value={selectedRecipe.process.bakeTempF}
                       onChange={(v) => updateRecipeProcess("bakeTempF", v)}
-                      suffix="°F"
+                      measure={recipeMeasure("bakeTempF","°F")}
                     />
                     <NumberInput
                       label="Bake Time"
                       value={selectedRecipe.process.bakeMin}
                       onChange={(v) => updateRecipeProcess("bakeMin", v)}
-                      suffix="min"
+                      measure={recipeMeasure("bakeMin","min")}
                     />
                     <NumberInput
                       label="Cool Time"
                       value={selectedRecipe.process.coolMin}
                       onChange={(v) => updateRecipeProcess("coolMin", v)}
-                      suffix="min"
+                      measure={recipeMeasure("coolMin","min")}
                     />
                   </div>
                 </div>
@@ -4482,29 +3255,13 @@ export default function BakingPlanner({ preview = false }) {
 
                     <NumberInput
                       label="Package Size"
+                      measure={pantryMeasure(pantryDraft,"packageSize",updatePantryDraft)}
                       value={pantryDraft.packageSize}
                       onChange={(value) =>
                         updatePantryDraft("packageSize", Number(value))
                       }
                       min={0}
                     />
-
-                    <label className="field">
-                      <span>Package Unit</span>
-                      <select
-                        className="text-field"
-                        value={pantryDraft.packageUnit}
-                        onChange={(event) =>
-                          updatePantryDraft("packageUnit", event.target.value)
-                        }
-                      >
-                        {pantryUnits.map((unit) => (
-                          <option key={unit} value={unit}>
-                            {unit}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
 
                     <NumberInput
                       label="Package Cost"
@@ -4533,29 +3290,13 @@ export default function BakingPlanner({ preview = false }) {
 
                     <NumberInput
                       label="Quantity On Hand"
+                      measure={pantryMeasure(pantryDraft,"quantityOnHand",updatePantryDraft)}
                       value={pantryDraft.quantityOnHand}
                       onChange={(value) =>
                         updatePantryDraft("quantityOnHand", Number(value))
                       }
                       min={0}
                     />
-
-                    <label className="field">
-                      <span>On Hand Unit</span>
-                      <select
-                        className="text-field"
-                        value={pantryDraft.onHandUnit}
-                        onChange={(event) =>
-                          updatePantryDraft("onHandUnit", event.target.value)
-                        }
-                      >
-                        {pantryUnits.map((unit) => (
-                          <option key={unit} value={unit}>
-                            {unit}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
 
                     <label className="field">
                       <span>Low Stock Alert Mode</span>
@@ -4584,6 +3325,7 @@ export default function BakingPlanner({ preview = false }) {
                     ) : (
                       <NumberInput
                         label="Low Stock Alert"
+                        measure={pantryMeasure(pantryDraft,"lowStockThreshold",updatePantryDraft)}
                         value={pantryDraft.lowStockThreshold}
                         onChange={(value) =>
                           updatePantryDraft("lowStockThreshold", Number(value))
@@ -4642,13 +3384,13 @@ export default function BakingPlanner({ preview = false }) {
                     <div className="bakingPantryCards" aria-label="Saved pantry items">
                       {pantryItems.map((item) => {
                         const packageLabel = item.packageSize
-                          ? `${formatNumber(item.packageSize, 2)} ${item.packageUnit}`
+                          ? formatPackageSize(item)
                           : "No package size";
                         const packageCostLabel = Number(item.packageCost)
                           ? formatMoney(item.packageCost, 2)
                           : "No cost saved";
                         const inventoryLabel = item.trackInventory
-                          ? formatSmartWeight(item.quantityOnHandGrams)
+                          ? pantryAmount(item,"quantityOnHand",item.quantityOnHandGrams)
                           : "Not tracked";
                         const lowAlertLabel = formatLowStockAlert(item);
                         const packageCountLabel =
@@ -4900,7 +3642,7 @@ export default function BakingPlanner({ preview = false }) {
                                         <span className="muted tiny">
                                           {row.pantryItem.source || "No source"}
                                           {row.pantryItem.packageSize
-                                            ? ` • ${formatNumber(row.pantryItem.packageSize, 2)}${row.pantryItem.packageUnit}`
+                                            ? ` • ${formatPackageSize(row.pantryItem)}`
                                             : ""}
                                         </span>
                                       </>
@@ -5024,7 +3766,7 @@ export default function BakingPlanner({ preview = false }) {
 
                       {lowStockPantryItems.map((item) => (
                         <p key={`low-${item.id}`} className="notice warning-box">
-                          <strong>{item.name}</strong> is at or below its low-stock alert. Current amount: {formatSmartWeight(item.quantityOnHandGrams)}{item.lowStockAlertMode === "package" && Number(item.packageGrams) > 0 ? ` (${formatNumber(getRemainingPackageCount(item), 2)} packages)` : ""}.
+                          <strong>{item.name}</strong> is at or below its low-stock alert. Current amount: {pantryAmount(item,"quantityOnHand",item.quantityOnHandGrams)}{item.lowStockAlertMode === "package" && Number(item.packageGrams) > 0 ? ` (${formatNumber(getRemainingPackageCount(item), 2)} packages)` : ""}.
                         </p>
                       ))}
                     </div>
@@ -5183,7 +3925,7 @@ export default function BakingPlanner({ preview = false }) {
                       markBakingDirty();
                       setSettings((p) => ({ ...p, altitudeFt: Number(v) }));
                     }}
-                    suffix="ft"
+                    measure={{unit:"ft",base:"ft",...settings.altitudeMeasure,save:next=>updateSettingField("altitudeMeasure",next)}}
                   />
                   <NumberInput
                     label="Baseline Temperature"
@@ -5192,7 +3934,7 @@ export default function BakingPlanner({ preview = false }) {
                       markBakingDirty();
                       setSettings((p) => ({ ...p, baselineTempF: Number(v) }));
                     }}
-                    suffix="°F"
+                    measure={{unit:"°F",base:"°F",...settings.tempMeasure,save:next=>updateSettingField("tempMeasure",next)}}
                   />
                   <NumberInput
                     label="Baseline Humidity"
@@ -5213,7 +3955,7 @@ export default function BakingPlanner({ preview = false }) {
                       markBakingDirty();
                       setSettings((p) => ({ ...p, mixerCapacityG: Number(v) }));
                     }}
-                    suffix="g dough"
+                    measure={{...settings.mixerMeasure, save: next => updateSettingField("mixerMeasure",next)}}
                   />
                   <NumberInput
                     label="Proofing Capacity"

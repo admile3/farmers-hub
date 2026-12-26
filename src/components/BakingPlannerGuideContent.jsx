@@ -147,7 +147,7 @@ export default function BakingPlannerGuideContent({ selectedMode, onSelectMode, 
           <span className="moduleGuideStepNumber">Step 3</span>
           <h3>Choose Weights or Percentages.</h3>
           <p>
-            Fixed Weights uses grams per finished unit. Percentages uses baker&apos;s percentages and
+            Fixed Weights lets you choose units per ingredient. For cups and counts, enter the weight of one unit for that ingredient. Enter fractions like 1 1/2 or decimals like 1.5. Percentages uses baker&apos;s percentages and
             scales from flour weight. The planner shows the alternate value beside each field.
           </p>
         </div>

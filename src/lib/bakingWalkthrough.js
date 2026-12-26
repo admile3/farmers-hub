@@ -141,7 +141,7 @@ export function bakingStep(id, { advanced, recipe, hasRecipes, hasUnits, preview
     return { ...step, text: addIngredient + " " + amount };
   }
   if (id === "formula" && weights)
-    return { ...step, text: "You’re using Fixed Weights. Enter water in grams. For example, 350 g of water with 500 g of flour gives 70% hydration." };
+    return { ...step, text: "You’re using Fixed Weights. Choose a unit beside the water amount. For example, 350 g of water with 500 g of flour gives 70% hydration." };
   if (id === "cost" && unmatched.length)
     return { ...step, text: "Check these missing pantry matches before pricing this recipe. " + unmatched.slice(0, 4).join(", ") + ". The estimate only includes matched costs." };
   if (preview && ["save", "finish", "sheet"].includes(id))
