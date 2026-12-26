@@ -1,3 +1,5 @@
+import CustomRecipe from "../components/CustomRecipe";
+import {newCustom,templateOf} from "../lib/customRecipe.mjs";
 import BakingMeasure from "../components/BakingMeasure.jsx";
 import {
   defaultSettings, starterFeedingPresets, pantryCategories, blankPantryItem,
@@ -551,7 +553,7 @@ export default function BakingPlanner({ preview = false }) {
   const warnings = useMemo(() => {
     const list = [];
     const totalOvenLoads = plans.reduce((sum, p) => sum + p.ovenLoads, 0);
-    const maxUnitsAtOnce = plans.reduce((sum, p) => sum + p.quantity, 0);
+    const maxUnitsAtOnce = plans.filter(p=>!p.tasks || p.finalProofMin>0).reduce((sum, p) => sum + p.quantity, 0);
     const maxBatch = plans.some((p) => p.batchesByMixer > 1);
 
     if (maxBatch) {
@@ -755,7 +757,7 @@ export default function BakingPlanner({ preview = false }) {
     for (const plan of plans) {
       plan.otherBreakdown.forEach((item,index)=>{
         const pantryItemId=plan.recipe.otherIngredients[index].pantryItemId;
-        rows.push(buildIngredientPullRow(item.name,item.grams*ingredientBuffer,pantryItems,{pantryItemId}));
+        rows.push(buildIngredientPullRow(item.name,item.grams*ingredientBuffer,pantryItems,{pantryItemId,exactOnly:plan.recipe.builder==="custom"}));
       });
     }
     const combined=new Map();
@@ -1320,7 +1322,7 @@ export default function BakingPlanner({ preview = false }) {
 
     setProductionItems((prev) => {
       if (prev.some((item) => item.recipeId === recipeId)) return prev;
-      return [...prev, { recipeId, quantity: 0 }];
+      return [...prev, { recipeId, quantity: recipes.find(r=>r.id===recipeId)?.yieldCount || 0 }];
     });
   }
 
@@ -1346,6 +1348,21 @@ export default function BakingPlanner({ preview = false }) {
     setProductionDate("");
     markBakingDirty();
     setProductionItems([]);
+  }
+
+  const templates=settings.customTemplates || [];
+  function addCustom(template) {
+    const recipe=normalizeRecipe(newCustom(template));
+    markBakingDirty();
+    setRecipes(prev=>[...prev,recipe]);
+    setSelectedRecipeId(recipe.id);
+    setRecipeSearch("");
+    setActiveTab("recipes");
+  }
+
+  function changeCustom(changes) {
+    markBakingDirty();
+    setRecipes(prev=>prev.map(r=>r.id===selectedRecipeId?normalizeRecipe({...r,...changes}):r));
   }
 
   function addRecipe() {
@@ -2070,9 +2087,10 @@ export default function BakingPlanner({ preview = false }) {
                           <div>
                             <p className="recipe-title">{recipe.name}</p>
                             <p className="muted small">
+                              {recipe.builder==="custom"?`Custom · Makes ${recipe.yieldCount} ${recipe.unitsLabel} per batch`:<>
                               {formatNumber(recipe.preBakeUnitWeight, 2)}g dough weight •{" "}
                               {recipe.hydrationPct}% final hydration •{" "}
-                              {recipe.starterPct}% {shouldUseStarterName ? trimmedStarterName : "starter"} • {recipe.vesselType}
+                              {recipe.starterPct}% {shouldUseStarterName ? trimmedStarterName : "starter"} • {recipe.vesselType}</>}
                             </p>
                           </div>
 
@@ -2216,6 +2234,19 @@ export default function BakingPlanner({ preview = false }) {
                   </Button>
                 </div>
 
+                <div className="customStart">
+                  <button className="secondaryButton" onClick={()=>addCustom()}><Plus size={16}/> Custom recipe</button>
+                  <small>Choose your own ingredients and steps.</small>
+                  {templates.length>0 && <details><summary>My templates ({templates.length})</summary>
+                    {templates.map(t=><div key={t.id}>
+                      <button className="secondaryButton" onClick={()=>addCustom(t)}>Use {t.name}</button>
+                      <button className="customAction" aria-label={"Delete template "+t.name} onClick={()=>{
+                        if(window.confirm("Delete this template? Existing recipes will stay saved."))
+                          updateSettingField("customTemplates",templates.filter(row=>row.id!==t.id));
+                      }}><Trash2 size={16}/></button>
+                    </div>)}
+                  </details>}
+                </div>
                 <input type="search" className="text-field" aria-label="Search recipes"
                   placeholder="Search recipes or categories" value={recipeSearch}
                   onChange={e => setRecipeSearch(e.target.value)} />
@@ -2234,7 +2265,7 @@ export default function BakingPlanner({ preview = false }) {
                     >
                       <p>{recipe.name}</p>
                       <span>
-                        {recipe.category}
+                        {recipe.builder==="custom"?"Custom · "+recipe.yieldCount+" "+recipe.unitsLabel:recipe.category}
                         {recipe.listInProductDirectory
                           ? " • Listed in Product Directory"
                           : ""}
@@ -2245,7 +2276,12 @@ export default function BakingPlanner({ preview = false }) {
               </CardContent>
             </Card>
 
-            {selectedRecipe ? (
+            {selectedRecipe?.builder==="custom" ? (
+              <CustomRecipe key={selectedRecipe.id} recipe={selectedRecipe} pantry={pantryItems}
+                plan={selectedRecipePreviewPlan} cost={selectedRecipeCostPreview}
+                change={changeCustom} duplicate={duplicateRecipe} remove={()=>deleteRecipe(selectedRecipe.id)}
+                saveTemplate={name=>updateSettingField("customTemplates",[...templates,templateOf(selectedRecipe,name)])}/>
+            ) : selectedRecipe ? (
               <Card>
                 <CardContent className="panel">
                   <div className="section-head">
@@ -3897,7 +3933,8 @@ export default function BakingPlanner({ preview = false }) {
                           <td>{minutesToLabel(plan.bulkMin)}</td>
                           <td>{minutesToLabel(plan.finalProofMin)}</td>
                           <td>
-                            {round(plan.bakeTempF)}°F / {minutesToLabel(plan.bakeMin)}
+                            {plan.tasks ? plan.tasks.filter(t=>t.resource==="oven").map(t=>t.note.split(" · ")[0]+" / "+minutesToLabel(t.duration)).join(", ") || "—" :
+                              <>{round(plan.bakeTempF)}°F / {minutesToLabel(plan.bakeMin)}</>}
                           </td>
                         </tr>
                       ))}

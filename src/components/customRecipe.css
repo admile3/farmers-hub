@@ -1,0 +1,33 @@
+.bakingPlanner .customStart{display:grid;gap:6px;margin:0 0 16px}
+.bakingPlanner .customStart details>div,.bakingPlanner .customRecipe header,.customTools,.customGrip{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.bakingPlanner .customRecipe{padding:clamp(14px,2vw,26px);display:grid;gap:16px;min-width:0;container-type:inline-size;align-self:start}
+.bakingPlanner .customRecipe header{background:none;padding:0;justify-content:space-between;position:static;color:inherit}
+.customRecipe header h2,.customRecipe header h3{margin:0}
+.customRecipe label:not(:has(input[type=checkbox])){display:grid;gap:6px;font-size:14px;font-weight:700;min-width:0}
+.customRecipe :is(input:not([type=checkbox]),select,textarea){font:inherit;color:inherit;width:100%;min-width:0;padding:10px;border:1px solid #cedaca;border-radius:10px;background:white}
+.customRecipe header select,.customRecipe article>select{width:auto;max-width:100%;color:#305631;font-weight:700;cursor:pointer}
+.customRecipe .input-wrap input{border:none}
+.customRecipe .input-wrap select{max-width:48%;width:auto}
+.customRecipe .customBasics,.customStepFields,.customLine{display:grid;grid-template-columns:minmax(0,2fr) minmax(90px,1fr) minmax(120px,1fr);gap:12px;align-items:end}
+.customRecipe .customStepFields{grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}
+.customRecipe .customLine{grid-template-columns:minmax(0,1fr) minmax(160px,1fr) auto}
+.customRows,.customLine>div,.customRecipe article{display:grid;gap:10px;min-width:0}
+.customRecipe article{background:#fbfaf5;border:1px solid #e0e5da;border-radius:16px;padding:14px}
+.customRecipe article.dropHere{outline:2px solid #568241;background:#eef5e7}
+.customRecipe .customGrip{cursor:grab;color:#345934;font-weight:800}
+.customRecipe .customGrip svg{pointer-events:none}
+.customRecipe article>select,.customRows>button{justify-self:start;font-size:14px}
+.bakingPlanner .customAction{display:inline-grid;place-items:center;width:38px;height:38px;border:1px solid #ccd9c6;background:white;color:#345934;border-radius:50%;cursor:pointer}
+.customAction:disabled{opacity:.4}
+.customRecipe summary,.customStart summary{cursor:pointer;font-weight:700;padding:8px 0}
+.customRecipe .customStats,.customEmpty{display:flex;flex-wrap:wrap;gap:12px 22px;background:#edf4e7;padding:14px;border-radius:12px;font-size:14px}
+.customStats b{display:block;font-size:17px}
+.customRecipe small,.customStart small{color:#536350;line-height:1.5}
+.customLive{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@container (max-width:520px){
+ .customRecipe .customBasics,.customRecipe .customLine{grid-template-columns:minmax(0,1fr) auto}
+ .customRecipe .customBasics{grid-template-columns:1fr 1fr}
+ .customRecipe .customBasics>:first-child,.customRecipe .customLine>:first-child{grid-column:1/-1}
+ .customRecipe article{padding:10px}
+ .customRecipe .customTools{gap:4px}
+}

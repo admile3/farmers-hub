@@ -1,3 +1,4 @@
+import {customInputs,customPlan} from "./customRecipe.mjs";
 import { weights, displayAmount } from "./measurements.mjs";
 
 export const defaultSettings = {
@@ -302,8 +303,11 @@ export function formatCompactPackagePull(row) {
 
 export function buildIngredientPullRow(name, grams, pantryItems, options = {}) {
   const isNonCosted = Boolean(options.isNonCosted);
+  const key=value=>String(value||"").trim().toLowerCase().replace(/\s+/g," ");
+  const matches=options.exactOnly && !options.pantryItemId && key(name)
+    ? pantryItems.filter(p=>key(p.name)===key(name)) : [];
   const pantryItem = isNonCosted ? null : options.pantryItemId
-    ? pantryItems.find(p=>p.id===options.pantryItemId) || null : findPantryMatch(name, pantryItems);
+    ? pantryItems.find(p=>p.id===options.pantryItemId) || null : options.exactOnly ? (matches.length===1?matches[0]:null) : findPantryMatch(name, pantryItems);
   const amount = Number(grams) || 0;
   const estimatedCost = pantryItem?.costPerGram ? amount * pantryItem.costPerGram : 0;
   const packageCount = pantryItem?.packageGrams ? amount / pantryItem.packageGrams : 0;
@@ -368,7 +372,7 @@ export function buildPlanCostRows(plan, pantryItems, starterLabel, includeBuffer
 
   plan.otherBreakdown.forEach((ingredient,index) => {
     rows.push(buildIngredientPullRow(ingredient.name, ingredient.grams * multiplier, pantryItems,
-      {pantryItemId:plan.recipe.otherIngredients[index].pantryItemId}));
+      {pantryItemId:plan.recipe.otherIngredients[index].pantryItemId,exactOnly:plan.recipe.builder==="custom"}));
   });
 
   return rows.filter((row) => row.grams > 0);
@@ -564,6 +568,7 @@ function altitudeBakeAdjustment(altitudeFt) {
 }
 
 export function normalizeRecipe(recipe) {
+  if(recipe.builder==="custom") recipe=customInputs(recipe);
   const bakeLossPct = Number(recipe.bakeLossPct) || 0;
   const preBakeUnitWeight =
     Number(recipe.preBakeUnitWeight) ||
@@ -582,8 +587,8 @@ export function normalizeRecipe(recipe) {
 
   return {
     ...recipe,
-    preBakeUnitWeight,
-    finishedUnitWeight,
+    preBakeUnitWeight:recipe.builder==="custom"?recipe.preBakeUnitWeight:preBakeUnitWeight,
+    finishedUnitWeight:recipe.builder==="custom"?recipe.finishedUnitWeight:finishedUnitWeight,
     listInProductDirectory: Boolean(recipe.listInProductDirectory),
     productDirectory: {
       productName: recipe.productDirectory?.productName || recipe.name || "",
@@ -819,7 +824,7 @@ export function calculateRecipePlan(rawRecipe, quantity, env, settings) {
   const bakeTempF = recipe.process.bakeTempF + altitudeAdj.tempF;
 
   const batchesByMixer = Math.ceil(
-    doughWeight / Math.min(recipe.batchMaxDoughG, settings.mixerCapacityG)
+    doughWeight / Math.max(1,Math.min(recipe.batchMaxDoughG || settings.mixerCapacityG, settings.mixerCapacityG))
   );
 
   const recipeOvenCapacity = Math.max(1, Number(recipe.ovenCapacityUnits) || 1);
@@ -836,7 +841,7 @@ export function calculateRecipePlan(rawRecipe, quantity, env, settings) {
     bakeMin * ovenLoads +
     recipe.process.coolMin;
 
-  return {
+  const plan = {
     recipe,
     quantity: qty,
     desiredBakedWeight,
@@ -865,6 +870,7 @@ export function calculateRecipePlan(rawRecipe, quantity, env, settings) {
     recipeOvenCapacity,
     totalProcessMin
   };
+  return recipe.builder==="custom"?customPlan(plan):plan;
 }
 
 export function buildProductionSchedule(plans, settings) {
@@ -877,7 +883,7 @@ export function buildProductionSchedule(plans, settings) {
   const schedule = [];
   const productStates = new Map();
 
-  const sortedPlans = [...plans].sort((a, b) => {
+  const sortedPlans = plans.filter(p=>!p.tasks).sort((a, b) => {
     const aAutolyse = Number(a.recipe.process.autolyseMin) || 0;
     const bAutolyse = Number(b.recipe.process.autolyseMin) || 0;
 
@@ -1167,9 +1173,20 @@ export function buildProductionSchedule(plans, settings) {
     });
   });
 
+  // Respect each custom sequence and reserve the same shared resources as standard recipes.
+  for(const plan of plans.filter(p=>p.tasks)) {
+    let current=startMin;
+    for(const task of plan.tasks) {
+      const args={...task,plan,earliestStart:current,start:current};
+      const scheduleTask={baker:scheduleBakerTask,mixer:scheduleMixerTask,
+        oven:scheduleOvenTask,passive:schedulePassiveTask}[task.resource];
+      current=scheduleTask(args).end;
+    }
+  }
   return schedule.sort((a, b) => {
     if (a.start !== b.start) return a.start - b.start;
 
+    if(a.product===b.product) return 0;
     const resourceOrder = {
       baker: 1,
       mixer: 2,

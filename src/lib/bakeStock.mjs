@@ -22,7 +22,7 @@ export function usageForBake(rows,recipes,pantry,env,settings,edits={}) {
     if(!recipe) continue;
     const plan=calculateRecipePlan(recipe,row.actualUnits,env,settings);
     plan.flourBreakdown.forEach(f=>add(f.name,f.grams));
-    plan.otherBreakdown.forEach((f,i)=>add(f.name,f.grams,recipe.otherIngredients[i].pantryItemId));
+    plan.otherBreakdown.forEach((f,i)=>add(f.name,f.grams,plan.recipe.otherIngredients[i].pantryItemId));
     add("Salt",plan.saltG);
     add("Water",plan.waterG);
     add(settings.starterName?.trim() || "Starter",plan.starterG);

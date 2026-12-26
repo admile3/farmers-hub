@@ -145,6 +145,8 @@ export default function BakingPlannerGuideContent({ selectedMode, onSelectMode, 
       <section className="moduleGuideSection">
         <div className="moduleGuideStepText">
           <span className="moduleGuideStepNumber">Step 3</span>
+          <h3>Build a custom recipe</h3>
+          <p>In Recipes, choose Custom recipe and enter the yield for one batch. Add ingredient groups, timed steps or notes in any order. Drag the step headings or use the arrows. Save a reusable template to start another recipe from a copy.</p>
           <h3>Choose Weights or Percentages.</h3>
           <p>
             Fixed Weights lets you choose units per ingredient. For cups and counts, enter the weight of one unit for that ingredient. Enter fractions like 1 1/2 or decimals like 1.5. Percentages uses baker&apos;s percentages and
