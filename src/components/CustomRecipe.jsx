@@ -25,7 +25,7 @@ function Ingredients({rows,update,pantry}) {
           <label>Ingredient {i+1}
             <select aria-label={"Ingredient "+(i+1)} value={row.pantryItemId} onChange={e=>{
               const p=pantry.find(p=>p.id===e.target.value);
-              patch({pantryItemId:e.target.value,name:p?.name||row.name,measure:null});
+              patch({pantryItemId:e.target.value,name:p?.name||row.name,measure:row.measure?.amount!=null?{...row.measure,factors:{}}:null});
             }}>
               <option value="">Enter by name</option>
               {row.pantryItemId && !item && <option value={row.pantryItemId}>{row.name} (missing)</option>}
@@ -33,10 +33,10 @@ function Ingredients({rows,update,pantry}) {
             </select>
           </label>
           {!row.pantryItemId && <input aria-label={"Ingredient name "+(i+1)} placeholder="Ingredient name" value={row.name}
-            onChange={e=>patch({name:e.target.value,measure:null})}/>}
+            onChange={e=>patch({name:e.target.value,measure:row.measure?.amount!=null?{...row.measure,factors:{}}:null})}/>}
         </div>
         <BakingMeasure label="Batch amount" value={row.grams} onChange={grams=>patch({grams})}
-          measure={{factors:item?.conversions,...row.measure,subject:row.name||"Ingredient "+(i+1),save:measure=>patch({measure})}}/>
+          measure={{optional:true,factors:item?.conversions,...row.measure,subject:row.name||"Ingredient "+(i+1),save:(measure,grams=row.grams)=>patch({measure,grams})}}/>
         <Action title={"Remove ingredient "+(i+1)} onClick={()=>update(rows.filter(r=>r!==row))}><Trash2 size={16}/></Action>
       </div>;
     })}
@@ -46,6 +46,7 @@ function Ingredients({rows,update,pantry}) {
 
 export default function CustomRecipe({recipe,change,pantry,plan,cost,duplicate,remove,saveTemplate}) {
   const {steps,yieldCount}=recipe;
+  const skipped=steps.flatMap(s=>s.rows||[]).filter(r=>r.measure?.amount!=null);
   const drag=useRef(null);
   const [over,setOver]=useState(null);
   const [notice,announce]=useState("");
@@ -71,20 +72,17 @@ export default function CustomRecipe({recipe,change,pantry,plan,cost,duplicate,r
       <label>Unit label<input value={recipe.unitsLabel} placeholder="cookies" onChange={e=>change({unitsLabel:e.target.value})}/></label>
     </div>
     <div className="customStats">
-      <span>Batch weight <b>{formatNumber(plan.doughWeight*yieldCount,2)} g</b></span>
+      <span>{skipped.length?"Known weight":"Batch weight"} <b>{formatNumber(plan.doughWeight*yieldCount,2)} g</b></span>
       <span>Batch cost <b>{cost.rows.some(r=>r.pantryItem?.costPerGram)?formatMoney(cost.totalCost*yieldCount):"—"}</b></span>
       <span>Per unit <b>{cost.rows.some(r=>r.pantryItem?.costPerGram)?formatMoney(cost.costPerUnit):"—"}</b></span>
     </div>
+    {skipped.length>0 && <small role="status">Excluded from weight, cost and pantry deductions: {skipped.map(r=>r.name||"Unnamed ingredient").join(", ")}. These amounts still scale on the production sheet.</small>}
     {cost.rows.some(row=>!row.pantryItem?.costPerGram) && <small>Partial cost. Check pantry prices for {cost.rows.filter(r=>!r.pantryItem?.costPerGram).map(r=>r.name||"unnamed ingredient").join(", ")}.</small>}
-    <details><summary>Product &amp; equipment</summary>
-      <div className="customBasics">
-        <label>Category<input value={recipe.category} onChange={e=>change({category:e.target.value})}/></label>
-        <label>Oven load<input type="number" min="1" value={recipe.ovenCapacityUnits||""} placeholder={String(yieldCount)}
-          onChange={e=>change({ovenCapacityUnits:Math.max(0,Math.floor(Number(e.target.value)))})}/></label>
-        <label>Pan or vessel<input value={recipe.vesselType} onChange={e=>change({vesselType:e.target.value})}/></label>
-      </div>
-      <label><input type="checkbox" checked={recipe.listInProductDirectory} onChange={e=>change({listInProductDirectory:e.target.checked})}/> List in Product Directory</label>
+    <details><summary>Product Directory</summary>
+      <label className="directoryChoice"><input type="checkbox" checked={recipe.listInProductDirectory} onChange={e=>change({listInProductDirectory:e.target.checked})}/> List this recipe in the Product Directory</label>
+      {recipe.listInProductDirectory && <label>Product category<input value={recipe.category} onChange={e=>change({category:e.target.value})}/></label>}
     </details>
+    {steps.some(s=>s.resource==="mixer") && <small>Mixing batches use the mixer capacity in Baking Planner settings and the known ingredient weight.</small>}
     <header><h3>Recipe steps</h3><Insert label="Add step" add={s=>insert(steps.length,s)}/></header>
     {!!steps.length && <Insert label="Insert before step 1" add={s=>insert(0,s)}/>}
     {!steps.length && <div className="customEmpty">Choose Add step to start with ingredients, a timer or any part of your process.</div>}
@@ -114,6 +112,15 @@ export default function CustomRecipe({recipe,change,pantry,plan,cost,duplicate,r
           {step.resource==="oven" && <BakingMeasure label="Temperature" value={step.temp}
             measure={{unit:"°F",base:"°F",...step.tempUnit,save:tempUnit=>patch({tempUnit})}} onChange={temp=>patch({temp})}/>}
         </div>
+        {step.resource==="oven" && steps.find(s=>s.resource==="oven")===step && <details>
+          <summary>Oven capacity &amp; pan (optional)</summary>
+          <p>How many {recipe.unitsLabel||"pieces"} fit at once? The planner schedules another oven load for any extras. Applies to all baking steps.</p>
+          <div className="customStepFields">
+            <label>Pieces per oven load<input type="number" min="1" value={recipe.ovenCapacityUnits||""} placeholder={String(yieldCount)}
+              onChange={e=>change({ovenCapacityUnits:Math.max(0,Math.floor(Number(e.target.value)))})}/></label>
+            <label>Pan or vessel<input value={recipe.vesselType} onChange={e=>change({vesselType:e.target.value})}/></label>
+          </div>
+        </details>}
         {step.rows && <Ingredients rows={step.rows} update={rows=>patch({rows})} pantry={pantry}/>}
         <textarea aria-label={"Instructions for step "+(i+1)} rows={2} placeholder="Instructions or notes (optional)" value={step.instructions} onChange={e=>patch({instructions:e.target.value})}/>
         <Insert label={"Insert after step "+(i+1)} add={s=>insert(i+1,s)}/>

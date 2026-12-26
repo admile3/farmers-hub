@@ -31,3 +31,7 @@
  .customRecipe article{padding:10px}
  .customRecipe .customTools{gap:4px}
 }
+.bakingPlanner .customRecipe label.directoryChoice{display:flex;align-items:center;gap:10px;cursor:pointer;padding:12px 0;font-weight:600}
+.bakingPlanner .customRecipe .directoryChoice input[type=checkbox]{width:20px;height:20px;min-height:0;flex:0 0 20px;margin:0;accent-color:#305631}
+.bakingPlanner .customStart>button{width:100%;justify-content:center}
+.bakingPlanner .customRecipe dialog .button-row{display:flex;flex-wrap:wrap;gap:8px}

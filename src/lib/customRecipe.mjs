@@ -40,7 +40,7 @@ export function moveStep(steps,from,to) {
 export function customInputs(recipe) {
   const count=Math.max(1,Number(recipe.yieldCount)||1);
   const otherIngredients=recipe.steps.flatMap(s=>s.rows||[]).map(row=>({
-    name:row.name.trim(),pantryItemId:row.pantryItemId,grams:row.grams/count,pct:0
+    name:row.name.trim(),pantryItemId:row.pantryItemId,grams:row.measure?.amount!=null?0:row.grams/count,pct:0
   }));
   const preBakeUnitWeight=otherIngredients.reduce((sum,row)=>sum+row.grams,0);
   return {...recipe,ingredientMode:"weight",flourTypes:[],otherIngredients,preBakeUnitWeight,
@@ -63,7 +63,7 @@ export function customPlan(plan) {
     if(oven) notes.unshift(step.temp+"°F");
     for(const row of step.rows||[]) {
       const m=row.measure||{};
-      notes.push([row.name,fieldAmount(row.grams*quantity/recipe.yieldCount,"g",m.unit||"g",m.factors),
+      notes.push([row.name,m.amount!=null?Number((m.amount*quantity/recipe.yieldCount).toPrecision(10)):fieldAmount(row.grams*quantity/recipe.yieldCount,"g",m.unit||"g",m.factors),
         m.unit==="custom"?m.custom:m.unit||"g"].join(" "));
     }
     const grouped=repeats>100;

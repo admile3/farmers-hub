@@ -2235,7 +2235,7 @@ export default function BakingPlanner({ preview = false }) {
                 </div>
 
                 <div className="customStart">
-                  <button className="secondaryButton" onClick={()=>addCustom()}><Plus size={16}/> Custom recipe</button>
+                  <Button onClick={()=>addCustom()}><Plus size={16}/> Custom recipe</Button>
                   <small>Choose your own ingredients and steps.</small>
                   {templates.length>0 && <details><summary>My templates ({templates.length})</summary>
                     {templates.map(t=><div key={t.id}>
@@ -3927,7 +3927,7 @@ export default function BakingPlanner({ preview = false }) {
                           <td>{plan.batchesByMixer}</td>
                           <td>{plan.recipe.vesselType || ""}</td>
                           <td>
-                            {plan.recipeOvenCapacity} {plan.recipe.unitsLabel}
+                            {plan.tasks && !plan.ovenLoads ? "—" : plan.recipeOvenCapacity+" "+plan.recipe.unitsLabel}
                           </td>
                           <td>{plan.ovenLoads}</td>
                           <td>{minutesToLabel(plan.bulkMin)}</td>

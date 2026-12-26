@@ -48,3 +48,13 @@ test("manual ingredients do not charge an unrelated partial match",()=>{
   const rice=calculateRecipePlan({...recipe,steps:[row]},12,env,settings);
   assert.equal(calculatePlanIngredientCost(rice,pantry,"Starter").matchedRows,0);
 });
+test("unweighted measures scale without charging or consuming stock",()=>{
+  const extra=cloneStep(group);
+  extra.rows[0].measure={unit:"tbsp",amount:1.5};
+  const mixed={...recipe,steps:[group,extra]};
+  const result=calculateRecipePlan(mixed,24,env,settings);
+  assert.equal(result.doughWeight,360);
+  assert.match(result.tasks[1].note,/3 tbsp/);
+  assert.equal(calculatePlanIngredientCost(result,pantry,"Starter").totalCost,1.44);
+  assert.equal(usageForBake([{recipeId:mixed.id,actualUnits:24}],[mixed],pantry,env,settings).lines[0].grams,360);
+});
