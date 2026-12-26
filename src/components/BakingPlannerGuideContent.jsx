@@ -307,7 +307,7 @@ export default function BakingPlannerGuideContent({ selectedMode, onSelectMode, 
           <span className="moduleGuideStepNumber">Step 7</span>
           <h3>Complete Production.</h3>
           <p>
-            Confirm finished quantities, save a production record, and optionally add finished
+            Review actual quantities and tracked pantry deductions. Optionally add finished
             units directly to Inventory.
           </p>
         </div>
@@ -323,12 +323,12 @@ export default function BakingPlannerGuideContent({ selectedMode, onSelectMode, 
             </div>
 
             <div className="guideSavedRecipe">
-              <strong>Save Completion Log</strong>
+              <strong>Save &amp; deduct pantry</strong>
               <span>Record what was planned and what actually came out of the bake.</span>
             </div>
 
             <div className="guideSavedRecipe">
-              <strong>Save and Add to Inventory</strong>
+              <strong>Deduct pantry &amp; add finished goods</strong>
               <span>Add finished baked goods to Inventory after production is complete.</span>
             </div>
           </div>

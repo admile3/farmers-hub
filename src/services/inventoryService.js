@@ -229,3 +229,29 @@ export async function adjustInventoryStock(userId, itemId, change) {
     return patch;
   });
 }
+
+// Resolve existing finished products, then recheck each match in the planner transaction.
+export async function bakeInventoryWriter(uid,items) {
+  const products=items.filter(i=>i.actualUnits>0);
+  const inventory=products.length?await getInventoryItems(uid):[];
+  const entries=products.map(item=>{
+    const match={sourceModule:"Baking Planner",productId:item.productId,recipeId:item.recipeId};
+    const found=inventory.find(i=>inventoryItemMatches(i,match));
+    const ref=found?doc(inventoryCollection(uid),found.id):doc(inventoryCollection(uid));
+    return {item,ref,match,found};
+  });
+  return async tx=>{
+    const snapshots=await Promise.all(entries.map(e=>tx.get(e.ref)));
+    entries.forEach(({item,ref,match,found},i)=>{
+      const current=snapshots[i].data();
+      if(found) {
+        if(!current || !inventoryItemMatches(current,match)) throw Error("Inventory changed. Refresh before completing.");
+        tx.update(ref,{quantityOnHand:(Number(current.quantityOnHand)||0)+item.actualUnits,updatedAt:serverTimestamp()});
+      } else {
+        tx.set(ref,{...cleanInventoryItem({...match,name:item.productName,category:item.category,
+          productName:item.productName,recipeName:item.recipeName,unit:item.unitLabel,
+          quantityOnHand:item.actualUnits,costPerUnit:item.costPerUnit}),createdAt:serverTimestamp()});
+      }
+    });
+  };
+}

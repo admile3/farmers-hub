@@ -13,3 +13,8 @@
 .bakingPlanner .bakingMeasure dialog input{width:100%;padding:10px;border:1px solid #b3c1ac;border-radius:10px;font-size:16px}
 .bakingPlanner .bakingMeasure dialog p{font-size:14px;font-weight:400;line-height:1.5}
 .bakingPlanner .bakingMeasure [role=alert]{color:#963710}
+.bakeStockHistory summary{cursor:pointer;font-weight:700;padding:8px 0}
+.stockReview .productionCompletionRow,.bakeStockHistory .productionCompletionRow{margin-block:8px;overflow-wrap:anywhere}
+.stockReview [role=alert]{color:#902e0b}
+.stockReview input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
+@media print{.bakeStockHistory,.bakingPlanner .bakeStockHistory{display:none}}

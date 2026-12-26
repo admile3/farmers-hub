@@ -302,7 +302,8 @@ export function formatCompactPackagePull(row) {
 
 export function buildIngredientPullRow(name, grams, pantryItems, options = {}) {
   const isNonCosted = Boolean(options.isNonCosted);
-  const pantryItem = isNonCosted ? null : findPantryMatch(name, pantryItems);
+  const pantryItem = isNonCosted ? null : options.pantryItemId
+    ? pantryItems.find(p=>p.id===options.pantryItemId) || null : findPantryMatch(name, pantryItems);
   const amount = Number(grams) || 0;
   const estimatedCost = pantryItem?.costPerGram ? amount * pantryItem.costPerGram : 0;
   const packageCount = pantryItem?.packageGrams ? amount / pantryItem.packageGrams : 0;
@@ -365,8 +366,9 @@ export function buildPlanCostRows(plan, pantryItems, starterLabel, includeBuffer
   );
   rows.push(buildIngredientPullRow("Salt", plan.saltG * multiplier, pantryItems));
 
-  plan.otherBreakdown.forEach((ingredient) => {
-    rows.push(buildIngredientPullRow(ingredient.name, ingredient.grams * multiplier, pantryItems));
+  plan.otherBreakdown.forEach((ingredient,index) => {
+    rows.push(buildIngredientPullRow(ingredient.name, ingredient.grams * multiplier, pantryItems,
+      {pantryItemId:plan.recipe.otherIngredients[index].pantryItemId}));
   });
 
   return rows.filter((row) => row.grams > 0);

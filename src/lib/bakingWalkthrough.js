@@ -91,7 +91,7 @@ export const bakingGuide = {
     },
     finish: {
       view: "sheet", title: "Record a finished bake",
-      text: "Only do this after baking. Choose the “Complete Production” button, verify actual quantities, then Save and Add to Inventory. Save Completion Log records the bake without adding stock. Skip this step when practicing.",
+      text: "Only do this after baking. Choose the “Complete Production” button, verify actual quantities and pantry deductions. Choose whether to add finished goods to Inventory. Skip this step when practicing.",
       success: "Production saved."
     }
   }
@@ -145,7 +145,7 @@ export function bakingStep(id, { advanced, recipe, hasRecipes, hasUnits, preview
   if (id === "cost" && unmatched.length)
     return { ...step, text: "Check these missing pantry matches before pricing this recipe. " + unmatched.slice(0, 4).join(", ") + ". The estimate only includes matched costs." };
   if (preview && ["save", "finish", "sheet"].includes(id))
-    return { ...step, text: {save:"This sample resets when you leave. In your workspace Save Changes keeps recipes, pantry items and plans together.",finish:"In your workspace Complete Production lets you check actual quantities and add finished goods to Inventory. This demo cannot change stock.",sheet:"Review the date and ingredient pull list. Printing is available in your own workspace."}[id] };
+    return { ...step, text: {save:"This sample resets when you leave. In your workspace Save Changes keeps recipes, pantry items and plans together.",finish:"In your workspace Complete Production lets you check actual quantities and add finished goods to Inventory. Sample deductions reset when you leave and cannot change stock in your account.",sheet:"Review the date and ingredient pull list. Printing is available in your own workspace."}[id] };
   if (!hasUnits && ["sheet", "finish", "schedule", "feed"].includes(id))
     return { ...step, text: "Set a positive recipe quantity in Bake Plan to populate the sheet and calculations. " + step.text };
   return step;

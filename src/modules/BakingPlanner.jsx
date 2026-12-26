@@ -39,7 +39,7 @@ import {
   Cloud,
   Package
 } from "lucide-react";
-import { doc, getDocFromServer, serverTimestamp, setDoc } from "firebase/firestore";
+import { runTransaction, doc, getDocFromServer, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import { useAuth } from "../AuthContext.jsx";
 import { useUnsavedChanges } from "../UnsavedChangesContext.jsx";
@@ -47,7 +47,8 @@ import StatCard from "../components/StatCard.jsx";
 import ModuleHero from "../components/ModuleHero.jsx";
 import ModuleGuideModal from "../components/ModuleGuideModal.jsx";
 import BakingPlannerGuideContent from "../components/BakingPlannerGuideContent.jsx";
-import { addQuantityToMatchedInventoryItem } from "../services/inventoryService.js";
+import { changeBake,usageForBake } from "../lib/bakeStock.mjs";
+import { bakeInventoryWriter } from "../services/inventoryService.js";
 
 function Card({ children, className = "" }) {
   return <div className={`card ${className}`}>{children}</div>;
@@ -311,6 +312,12 @@ export default function BakingPlanner({ preview = false }) {
     recipes[0]?.id || ""
   );
   const [lastSavedAt, setLastSavedAt] = useState("");
+  const version=React.useRef(0);
+  const posting=React.useRef(false);
+  const [stockNotice,setStockNotice]=useState("");
+  const [stockError,setStockError]=useState("");
+  const [usageEdits,setUsageEdits]=useState({});
+  const [repeat,setRepeat]=useState(false);
   const [productionCompletions, setProductionCompletions] = useState([]);
   const [showProductionCompletionModal, setShowProductionCompletionModal] = useState(false);
   const [productionCompletionRows, setProductionCompletionRows] = useState([]);
@@ -374,6 +381,7 @@ export default function BakingPlanner({ preview = false }) {
 
         if (snapshot.exists()) {
           const data = snapshot.data();
+          version.current=data.bakeRevision || 0;
 
           if (Array.isArray(data.recipes)) {
             const cloudRecipes = data.recipes.map(normalizeRecipe);
@@ -455,7 +463,7 @@ export default function BakingPlanner({ preview = false }) {
 
   const totals = useMemo(() => {
     const flourMap = {};
-    const otherMap = {};
+
     let doughWeight = 0;
     let starterG = 0;
     let waterG = 0;
@@ -475,9 +483,7 @@ export default function BakingPlanner({ preview = false }) {
         flourMap[f.name] = (flourMap[f.name] || 0) + f.grams;
       });
 
-      plan.otherBreakdown.forEach((item) => {
-        otherMap[item.name] = (otherMap[item.name] || 0) + item.grams;
-      });
+
     });
 
     const ingredientBuffer = 1 + settings.ingredientBufferPct / 100;
@@ -490,7 +496,6 @@ export default function BakingPlanner({ preview = false }) {
       units,
       maxProcess,
       flourMap,
-      otherMap,
       bufferedStarterG: starterG * (1 + settings.levainBufferPct / 100),
       bufferedFlourMap: Object.fromEntries(
         Object.entries(flourMap).map(([k, v]) => [k, v * ingredientBuffer])
@@ -718,7 +723,7 @@ export default function BakingPlanner({ preview = false }) {
     });
 
     rows.push(
-      buildIngredientPullRow("Water", totals.bufferedWaterG, pantryItems, {
+      buildIngredientPullRow("Water", plans.reduce((sum,p)=>sum+p.initialWaterG,0)*ingredientBuffer, pantryItems, {
         isNonCosted: true
       })
     );
@@ -747,17 +752,29 @@ export default function BakingPlanner({ preview = false }) {
 
     rows.push(buildIngredientPullRow("Salt", totals.bufferedSaltG, pantryItems));
 
-    Object.entries(totals.otherMap).forEach(([name, grams]) => {
-      rows.push(buildIngredientPullRow(name, grams * ingredientBuffer, pantryItems));
-    });
-
-    return rows.filter((row) => row.grams > 0);
+    for (const plan of plans) {
+      plan.otherBreakdown.forEach((item,index)=>{
+        const pantryItemId=plan.recipe.otherIngredients[index].pantryItemId;
+        rows.push(buildIngredientPullRow(item.name,item.grams*ingredientBuffer,pantryItems,{pantryItemId}));
+      });
+    }
+    const combined=new Map();
+    for(const row of rows.filter(r=>r.grams>0)) {
+      const id=row.pantryItem?.id || "unmatched:"+row.name;
+      const previous=combined.get(id);
+      if(!previous) combined.set(id,row);
+      else {
+        previous.grams+=row.grams;
+        previous.estimatedCost+=row.estimatedCost;
+        previous.packageCount+=row.packageCount;
+      }
+    }
+    return Array.from(combined.values());
   }, [
     totals.bufferedFlourMap,
     totals.bufferedWaterG,
     totals.bufferedStarterG,
     totals.bufferedSaltG,
-    totals.otherMap,
     plans,
     settings.ingredientBufferPct,
     pantryItems,
@@ -781,7 +798,7 @@ export default function BakingPlanner({ preview = false }) {
     .filter((item) => item.trackInventory)
     .filter((item) => {
       const onHand = Number(item.quantityOnHandGrams) || 0;
-      if (onHand <= 0) return false;
+      if (onHand <= 0) return true;
 
       if (item.lowStockAlertMode === "package") {
         const threshold = Number(item.lowStockPackageThreshold) || 0;
@@ -864,8 +881,7 @@ export default function BakingPlanner({ preview = false }) {
     }));
   }
 
-  async function savePlannerData() {
-    if (preview) return false;
+  function plannerPayload() {
     const normalizedPantryItems = pantryItems.map(normalizePantryItem);
 
     const normalizedRecipes = recipes.map((recipe) => {
@@ -905,6 +921,33 @@ export default function BakingPlanner({ preview = false }) {
     });
 
 
+    return {recipes:normalizedRecipes,settings,env,productionDate,productionItems,pantryItems:normalizedPantryItems};
+  }
+
+  async function persistBake(change) {
+    const payload=plannerPayload();
+    const apply=history=>change?changeBake(payload.pantryItems,history,change):{};
+    if(preview) return apply(productionCompletions);
+    if(!user || !hasLoadedCloudData) throw Error("Sign in and reload the planner.");
+    const expected=version.current;
+    const ref=doc(db,"users",user.uid,"bakingPlanner","main");
+    const writeGoods=change?.record?.addedToInventory
+      ? await bakeInventoryWriter(user.uid,change.record.items) : null;
+    const result=await runTransaction(db,async tx=>{
+      const data=(await tx.get(ref)).data() || {};
+      if((data.bakeRevision || 0)!==expected)
+        throw Error("Your planner changed elsewhere. Reload before saving.");
+      const next=apply(data.productionCompletions || []);
+      if(writeGoods) await writeGoods(tx);
+      tx.set(ref,{...payload,...next,bakeRevision:expected+1,updatedAt:serverTimestamp()},{merge:true});
+      return next;
+    });
+    version.current=expected+1;
+    return result;
+  }
+
+  async function savePlannerData() {
+    if (preview || posting.current) return false;
     const savedTime = new Date().toLocaleTimeString("en-US", {
       hour: "numeric",
       minute: "2-digit"
@@ -917,23 +960,7 @@ export default function BakingPlanner({ preview = false }) {
     setCloudStatus("Saving to cloud...");
 
     try {
-      const ref = doc(db, "users", user.uid, "bakingPlanner", "main");
-
-      await setDoc(
-        ref,
-        {
-          recipes: normalizedRecipes,
-          settings,
-          env,
-          productionDate: productionDate,
-          productionItems,
-          productionCompletions,
-          pantryItems: normalizedPantryItems,
-          updatedAt: serverTimestamp()
-        },
-        { merge: true }
-      );
-
+      await persistBake();
       flow.signal("save");
       setLastSavedAt(savedTime);
       setCloudStatus(`Cloud saved at ${savedTime}`);
@@ -941,7 +968,7 @@ export default function BakingPlanner({ preview = false }) {
       setSavedDraft(draft);
     } catch (error) {
       console.error(error);
-      setCloudStatus("Cloud save failed");
+      setCloudStatus(error.message || "Cloud save failed");
       return false;
     } finally {
       setSavingDraft(false);
@@ -1450,7 +1477,46 @@ export default function BakingPlanner({ preview = false }) {
     }
   }
 
+  const usage=useMemo(()=>usageForBake(productionCompletionRows,recipes,pantryItems,env,settings,usageEdits),
+    [productionCompletionRows,recipes,pantryItems,env,settings,usageEdits]);
+  const cycle=JSON.stringify([productionDate || getTodayISODate(),
+    productionCompletionRows.map(row=>[row.recipeId,row.plannedUnits]).sort()]);
+  const duplicated=productionCompletions.some(entry=>entry.cycle===cycle);
+  const blocked=savingProductionCompletion || savingDraft || usage.lines.some(l=>l.invalid)
+    || (duplicated && !repeat) || !productionCompletionRows.some(row=>row.actualUnits>0);
+
+  async function postStock(change) {
+    if(posting.current || savingDraft) return;
+    posting.current=true;
+    setSavingProductionCompletion(true);
+    setStockError("");
+    try {
+      const result=await persistBake(change);
+      setStockNotice(change.undo?"Pantry restored.":"Bake recorded. "+(change.record.usage.length?
+        "Deducted "+change.record.usage.map(l=>formatNumber(l.grams,3)+" g "+l.name).join(", ")+".":"No ingredients deducted."));
+      setPantryItems(result.pantryItems);
+      setProductionCompletions(result.productionCompletions);
+      setShowProductionCompletionModal(false);
+      setProductionCompletionRows([]);
+      setProductionCompletionNotes("");
+      if(!preview) {
+        setSavedDraft(JSON.stringify([settings,recipes,env,result.pantryItems,productionItems,productionDate]));
+        setCloudStatus(change.undo?"Pantry stock restored":"Production saved");
+      }
+      if(!change.undo) flow.signal("finish","Production recorded.");
+    } catch(error) {
+      setStockError(error.message || "Could not save the pantry update.");
+    } finally {
+      posting.current=false;
+      setSavingProductionCompletion(false);
+    }
+  }
+
   function openProductionCompletionModal() {
+    setStockNotice("");
+    setUsageEdits({});
+    setStockError("");
+    setRepeat(false);
     const rows = planCostRows.map(({ plan, cost }) => {
       const recipe = plan.recipe;
       const productName = getBakingProductName(recipe);
@@ -1480,6 +1546,7 @@ export default function BakingPlanner({ preview = false }) {
   }
 
   function updateProductionCompletionRow(recipeId, field, value) {
+    setUsageEdits({});
     setProductionCompletionRows((previous) =>
       previous.map((row) =>
         row.recipeId === recipeId
@@ -1493,19 +1560,11 @@ export default function BakingPlanner({ preview = false }) {
   }
 
   async function saveProductionCompletion({ addToInventory = false } = {}) {
-    if (preview) return;
-    if (!productionCompletionRows.length) return;
-
-    if (addToInventory && !user) {
-      setCloudStatus("Sign in to add completed production to Inventory.");
-      return;
-    }
-
-    setSavingProductionCompletion(true);
-
+    if(blocked) return;
     const completedAt = new Date();
     const completionRecord = {
-      id: makeId("production-completion"),
+      id: makeId("production-completion"),cycle,
+      usage:usage.lines.filter(l=>l.grams>0).map(({id,name,grams})=>({id,name,grams})),
       productionDate: productionDate || getTodayISODate(),
       completedAt: completedAt.toISOString(),
       notes: productionCompletionNotes.trim(),
@@ -1520,80 +1579,13 @@ export default function BakingPlanner({ preview = false }) {
         plannedUnits: Number(row.plannedUnits) || 0,
         actualUnits: Number(row.actualUnits) || 0,
         costPerUnit: Number(row.costPerUnit) || 0,
-        totalIngredientCost: Number(row.totalIngredientCost) || 0,
+        totalIngredientCost: Number(row.costPerUnit) * Number(row.actualUnits) || 0,
         matchedIngredientCount: Number(row.matchedIngredientCount) || 0,
         totalIngredientCount: Number(row.totalIngredientCount) || 0
       }))
     };
 
-    try {
-      if (addToInventory) {
-        await Promise.all(
-          completionRecord.items
-            .filter((item) => Number(item.actualUnits) > 0)
-            .map((item) =>
-              addQuantityToMatchedInventoryItem({
-                userId: user.uid,
-                match: {
-                  productId: item.productId,
-                  recipeId: item.recipeId,
-                  sourceModule: "Baking Planner"
-                },
-                itemDefaults: {
-                  name: item.productName,
-                  category: item.category,
-                  sourceModule: "Baking Planner",
-                  productId: item.productId,
-                  productName: item.productName,
-                  recipeId: item.recipeId,
-                  recipeName: item.recipeName,
-                  quantityOnHand: 0,
-                  unit: item.unitLabel || "unit",
-                  costPerUnit: item.costPerUnit || "",
-                  notes: item.notes || "Added from completed Baking Planner production."
-                },
-                quantityToAdd: Number(item.actualUnits) || 0
-              })
-            )
-        );
-      }
-
-      const nextCompletions = [completionRecord, ...productionCompletions].slice(0, 75);
-
-
-      if (user) {
-        const ref = doc(db, "users", user.uid, "bakingPlanner", "main");
-
-        await setDoc(
-          ref,
-          {
-            productionCompletions: nextCompletions,
-            updatedAt: serverTimestamp()
-          },
-          { merge: true }
-        );
-      }
-
-      flow.signal("finish", addToInventory ? "Production saved and stock updated." : "Completion logged without adding stock.");
-      setProductionCompletions(nextCompletions);
-      setShowProductionCompletionModal(false);
-      setProductionCompletionRows([]);
-      setProductionCompletionNotes("");
-      setCloudStatus(
-        addToInventory
-          ? "Production completed and inventory updated"
-          : "Production completion saved"
-      );
-    } catch (error) {
-      console.error(error);
-      setCloudStatus(
-        addToInventory
-          ? "Could not add completed production to Inventory"
-          : "Could not save production completion"
-      );
-    } finally {
-      setSavingProductionCompletion(false);
-    }
+    await postStock({record:completionRecord,repeat});
   }
 
   function openPantryEditorFromPull(row) {
@@ -1843,21 +1835,21 @@ export default function BakingPlanner({ preview = false }) {
       ) : null}
 
       {showProductionCompletionModal ? (
-        <div className="productionCompletionOverlay" role="dialog" aria-modal="true">
+        <div className="productionCompletionOverlay" aria-label="Finish bake cycle" role="dialog" aria-modal="true">
           <div className="productionCompletionModal">
             <div className="section-head">
               <div>
                 <p className="eyebrow">Production Complete</p>
                 <h2>Finish Bake Cycle</h2>
                 <p className="muted small">
-                  Confirm finished quantities before saving this production record or adding finished units to Inventory.
+                  Check finished quantities and pantry usage below. You can also add the finished goods to Inventory.
                 </p>
               </div>
               <button
                 className="iconButton"
                 type="button"
                 onClick={() => setShowProductionCompletionModal(false)}
-                aria-label="Close production completion"
+                disabled={savingProductionCompletion} aria-label="Close production completion"
               >
                 ×
               </button>
@@ -1895,6 +1887,27 @@ export default function BakingPlanner({ preview = false }) {
               </p>
             )}
 
+            <section className="soft-panel stockReview">
+              <h3>Pantry deductions</h3>
+              <p>Usage follows actual finished quantities, without planning buffers. Set an amount to zero to skip it. Changing finished quantities resets edits.</p>
+              {usage.lines.map(line=><div className="productionCompletionRow" key={line.id}>
+                <div><strong>{line.name}</strong>
+                  <p>{formatNumber(line.available,3)} g on hand · {formatNumber(line.planned,3)} g expected</p>
+                  {line.invalid?<strong role="alert">Enter a valid amount within available stock.</strong>:
+                    <small>{formatNumber(Math.max(0,line.available-line.grams),3)} g remaining</small>}
+                </div>
+                <label className="field">Actual used (g)
+                  <input type="text" aria-label={line.name+" used in grams"} disabled={savingProductionCompletion}
+                    value={usageEdits[line.id] ?? Number(line.planned.toPrecision(10))}
+                    onChange={e=>setUsageEdits({...usageEdits,[line.id]:e.target.value})}/>
+                </label>
+              </div>)}
+              {!usage.lines.length && <p>No tracked ingredients matched.</p>}
+              {!!usage.skipped.length && <p>Untracked or unmatched ingredients skipped · {usage.skipped.join(", ")}</p>}
+              {duplicated && <label><input type="checkbox" checked={repeat} onChange={e=>setRepeat(e.target.checked)}/> This plan was already recorded. Confirm this is another bake.</label>}
+              <p>{preview?"Sample only. Reset demo to discard changes.":"Confirming also saves your current planner changes."}</p>
+              {stockError && <p role="alert">{stockError}</p>}
+            </section>
             <label className="field productionCompletionNotes">
               <span>Production Notes</span>
               <textarea
@@ -1916,15 +1929,15 @@ export default function BakingPlanner({ preview = false }) {
               <Button
                 variant="outline"
                 onClick={() => saveProductionCompletion({ addToInventory: false })}
-                disabled={savingProductionCompletion || !productionCompletionRows.length}
+                disabled={blocked}
               >
-                <Save size={16} /> {savingProductionCompletion ? "Saving..." : "Save Completion Log"}
+                <Save size={16} /> {savingProductionCompletion ? "Saving..." : "Save & deduct pantry"}
               </Button>
               <Button
                 onClick={() => saveProductionCompletion({ addToInventory: true })}
-                disabled={savingProductionCompletion || !productionCompletionRows.length}
+                disabled={blocked || preview}
               >
-                <Package size={16} /> {savingProductionCompletion ? "Saving..." : "Save and Add to Inventory"}
+                <Package size={16} /> {savingProductionCompletion ? "Saving..." : "Deduct pantry & add finished goods"}
               </Button>
             </div>
           </div>
@@ -1964,12 +1977,30 @@ export default function BakingPlanner({ preview = false }) {
           </button>
           <button type="button"
             data-walk="save" className={`primaryButton compactPrimary bakeSave${hasUnsavedChanges ? " dirtySaveButton" : ""}`}
-            disabled={preview || cloudLoading || !hasLoadedCloudData}
+            disabled={preview || cloudLoading || savingProductionCompletion || !hasLoadedCloudData}
             onClick={savePlannerData}>
             <Save size={15} /> {savingDraft ? "Saving…" : hasUnsavedChanges ? "Save Changes" : "Save"}
           </button>
         </div>
 
+        {["pantry","sheet"].includes(activeTab) && <>
+          {stockNotice && <p role="status" className="notice">{stockNotice}</p>}
+          {stockError && !showProductionCompletionModal && <p role="alert">{stockError}</p>}
+          {productionCompletions.length>0 && <details className="soft-panel bakeStockHistory">
+            <summary>Production &amp; pantry history ({productionCompletions.length})</summary>
+            {productionCompletions.map(entry=><div key={entry.id} className="productionCompletionRow">
+              <div><strong>{new Date(entry.completedAt).toLocaleString()}</strong>
+                <p>{entry.items?.map(i=>i.actualUnits+" × "+i.productName).join(", ")}</p>
+                <p>{entry.usage?.map(l=>l.name+" · "+formatNumber(l.grams,3)+" g").join(", ") || "No pantry deduction"}</p>
+                {entry.restoredAt && <small>Restored {new Date(entry.restoredAt).toLocaleString()}</small>}
+              </div>
+              {!!entry.usage?.length && !entry.restoredAt && <Button disabled={savingProductionCompletion || savingDraft} variant="outline"
+                onClick={()=>{if(window.confirm("Restore these ingredients and save current planner edits? Finished goods and the production log will stay unchanged.")) postStock({undo:entry.id,at:new Date().toISOString()});}}>
+                Restore pantry
+              </Button>}
+            </div>)}
+          </details>}
+        </>}
         {activeTab === "planner" && (
           <div className="layout two-col">
             <div className="stack">
@@ -3529,7 +3560,7 @@ export default function BakingPlanner({ preview = false }) {
                     <Button
                       walk="finish" className="completeProductionButton"
                       onClick={openProductionCompletionModal}
-                      disabled={preview || !planCostRows.length}
+                      disabled={savingDraft || savingProductionCompletion || !planCostRows.length}
                     >
                       <CheckCircle2 size={16} /> Complete Production
                     </Button>
@@ -3615,7 +3646,7 @@ export default function BakingPlanner({ preview = false }) {
                                 : null;
 
                               return (
-                                <tr key={row.name} className={index % 2 ? "" : "alt"}>
+                                <tr key={row.pantryItem?.id || row.name} className={index % 2 ? "" : "alt"}>
                                   <td>
                                     <button
                                       className={row.pantryItem || !row.isNonCosted ? "pullIngredientButton" : "pullIngredientButton disabled"}
