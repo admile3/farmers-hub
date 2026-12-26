@@ -78,10 +78,10 @@ export default function CustomRecipe({recipe,change,pantry,plan,cost,duplicate,r
     </div>
     {skipped.length>0 && <small role="status">Excluded from weight, cost and pantry deductions: {skipped.map(r=>r.name||"Unnamed ingredient").join(", ")}. These amounts still scale on the production sheet.</small>}
     {cost.rows.some(row=>!row.pantryItem?.costPerGram) && <small>Partial cost. Check pantry prices for {cost.rows.filter(r=>!r.pantryItem?.costPerGram).map(r=>r.name||"unnamed ingredient").join(", ")}.</small>}
-    <details><summary>Product Directory</summary>
+    <div className="directorySettings">
       <label className="directoryChoice"><input type="checkbox" checked={recipe.listInProductDirectory} onChange={e=>change({listInProductDirectory:e.target.checked})}/> List this recipe in the Product Directory</label>
       {recipe.listInProductDirectory && <label>Product category<input value={recipe.category} onChange={e=>change({category:e.target.value})}/></label>}
-    </details>
+    </div>
     {steps.some(s=>s.resource==="mixer") && <small>Mixing batches use the mixer capacity in Baking Planner settings and the known ingredient weight.</small>}
     <header><h3>Recipe steps</h3><Insert label="Add step" add={s=>insert(steps.length,s)}/></header>
     {!!steps.length && <Insert label="Insert before step 1" add={s=>insert(0,s)}/>}

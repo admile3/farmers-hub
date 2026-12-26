@@ -18,3 +18,11 @@
 .stockReview [role=alert]{color:#902e0b}
 .stockReview input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
 @media print{.bakeStockHistory,.bakingPlanner .bakeStockHistory{display:none}}
+.bakingPlanner .bakingMeasure dialog{container-type:inline-size;overflow-wrap:anywhere}
+.bakingPlanner .bakingMeasure .conversionActions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:18px}
+.bakingPlanner .bakingMeasure .conversionActions button{width:100%;min-width:0;min-height:44px;white-space:normal;padding:10px 6px;font-weight:700;font-size:14px;line-height:1.25;border-radius:12px}
+.bakingPlanner .bakingMeasure .conversionActions button[type=button]{background:#f4f8f1;border:1px solid #acbea1;color:#25442d}
+.bakingPlanner .bakingMeasure .conversionActions button:first-child{background:white}
+@container (max-width:440px){
+ .bakingPlanner .bakingMeasure .conversionActions{grid-auto-flow:row}
+}

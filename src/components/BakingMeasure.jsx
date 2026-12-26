@@ -28,9 +28,8 @@ export default function BakingMeasure({label,value,onChange,walk,measure}) {
     setDraft(null);
     if(loose && !edit) {
       if(basis(next)===basis(unit)) return save({unit:next,custom,factors,amount:current*ratio(unit)/ratio(next)},0);
-      if(current && !window.confirm("There is no weight conversion for this amount. Clear "+shown+" "+(unit==="custom"?custom:unit)+" and enter a new amount in "+next+"?")) return;
-      if(gramsPer(next,factors)) return save({unit:next,custom,factors},0);
-      if(next!=="custom") return save({unit:next,custom,factors,amount:0},0);
+      if(gramsPer(next,factors)) return save({unit:next,custom,factors},current*gramsPer(next,factors));
+      if(next!=="custom") return save({unit:next,custom,factors,amount:loose?current:Number(shown)},0);
     }
     if(simple) return save({unit:next});
     if(!edit && (next!=="custom" || custom) && gramsPer(next,factors)) return save({unit:next,factors,custom});
@@ -42,7 +41,7 @@ export default function BakingMeasure({label,value,onChange,walk,measure}) {
   function apply(e) {
     e.preventDefault();
     if(!valid) return;
-    save({unit:target,factors:{...factors,[key]:factor/ratio(target)},custom:name.trim()},loose?(target===unit?current*factor:0):value);
+    save({unit:target,factors:{...factors,[key]:factor/ratio(target)},custom:name.trim()},loose?current*factor:value);
     dialog.current.close();
   }
   const invalid=draft!==null && parse(draft)===null;
@@ -82,19 +81,19 @@ export default function BakingMeasure({label,value,onChange,walk,measure}) {
         <h3>Set a conversion for {subject}</h3>
         {measure.optional && (loose || !gramsPer(target,factors)) ? <>
           <p>Add a weight to calculate cost and deduct this ingredient from your pantry. You can skip it and still scale the recipe.</p>
-          {!loose && !!value && <p>Skipping clears the current {shown} {unit}. Enter the new amount in {target==="custom"?name||"your unit":target} afterward.</p>}
+          {!loose && !!value && <p>Skip to use {shown} {target==="custom"?name||"units":target}. Enter a conversion to keep the original weight of {shown} {unit}.</p>}
         </> : <p>Use the weight for this specific ingredient or mixture. Changing the conversion keeps the saved weight.</p>}
         {target==="custom" && <label>Unit name<input value={name} maxLength={24} onChange={e=>setName(e.target.value)}/></label>}
         <label>Grams in 1 {target==="custom"?name||"unit":target}
           <input value={weight} placeholder="Enter grams" onChange={e=>setWeight(e.target.value)}/>
         </label>
-        <div className="button-row">
+        <div className="conversionActions">
           <button type="button" className="secondaryButton" onClick={()=>dialog.current.close()}>Cancel</button>
           {measure.optional && !gramsPer(target,factors) && (!loose || unit!==target) && <button type="button" className="secondaryButton"
             disabled={target==="custom" && !name.trim()} onClick={()=>{
-              save({unit:target,custom:name.trim(),factors,amount:0},0);
+              save({unit:target,custom:name.trim(),factors,amount:loose?current:Number(shown)},0);
               dialog.current.close();
-            }}>{value?"Clear amount and skip":"Skip conversion"}</button>}
+            }}>Skip conversion</button>}
           <button type="submit" className="primaryButton" disabled={!valid}>Use conversion</button>
         </div>
       </form>

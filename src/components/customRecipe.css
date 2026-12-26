@@ -34,4 +34,11 @@
 .bakingPlanner .customRecipe label.directoryChoice{display:flex;align-items:center;gap:10px;cursor:pointer;padding:12px 0;font-weight:600}
 .bakingPlanner .customRecipe .directoryChoice input[type=checkbox]{width:20px;height:20px;min-height:0;flex:0 0 20px;margin:0;accent-color:#305631}
 .bakingPlanner .customStart>button{width:100%;justify-content:center}
-.bakingPlanner .customRecipe dialog .button-row{display:flex;flex-wrap:wrap;gap:8px}
+.bakingPlanner .customRecipe .customLine{align-items:start}
+.bakingPlanner .customLine>div>label,.bakingPlanner .customLine>.bakingMeasure{display:grid;gap:6px;align-content:start;margin:0;font-size:14px;font-weight:700;line-height:20px}
+.bakingPlanner .customLine>.bakingMeasure>span{font:inherit;margin:0}
+.bakingPlanner .customLine>div>label>select,.bakingPlanner .customLine .input-wrap{height:46px;margin:0}
+.bakingPlanner .customLine>.customAction{margin-top:29px}
+.bakingPlanner .customRecipe .secondaryButton,.bakingPlanner .customStart .secondaryButton{border:1px solid #a5b99a;background:#f3f8ef;color:#284d26;font-weight:700}
+.bakingPlanner .customLine .input-wrap{display:flex;grid-template-columns:none}
+.bakingPlanner .customLine .input-wrap select{flex:0 0 94px;min-width:80px;max-width:49%}
