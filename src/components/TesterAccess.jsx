@@ -8,6 +8,7 @@ export default function TesterAccess({user,directory,refresh}) {
   const [message,setMessage]=useState("");
   const [error,setError]=useState("");
   const rows=directory || [];
+  const count=rows.filter(t=>t.grant).length;
   const matches=rows.filter(t=>(!onlyTesters || t.grant) &&
     (t.email+" "+t.name).toLowerCase().includes(query.trim().toLowerCase()));
 
@@ -32,8 +33,9 @@ export default function TesterAccess({user,directory,refresh}) {
       refresh();
     }
   }
-  return <section className="testerPanel">
-    <h2>Tester access</h2>
+  return <details className="testerPanel" onToggle={e=>{if(!e.currentTarget.open)setPending(null);}}>
+    <summary>Tester access{directory && <span> · {count} active</span>}</summary>
+    <div className="testerBody">
     <small>Testers get all 20 tools for free until you switch them back to standard access.</small>
     <div className="bizRow">
       <label>Find a user
@@ -42,7 +44,7 @@ export default function TesterAccess({user,directory,refresh}) {
       </label>
       <button className="secondaryButton" disabled={busy} aria-pressed={onlyTesters}
         onClick={()=>{setOnlyTesters(!onlyTesters);setPending(null);}}>
-        {onlyTesters?"Show everyone":"Testers only ("+rows.filter(t=>t.grant).length+")"}
+        {onlyTesters?"Show everyone":"Testers only ("+count+")"}
       </button>
     </div>
     {error && <p role="alert">{error}</p>}
@@ -76,5 +78,6 @@ export default function TesterAccess({user,directory,refresh}) {
         </div>;
       })}
     </div>
-  </section>;
+    </div>
+  </details>;
 }

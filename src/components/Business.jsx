@@ -101,9 +101,9 @@ export default function Business({AppShell,SignIn}) {
       <button className="secondaryButton" disabled={busy} onClick={()=>setRefresh(r=>r+1)}><RefreshCw size={16}/> {busy?"Loading…":"Refresh"}</button>
     </header>
     <BusinessActions data={d}/>
-    <TesterAccess key={user.uid} user={user} directory={d?.directory} refresh={()=>setRefresh(r=>r+1)}/>
     {error && <p role="alert">{error}</p>}
     {d && <Report data={d}/>}
+    <TesterAccess key={user.uid} user={user} directory={d?.directory} refresh={()=>setRefresh(r=>r+1)}/>
     <Link to="/">Back to vendor dashboard</Link>
   </div></AppShell>;
 }
