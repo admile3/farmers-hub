@@ -1,7 +1,7 @@
 import { pricingPlans } from "./trialSummary.mjs";
 
 export function trialWindow(profile, now) {
-  if (profile?.subscriptionStatus !== "trial" || !profile.onboardingComplete || profile.stripeSubscriptionId) return null;
+  if (profile?.testerGrant || profile?.subscriptionStatus !== "trial" || !profile.onboardingComplete || profile.stripeSubscriptionId) return null;
   const end = profile.trialEnd?.toMillis?.() ?? new Date(profile.trialEnd).getTime();
   const days = Math.ceil((end - now) / 86400000);
   if (!(days >= 1 && days <= 7)) return null;

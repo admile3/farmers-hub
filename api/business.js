@@ -1,3 +1,4 @@
+import { manageTester,TesterError } from "../server/testers.js";
 import { activityReport } from "../server/businessActivity.js";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
@@ -8,10 +9,15 @@ import { priceIds } from "../server/plans.js";
 
 export default async function handler(req,res) {
   res.setHeader("Cache-Control","private, no-store");
-  if(req.method!=="GET") return res.status(405).end();
+  if(!["GET","POST"].includes(req.method)) return res.status(405).end();
   try {
     const identity=await billingIdentity(req,res);
     if(!identity) return;
+    if(req.method==="POST") {
+      const app=billingApp();
+      const result=await manageTester({auth:getAuth(app),db:getFirestore(app),actor:identity,body:req.body});
+      return res.status(200).json(result);
+    }
     const profile=(await billingProfile(identity.uid).get()).data();
     if(profile?.subscriptionStatus!=="admin") return res.status(403).end();
     const app=billingApp(), db=getFirestore(app), now=Date.now();
@@ -24,18 +30,21 @@ export default async function handler(req,res) {
         billingSignals(new Stripe(key,{timeout:4500,maxNetworkRetries:0}),now,prices).catch(()=>null) : null
     ]);
     const open=tickets.docs.filter(d=>d.get("uid")!==identity.uid && d.get("status")!=="Resolved");
-    const summary=businessSummary(accounts,now);
+    const testers=accounts.filter(a=>a.profile?.testerGrant).map(a=>a.tester);
+    const customers=accounts.filter(a=>!a.profile?.testerGrant);
+    const summary=businessSummary(customers,now);
     const [activity,points]=await Promise.all([
-      activityReport(accounts,db,now),history(db,now,summary).catch(()=>null)
+      activityReport(customers,db,now),history(db,now,summary).catch(()=>null)
     ]);
     const ended=signals?.ended ?? null;
-    return res.status(200).json({...summary,...activity,points,
+    return res.status(200).json({...summary,testers,...activity,points,
       billing:signals && {scheduled:signals.scheduled,overdue:signals.overdue,recent:signals.recent},
       unanswered:open.filter(d=>!d.get("bySupport")).length,
       support:open.length,waiting:open.filter(d=>d.get("status")==="Awaiting reply").length,
       ended:ended && {count:ended.length,recent:ended.slice(0,5)},
       preview:process.env.VERCEL_ENV!=="production",testBilling:key?.includes("_test_")||false});
-  } catch {
+  } catch (error) {
+    if(error instanceof TesterError) return res.status(error.status).json({error:error.message});
     return res.status(503).json({error:"Business figures are temporarily unavailable."});
   }
 }

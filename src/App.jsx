@@ -816,7 +816,7 @@ function AccountStatusCard({ compact = false }) {
     user.displayName ||
     "Signed in";
 
-  const statusLabel = isAdmin
+  const statusLabel = accessStatus.status === "tester" ? "Tester" : isAdmin
     ? "Admin"
     : isTrial
       ? `${daysRemaining}d trial`
@@ -853,7 +853,7 @@ function AccountStatusCard({ compact = false }) {
         <div>
           <strong>{displayName}</strong>
           <span className={`accountStatusPill ${accessStatus.status}`}>
-            {isAdmin ? "Admin access" : isTrial ? daysRemaining + "d trial left" :
+            {accessStatus.status === "tester" ? "Tester access" : isAdmin ? "Admin access" : isTrial ? daysRemaining + "d trial left" :
               accessStatus.status === "active" ? "Subscribed" : isExpired ? "Plan required" : "Signed in"}
           </span>
         </div>
@@ -1231,7 +1231,7 @@ function Subscribe({ preview = false, previewDays }) {
     return <PlanManager key={user.uid + accessStatus.plan}/>;
   }
 
-  if (!preview && user && accessStatus.status === "admin") {
+  if (!preview && user && ["admin","tester"].includes(accessStatus.status)) {
     return <div className="emptyState">
       <h2>Your account already has access</h2>
       <GuardedLink className="primaryButton" to="/account-settings">Manage account</GuardedLink>
@@ -1334,7 +1334,7 @@ function DashboardRoute({ welcome = false }) {
   }
 
   if (!user || welcome) return <LandingPage signedIn={!!user} tools={modules} plans={pricingPlans} AuthBox={TrialSignupBox} />;
-  if (new URLSearchParams(search).get("subscription") === "success" && accessStatus.status !== "admin") {
+  if (new URLSearchParams(search).get("subscription") === "success" && !["admin","tester"].includes(accessStatus.status)) {
     const target = new URLSearchParams(search).get("upgrade");
     return <AppShell><CheckoutReturn key={user.uid + search} target={["growth","pro"].includes(target) ? target : null} /></AppShell>;
   }

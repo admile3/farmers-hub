@@ -43,7 +43,7 @@ export default async function handler(req, res) {
     }
 
     const profile = (await billingProfile(uid).get()).data();
-    if (!profile || ["active", "admin"].includes(profile.subscriptionStatus)) {
+    if (!profile || profile.testerGrant || ["active", "admin"].includes(profile.subscriptionStatus)) {
       return res.status(409).json({ error: "Check your account settings before starting a new subscription." });
     }
     const baseUrl =

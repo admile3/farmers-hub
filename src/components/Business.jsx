@@ -1,3 +1,4 @@
+import TesterAccess from "./TesterAccess";
 import BusinessInsights from "./BusinessInsights";
 import { useEffect, useState } from "react";
 import { Navigate, Link } from "react-router-dom";
@@ -61,7 +62,7 @@ function Report({data:d}) {
         </> : <p>Stripe cancellation history is unavailable. Check the billing connection or refresh later.</p>}
       </section>
     </div>
-    <small>Registrations include administrators. Trial and subscription figures exclude them. Estimated revenue excludes discounts, refunds, taxes and fees.</small>
+    <small>Active testers are excluded from customer figures. Registrations include administrators. Trial and subscription figures exclude them. Estimated revenue excludes discounts, refunds, taxes and fees.</small>
   </>;
 }
 
@@ -100,6 +101,7 @@ export default function Business({AppShell,SignIn}) {
       <button className="secondaryButton" disabled={busy} onClick={()=>setRefresh(r=>r+1)}><RefreshCw size={16}/> {busy?"Loading…":"Refresh"}</button>
     </header>
     <BusinessActions data={d}/>
+    <TesterAccess key={user.uid} user={user} testers={d?.testers} refresh={()=>setRefresh(r=>r+1)}/>
     {error && <p role="alert">{error}</p>}
     {d && <Report data={d}/>}
     <Link to="/">Back to vendor dashboard</Link>

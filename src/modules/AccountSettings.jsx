@@ -98,9 +98,10 @@ export default function AccountSettings({ Link }) {
   const admin = accessStatus.status === "admin";
   const paid = accessStatus.status === "active";
   const trial = accessStatus.isTrial;
-  const plan = admin ? formatStatus(accountProfile?.subscriptionPlan || accountProfile?.plan || "Administrator") : trial ? "Free trial" :
+  const tester = accessStatus.status === "tester";
+  const plan = tester ? accountProfile?.subscriptionStatus === "active" ? formatStatus(accountProfile.subscriptionPlan || "Paid") + " · Tester" : "Complimentary" : admin ? formatStatus(accountProfile?.subscriptionPlan || accountProfile?.plan || "Administrator") : trial ? "Free trial" :
     paid ? formatStatus(accountProfile?.subscriptionPlan || accountProfile?.plan || "Paid") : "No active plan";
-  const access = admin || trial || (paid && accessStatus.allowedModules === "all")
+  const access = tester || admin || trial || (paid && accessStatus.allowedModules === "all")
     ? "All tools" : paid ? (accessStatus.allowedModules?.length || 0) + " tools" : "Tool previews";
 
   useEffect(() => {
@@ -408,16 +409,17 @@ export default function AccountSettings({ Link }) {
             <div><dt>Member since</dt><dd>{formatDate(accountProfile?.createdAt || user.metadata?.creationTime)}</dd></div>
           </dl>
           <div className="acActions">
-            {admin ? <span className="acBadge"><Shield size={16} /> Administrator access</span> :
+            {tester ? <span className="acBadge">Tester access</span> : admin ? <span className="acBadge"><Shield size={16} /> Administrator access</span> :
               trial ? <span>{daysRemaining} {daysRemaining === 1 ? "day" : "days"} left in your trial</span> :
               !paid && <span>Your settings and backups are still available.</span>}
+            {tester && accountProfile?.stripeSubscriptionId && <small>Tester access does not cancel existing billing.</small>}
             {paid && planAction(accessStatus) &&
               <Link to="/subscribe" className="primaryButton"><Sparkles size={16}/>{planAction(accessStatus)}</Link>}
             {(paid || accountProfile?.stripeSubscriptionId) &&
               <button className="primaryButton" onClick={openBillingPortal} disabled={billingLoading}>
                 <ExternalLink size={16} />{billingLoading ? "Opening…" : "Manage Billing"}
               </button>}
-            {!admin && !paid && <a className="primaryButton" href="/subscribe"><Sparkles size={16} />View plans</a>}
+            {!tester && !admin && !paid && <a className="primaryButton" href="/subscribe"><Sparkles size={16} />View plans</a>}
           </div>
         </section>
       </div>

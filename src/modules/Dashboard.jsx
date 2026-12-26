@@ -411,7 +411,7 @@ export default function Dashboard({
     "there";
 
   const trialDaysDisplay =
-    isTrial ? daysRemaining : isAdmin ? "Admin" : accessStatus.status === "active" ? "Active" : user ? "Expired" : "15";
+    accessStatus.status === "tester" ? "Tester" : isTrial ? daysRemaining : isAdmin ? "Admin" : accessStatus.status === "active" ? "Active" : user ? "Expired" : "15";
 
   const savedRecipeCount =
     dashboardData.spiceRecipes.length + dashboardData.bakingRecipes.length;
@@ -1189,7 +1189,7 @@ export default function Dashboard({
         </div>
       </section>
 
-      {!isAdmin && <section className="dashboardFooterBanner dashboardSubscriptionBanner">
+      {!isAdmin && accessStatus.status !== "tester" && <section className="dashboardFooterBanner dashboardSubscriptionBanner">
         <div className="dashboardFooterCopy">
           <p className="eyebrow">Subscription</p>
           <h3>{isTrial ? "Need more time?" : accessStatus.plan === "pro" ? "Your Pro plan includes every tool" : "Manage your tools"}</h3>

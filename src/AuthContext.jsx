@@ -129,6 +129,25 @@ export function AuthProvider({ children }) {
     }
   }
 
+  // Ignore local writes and cached snapshots when the server changes tester access.
+  useEffect(() => {
+    if (!user || accountLoading) return;
+    return onSnapshot(doc(db,"users",user.uid,"account","profile"),
+      {includeMetadataChanges:true}, snapshot => {
+        if (auth.currentUser?.uid !== user.uid || snapshot.metadata.fromCache ||
+            snapshot.metadata.hasPendingWrites) return;
+        const profile = snapshot.data();
+        if (profile?.testerGrant?.id === accountProfile?.testerGrant?.id) return;
+        setAccountProfile(profile || null);
+        setAccessStatus(getAccessStatus(profile));
+      }, () => {
+        if (auth.currentUser?.uid === user.uid && accountProfile?.testerGrant) {
+          setAccountProfile(null);
+          setAccessStatus(defaultAccessStatus);
+        }
+      });
+  }, [user,accountLoading,accountProfile?.testerGrant?.id]);
+
   // Only listen during the checkout return. The signed webhook owns plan access.
   const watchActivation = useCallback((onError) => {
     return onSnapshot(doc(db, "users", user.uid, "account", "profile"),

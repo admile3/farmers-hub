@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 const uid = "owner" + Date.now();
 function client(sub) {
   const db = getFirestore(initializeApp({ projectId: "demo-toolkit" }, sub));
-  connectFirestoreEmulator(db, "127.0.0.1", 8794, { mockUserToken: { sub, email: "test@example.com" } });
+  connectFirestoreEmulator(db, "127.0.0.1", Number(process.env.TEST_FIRESTORE_PORT || 8794), { mockUserToken: { sub, email: "test@example.com" } });
   return db;
 }
 const db = client(uid);
@@ -24,6 +24,7 @@ const trial = {
 };
 const legacy = { ...trial, trialStart: new Date(start).toISOString(), trialEnd: end.toISOString() };
 const forbidden = [
+  { testerGrant: {id:"forged"} },
   { subscriptionStatus: "admin" }, { subscriptionStatus: "active" }, { isAdmin: true },
   { subscriptionPlan: "pro" }, { allowedModules: ["sales"] }, { stripeCustomerId: "cus_other" },
   { stripeSubscriptionId: "sub_other" }, { trialEnd: new Date(start + 30 * 86400000) },
@@ -49,7 +50,7 @@ await setDoc(doc(second, "users", other, "account", "profile"), trial);
 console.log("Owner updates, isolation, privilege restrictions and timestamp signup passed");
 
 // Seed privileged state using only the local emulator's administrative test interface.
-const endpoint = "http://127.0.0.1:8794/v1/projects/demo-toolkit/databases/(default)/documents/" + profile.path;
+const endpoint = "http://127.0.0.1:" + Number(process.env.TEST_FIRESTORE_PORT || 8794) + "/v1/projects/demo-toolkit/databases/(default)/documents/" + profile.path;
 for (const status of ["admin", "active", "expired"]) {
   const response = await fetch(endpoint + "?updateMask.fieldPaths=subscriptionStatus", {
     method: "PATCH", headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },

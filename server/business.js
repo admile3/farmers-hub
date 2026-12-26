@@ -1,3 +1,4 @@
+import { testerRow } from "./testers.js";
 import { modules } from "./plans.js";
 
 const day = 86400000;
@@ -51,17 +52,26 @@ export function businessSummary(accounts, now) {
 
 export async function loadAccounts(auth,db) {
   const rows=[];
+  const emails=new Map();
   let token;
   do {
     const page=await auth.listUsers(500,token);
     const refs=page.users.map(u=>db.collection("users").doc(u.uid).collection("account").doc("profile"));
     const profiles=refs.length ? await db.getAll(...refs,{fieldMask:[
-      "trialStart","trialEnd","subscriptionStatus","subscriptionPlan","stripeSubscriptionId",
+      "testerGrant","trialStart","trialEnd","subscriptionStatus","subscriptionPlan","stripeSubscriptionId",
       "paidConfirmation","workspace.moduleDays","onboardingComplete"
     ]}) : [];
-    page.users.forEach((u,i)=>rows.push({uid:u.uid,last:Date.parse(u.metadata.lastSignInTime),created:Date.parse(u.metadata.creationTime),profile:profiles[i].data()}));
+    page.users.forEach((u,i)=>{
+      emails.set(u.uid,u.email);
+      const profile=profiles[i].data();
+      rows.push({uid:u.uid,last:Date.parse(u.metadata.lastSignInTime),created:Date.parse(u.metadata.creationTime),
+        profile,tester:profile?.testerGrant ? testerRow(u,profile) : null});
+    });
     token=page.pageToken;
   } while(token);
+  for(const {tester} of rows) {
+    if(tester) tester.grant={...tester.grant,by:emails.get(tester.grant.by) || "former administrator"};
+  }
   return rows;
 }
 
