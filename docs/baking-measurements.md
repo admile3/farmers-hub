@@ -2,6 +2,8 @@
 
 In Basic or Advanced, open Recipes and choose Fixed Weights for individual ingredient amounts. Baker’s Percentages keeps its percentage inputs. Use the unit beside each number to change how the amount is shown. In a new recipe, pick the unit first and enter the amount second. Decimal and fractional entries such as 0.5, 1/2, 1 1/2 and ¾ are supported. The finished weight is calculated and its display unit can be changed independently.
 
+In the Phase 3 preview, Basic, Advanced and Custom weight fields show up to two decimal places without trailing zeros. For example, 315.4639175 g appears as 315.46 g. Small weights below 0.005 g can display as 0 g. Select mg to see more detail. Scaling, costs, pantry deductions and mode changes use the full value. Skipping a conversion in Custom also keeps the full amount.
+
 Weights include mg, g, kg, oz and lb. Volume uses US customary cups, spoons, fluid ounces, pints, quarts and gallons plus metric mL and L. Each and dozen share one conversion. Pieces, cans, packages, sticks, bunches, cloves and a named custom unit can have their own weights. Fluid ounces measure volume.
 
 For a missing conversion, weigh one unit of that ingredient and enter its weight in grams. Cancel leaves the original amount unchanged. For example, if your flour weighs 120 g per cup, 1½ cups contributes 180 g. Use Edit below the amount to change the factor while preserving the weight. Pantry conversions can seed new matching ingredient fields. Existing saved recipe conversions remain independent. Check supplier changes and update the conversion for the specific product.

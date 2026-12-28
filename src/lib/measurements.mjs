@@ -33,10 +33,15 @@ export function gramsPer(unit,factors={}) {
   const grams=factor*ratio(unit);
   return Number.isFinite(grams) && grams>0?grams:null;
 }
+const weightDisplay = new Intl.NumberFormat("en-US", {maximumFractionDigits:2, useGrouping:false});
+function formatAmount(amount,unit) {
+  return Object.hasOwn(weights,unit) ? weightDisplay.format(amount) : String(Number(amount.toPrecision(10)));
+}
+
 export function displayAmount(grams,measure={}) {
   const scale=gramsPer(measure.unit || "g",measure.factors);
   if(!scale) throw new Error("Ingredient weight required");
-  return grams===""?"":String(Number((grams/scale).toPrecision(10)));
+  return grams===""?"":formatAmount(grams/scale,measure.unit || "g");
 }
 
 // Other planner inputs retain their existing minute, Fahrenheit and foot values.
@@ -59,10 +64,13 @@ export function storedAmount(input,base,unit,factors) {
   const result=(signed?-n:n)*scale+(unit==="°C"?32:0);
   return Number.isFinite(result)?result:null;
 }
-export function fieldAmount(value,base,unit,factors) {
+export function fieldValue(value,base,unit,factors) {
   const scale=fieldScale(base,unit,factors);
   if(!scale) throw new Error("Conversion required");
   if(value==="" || value==null) return "";
-  const converted=(value-(unit==="°C"?32:0))/scale;
-  return String(Number(converted.toPrecision(10)));
+  return (value-(unit==="°C"?32:0))/scale;
+}
+export function fieldAmount(value,base,unit,factors) {
+  const amount=fieldValue(value,base,unit,factors);
+  return amount===""?"":formatAmount(amount,unit);
 }

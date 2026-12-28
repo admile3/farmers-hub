@@ -4,6 +4,10 @@
 
 These are follow-ups from the original project discussion. No dates or release commitments have been set.
 
+## Release status
+
+Tester Account Status and Expanded Recipe Measurements are in production. Phase 3 (Custom Modular Recipe Builder), the weight display changes and homepage updates await preview approval. Allergen Identification and Warnings (Phase 4) and Vendor Essentials Resource Center (Phase 5) remain pending.
+
 ## Next release check
 
 - [ ] Confirm the support reminder on preview with a regular account. Dismiss it, navigate between modules and verify the personal unread badge remains. A reload can show the reminder again.

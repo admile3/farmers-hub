@@ -1,6 +1,6 @@
 import "./bakingMeasure.css";
 import React, {useRef,useState} from "react";
-import {weights,volumes,counts,basis,ratio,gramsPer,fieldAmount,storedAmount,scales,quantity} from "../lib/measurements.mjs";
+import {weights,volumes,counts,basis,ratio,gramsPer,fieldAmount,fieldValue,storedAmount,scales,quantity} from "../lib/measurements.mjs";
 
 function options(units) {
   return units.map(u=><option key={u} value={u}>{u}</option>);
@@ -29,7 +29,7 @@ export default function BakingMeasure({label,value,onChange,walk,measure}) {
     if(loose && !edit) {
       if(basis(next)===basis(unit)) return save({unit:next,custom,factors,amount:current*ratio(unit)/ratio(next)},0);
       if(gramsPer(next,factors)) return save({unit:next,custom,factors},current*gramsPer(next,factors));
-      if(next!=="custom") return save({unit:next,custom,factors,amount:loose?current:Number(shown)},0);
+      if(next!=="custom") return save({unit:next,custom,factors,amount:current},0);
     }
     if(simple) return save({unit:next});
     if(!edit && (next!=="custom" || custom) && gramsPer(next,factors)) return save({unit:next,factors,custom});
@@ -91,7 +91,7 @@ export default function BakingMeasure({label,value,onChange,walk,measure}) {
           <button type="button" className="secondaryButton" onClick={()=>dialog.current.close()}>Cancel</button>
           {measure.optional && !gramsPer(target,factors) && (!loose || unit!==target) && <button type="button" className="secondaryButton"
             disabled={target==="custom" && !name.trim()} onClick={()=>{
-              save({unit:target,custom:name.trim(),factors,amount:loose?current:Number(shown)},0);
+              save({unit:target,custom:name.trim(),factors,amount:loose?current:Number(fieldValue(value,base,unit,factors))},0);
               dialog.current.close();
             }}>Skip conversion</button>}
           <button type="submit" className="primaryButton" disabled={!valid}>Use conversion</button>

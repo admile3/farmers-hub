@@ -10,7 +10,7 @@ import {
   formatGrams, formatWeight, getRecipeIngredientMode, formatIngredientCompanion,
   minutesToLabel, minutesToClock, addMinutesToTime, getTodayISODate,
   formatDisplayDate, getBakingProductName, getBakingProductUnit, getBakingProductCategory,
-  getBakingProductId, resourceLabel, normalizeRecipe, calculateRecipePlan,
+  getBakingProductId, resourceLabel, normalizeRecipe, calculateRecipePlan, convertIngredientMode,
   buildProductionSchedule, buildPlanCostRows
 } from "../lib/bakingCalculations.mjs";
 import Walkthrough, { useWalkthrough } from "../components/Walkthrough.jsx";
@@ -994,31 +994,9 @@ export default function BakingPlanner({ preview = false }) {
       window.alert("Add flour before switching to baker’s percentages.");
       return;
     }
-    // The planner applies climate corrections at calculation time in either mode.
-    const adjustment = (previewPlan.humidityAdj + previewPlan.altitudeAdj.hydrationPct) * flour / 100;
-    const water = Math.max(0,previewPlan.waterG-adjustment);
-    const initial = Math.max(0,previewPlan.initialWaterG-adjustment);
-    const rows = (items, breakdown) => items.map((item,index) => fixed
-      ? {...item,grams:breakdown[index].grams,explicitAmounts:{grams:true}}
-      : {...item,pct:breakdown[index].pct});
-    const amounts = fixed ? {
-      hydrationWeightG:water, initialHydrationWeightG:initial,
-      bassinageWeightG:previewPlan.bassinageWaterG,
-      starterWeightG:previewPlan.starterG, saltWeightG:previewPlan.saltG,
-      explicitAmounts:{hydrationWeightG:true,initialHydrationWeightG:true,
-        bassinageWeightG:true,starterWeightG:true,saltWeightG:true}
-    } : {
-      preBakeUnitWeight:previewPlan.doughWeight,
-      finishedUnitWeight:previewPlan.desiredBakedWeight,
-      hydrationPct:water*100/flour,initialHydrationPct:initial*100/flour,
-      bassinagePct:previewPlan.bassinageWaterG*100/flour,
-      starterPct:previewPlan.starterPct,saltPct:previewPlan.saltPct
-    };
-    setRecipes(prev => prev.map(recipe => recipe.id !== selectedRecipe.id ? recipe : {
-      ...recipe, ...amounts, ingredientMode:nextMode,
-      flourTypes:rows(recipe.flourTypes,previewPlan.flourBreakdown),
-      otherIngredients:rows(recipe.otherIngredients,previewPlan.otherBreakdown)
-    }));
+    setRecipes(prev => prev.map(recipe => recipe.id !== selectedRecipe.id ? recipe :
+      convertIngredientMode(recipe,nextMode,previewPlan)));
+
   }
 
   function updateRecipeField(field, value) {

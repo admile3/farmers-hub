@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {quantity,storedAmount,fieldAmount,gramsPer,volumes,counts,weights} from "../src/lib/measurements.mjs";
-import {defaultSettings,normalizeRecipe,normalizePantryItem,calculateRecipePlan,calculatePlanIngredientCost,buildProductionSchedule,getInventoryStatus} from "../src/lib/bakingCalculations.mjs";
+import {quantity,storedAmount,fieldValue,displayAmount,fieldAmount,gramsPer,volumes,counts,weights} from "../src/lib/measurements.mjs";
+import {convertIngredientMode,defaultSettings,normalizeRecipe,normalizePantryItem,calculateRecipePlan,calculatePlanIngredientCost,buildProductionSchedule,getInventoryStatus} from "../src/lib/bakingCalculations.mjs";
 
 test("fractional quantities and invalid drafts",()=>{
   for(const s of ["1½","1 1/2","1-1/2","3/2","1.5"]) assert.equal(quantity(s),1.5);
@@ -20,8 +20,8 @@ test("unit families require the corresponding ingredient weight",()=>{
   assert.equal(storedAmount("1/2","min","hr"),30);
   for(const unit of [...Object.keys(weights),...Object.keys(volumes),...counts]){
     const factors=Object.fromEntries(["cup",...counts].map(k=>[k,120]));
-    const shown=fieldAmount(772.73,"g",unit,factors);
-    assert.ok(Math.abs(storedAmount(shown,"g",unit,factors)-772.73)<1e-6);
+    const raw=fieldValue(772.73,"g",unit,factors);
+    assert.ok(Math.abs(storedAmount(raw,"g",unit,factors)-772.73)<1e-6);
   }
 });
 test("mixed measurements survive save and scaling, cost, pantry pulls and scheduling",()=>{
@@ -52,4 +52,34 @@ test("legacy percentage formulas retain their weights when display units change"
   const plan=r=>calculateRecipePlan(r,2,{tempF:72,humidityPct:55},defaultSettings);
   assert.equal(plan(recipe).baseFlourG,1000);
   assert.equal(plan({...recipe,measures:{preBakeUnitWeight:{unit:"lb"}}}).waterG,600);
+});
+
+test("weight labels and fields round independently of conversion and skip amounts",()=>{
+  for(const [grams,label] of [[315.4639175,"315.46"],[87.62886598,"87.63"],[8.762886598,"8.76"],[850,"850"],[1.20,"1.2"]]){
+    assert.equal(displayAmount(grams),label);
+    assert.equal(fieldAmount(grams,"g","g"),label);
+    assert.equal(fieldValue(grams,"g","g"),grams);
+  }
+  const grams=315.4639175;
+  assert.equal(fieldAmount(grams,"g","kg"),"0.32");
+  assert.equal(fieldValue(grams,"g","kg"),grams/1000);
+  assert.equal(fieldAmount(1,"min","hr"),"0.01666666667");
+  assert.equal(fieldAmount(1,"g","cup",{cup:3}),"0.3333333333");
+  for(const input of ["1/2","½","1 1/2","1½"])
+    assert.equal(storedAmount(input,"g","oz"),quantity(input)*weights.oz);
+});
+
+test("repeated ingredient mode changes preserve full recipe weights",()=>{
+  let recipe=normalizeRecipe({ingredientMode:"percentage",preBakeUnitWeight:850,
+    hydrationPct:72,starterPct:20,saltPct:2,flourTypes:[{name:"Flour",pct:100}],otherIngredients:[]});
+  const plan=()=>calculateRecipePlan(recipe,1,{humidityPct:55,tempF:72},defaultSettings);
+  const before=plan();
+  for(let i=0;i<100;i++){
+    recipe=convertIngredientMode(recipe,"weight",plan());
+    assert.equal(displayAmount(recipe.hydrationWeightG),"315.46");
+    recipe=convertIngredientMode(recipe,"percentage",plan());
+  }
+  const after=plan();
+  for(const key of ["baseFlourG","waterG","starterG","saltG","doughWeight"])
+    assert.ok(Math.abs(after[key]-before[key])<1e-9,key);
 });

@@ -4,6 +4,11 @@
 
 This is a branch snapshot at the first documentation update. Confirm live deployments in Vercel.
 
+## Preview only · Phase 3 review
+
+- Basic, Advanced and Custom weight fields now show at most two decimal places. Skipping a conversion keeps the unrounded quantity.
+- Updated homepage wording, search title, description and Open Graph metadata for makers, bakers and growers.
+
 ## Domain migration
 
 Both new hosts serve the app. Preview code supports Google callbacks on the apex, www and legacy hosts and defaults Stripe returns to the apex. Production SITE_URL overrides the fallback. Coordinate SQUARE_REDIRECT_URL with the Square developer console before switching.

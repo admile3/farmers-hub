@@ -1197,3 +1197,33 @@ export function buildProductionSchedule(plans, settings) {
     return (resourceOrder[a.resource] || 99) - (resourceOrder[b.resource] || 99);
   });
 }
+
+export function convertIngredientMode(recipe,nextMode,previewPlan) {
+  const fixed = nextMode === "weight";
+  const flour = previewPlan.baseFlourG;
+  // The planner applies climate corrections at calculation time in either mode.
+  const adjustment = (previewPlan.humidityAdj + previewPlan.altitudeAdj.hydrationPct) * flour / 100;
+  const water = Math.max(0,previewPlan.waterG-adjustment);
+  const initial = Math.max(0,previewPlan.initialWaterG-adjustment);
+  const rows = (items, breakdown) => items.map((item,index) => fixed
+    ? {...item,grams:breakdown[index].grams,explicitAmounts:{grams:true}}
+    : {...item,pct:breakdown[index].pct});
+  const amounts = fixed ? {
+    hydrationWeightG:water, initialHydrationWeightG:initial,
+    bassinageWeightG:previewPlan.bassinageWaterG,
+    starterWeightG:previewPlan.starterG, saltWeightG:previewPlan.saltG,
+    explicitAmounts:{hydrationWeightG:true,initialHydrationWeightG:true,
+      bassinageWeightG:true,starterWeightG:true,saltWeightG:true}
+  } : {
+    preBakeUnitWeight:previewPlan.doughWeight,
+    finishedUnitWeight:previewPlan.desiredBakedWeight,
+    hydrationPct:water*100/flour,initialHydrationPct:initial*100/flour,
+    bassinagePct:previewPlan.bassinageWaterG*100/flour,
+    starterPct:previewPlan.starterPct,saltPct:previewPlan.saltPct
+  };
+  return {
+    ...recipe, ...amounts, ingredientMode:nextMode,
+    flourTypes:rows(recipe.flourTypes,previewPlan.flourBreakdown),
+    otherIngredients:rows(recipe.otherIngredients,previewPlan.otherBreakdown)
+  };
+}
