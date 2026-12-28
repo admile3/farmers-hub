@@ -1,4 +1,5 @@
-import {recipeSources} from "../lib/allergens.mjs";
+import {linkedRecipes,reconnectBaking} from "../lib/pantryLinks.mjs";
+import {editPantryField,recipeSources} from "../lib/allergens.mjs";
 import AllergenReview, {PantryAllergens,NoticePills} from "../components/AllergenReview.jsx";
 import {ingredientPercentDisplay} from "../lib/measurements.mjs";
 import CustomRecipe from "../components/CustomRecipe";
@@ -303,7 +304,7 @@ export default function BakingPlanner({ preview = false }) {
   const [cloudLoading, setCloudLoading] = useState(false);
   const [cloudStatus, setCloudStatus] = useState("Waiting for Firebase");
 
-  const [recipes, setRecipes] = useState(preview ? sampleRecipes : []);
+  const [storedRecipes, setRecipes] = useState(preview ? sampleRecipes : []);
   const [settings, setSettings] = useState(preview ? { ...defaultSettings, bakingPlannerMode: "advanced" } : defaultSettings);
   const [env, setEnv] = useState({ tempF: 74, humidityPct: 52 });
   const [productionDate, setProductionDate] = useState(preview ? getTodayISODate : "");
@@ -315,6 +316,8 @@ export default function BakingPlanner({ preview = false }) {
       ...blankPantryItem, id:"sample-"+i, name, packageSize:5, packageCost:5+i,
       trackInventory:true, quantityOnHand: [30,10,4][i], lowStockThreshold:5
     })) : []);
+  const recipes=useMemo(()=>linkedRecipes(storedRecipes,pantryItems),[storedRecipes,pantryItems]);
+
   const [pantryDraft, setPantryDraft] = useState(blankPantryItem);
   const [quickRecipeIngredient, setQuickRecipeIngredient] = useState(blankPantryItem);
   const [showQuickRecipeIngredient, setShowQuickRecipeIngredient] = useState(false);
@@ -1463,10 +1466,7 @@ export default function BakingPlanner({ preview = false }) {
     setPantryItems((previous) =>
       previous.map((item) =>
         item.id === itemId
-          ? normalizePantryItem({
-              ...item,
-              [field]: value
-            })
+          ? normalizePantryItem(editPantryField(item,field,value))
           : item
       )
     );
@@ -2269,7 +2269,13 @@ export default function BakingPlanner({ preview = false }) {
             <div className="recipeEditorStack">
             {selectedRecipe && <AllergenReview key={selectedRecipe.id} recipe={selectedRecipe}
               plan={selectedRecipePreviewPlan} starter={trimmedStarterName || starterRecipeLabel}
-              pantry={pantryItems} change={value=>updateRecipeField("labelReview",value)}/>}
+              pantry={pantryItems} reconnect={(location,id)=>{
+                const item=pantryItems.find(p=>p.id===id);
+                if(!item) return;
+                markBakingDirty();
+                setRecipes(prev=>prev.map(r=>r.id===selectedRecipe.id ?
+                  normalizeRecipe(reconnectBaking(r,location,item)) : r));
+              }} change={value=>updateRecipeField("labelReview",value)}/>}
             {selectedRecipe?.builder==="custom" ? (
               <CustomRecipe key={selectedRecipe.id} recipe={selectedRecipe} pantry={pantryItems}
                 plan={selectedRecipePreviewPlan} cost={selectedRecipeCostPreview}

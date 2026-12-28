@@ -1,3 +1,5 @@
+import {linkedRecipes} from "../lib/pantryLinks.mjs";
+import {editPantryField} from "../lib/allergens.mjs";
 import {KitchenLabel,KitchenNotices,PantryAllergens} from "../components/AllergenReview.jsx";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { useEffect, useRef, useMemo, useState } from "react";
@@ -241,7 +243,7 @@ export default function PreservedFoods() {
 
   const [ingredients, setIngredients] = useState([]);
   const [spiceIngredients, setSpiceIngredients] = useState([]);
-  const [recipes, setRecipes] = useState([]);
+  const [storedRecipes, setRecipes] = useState([]);
   const [batches, setBatches] = useState([]);
   const [ingredientForm, setIngredientForm] = useState(emptyIngredient);
   const [editingIngredientId, setEditingIngredientId] = useState(null);
@@ -370,6 +372,8 @@ export default function PreservedFoods() {
     );
   }, [ingredients, spiceIngredients]);
 
+  const recipes=useMemo(()=>linkedRecipes(storedRecipes,availableRecipeIngredients),[storedRecipes,availableRecipeIngredients]);
+
   const filteredRecipes = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
 
@@ -466,10 +470,7 @@ export default function PreservedFoods() {
   }, [ingredients, spiceIngredients, recipes, batches]);
 
   function updateIngredientField(field, value) {
-    setIngredientForm((current) => ({
-      ...current,
-      [field]: value
-    }));
+    setIngredientForm(current=>editPantryField(current,field,value));
   }
 
   function updateRecipeField(field, value) {
@@ -676,7 +677,7 @@ export default function PreservedFoods() {
         .filter((line) => line.ingredientId && toNumber(line.amount) > 0)
         .map((line) => ({
           ingredientId: line.ingredientId,
-          ingredientName: line.ingredientName,
+          ingredientName: availableRecipeIngredients.find(p=>p.optionId===line.ingredientId)?.name || line.ingredientName,
           pantrySource: line.pantrySource || "",
           amount: toNumber(line.amount),
           unit: line.unit,
@@ -1527,6 +1528,7 @@ export default function PreservedFoods() {
               </div>
 
               <KitchenLabel key={editingRecipeId || "new"} recipe={recipeForm} items={availableRecipeIngredients} preserved
+                reconnect={({index},id)=>updateRecipeIngredient(index,"ingredientId",id)}
                 change={value=>updateRecipeField("labelReview",value)}/>
 
               <div className="preservedSubPanel fullSpan">

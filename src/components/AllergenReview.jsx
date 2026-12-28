@@ -96,14 +96,14 @@ export function KitchenNotices({recipe,items,preserved}) {
   return <NoticePills rows={kitchenSources(recipe,items,preserved)} review={recipe.labelReview}/>;
 }
 
-export function KitchenLabel({recipe,items,preserved,change}) {
+export function KitchenLabel({recipe,items,preserved,change,reconnect}) {
   return <div className="fullSpan kitchenLabel">
     <AllergenReview recipe={recipe} kitchenRows={kitchenSources(recipe,items,preserved)}
-      preserved={preserved} change={change}/>
+      preserved={preserved} pantry={items} reconnect={reconnect} change={change}/>
   </div>;
 }
 
-export default function AllergenReview({recipe,plan,starter,pantry,change,kitchenRows,preserved}) {
+export default function AllergenReview({recipe,plan,starter,pantry,change,kitchenRows,preserved,reconnect}) {
   const review=recipe.labelReview || {};
   const rows=kitchenRows ?? recipeSources(recipe,plan,starter,pantry);
   const {pending,names,conflict,ready,lines}=recipeLabel(rows,review);
@@ -131,13 +131,29 @@ export default function AllergenReview({recipe,plan,starter,pantry,change,kitche
           onChange={e=>edit({gramsPerUnit:e.target.value},row.key)}/>
       </label> : <p key={row.key} role="alert">Enter a positive amount for {row.name}.</p>)}
     {!kitchenRows && !!missing.length && <p role="alert">Add a weight conversion for {missing.map(r=>r.name).join(", ")} to sort the label.</p>}
-    {rows.filter(r=>!r.names || r.mismatch).map(row=>
+    {rows.filter(r=>r.missingLink).map(row=>
+      <label key={row.key} className="field reconnectIngredient">
+        <span>{row.name || "Ingredient"} · Pantry item missing</span>
+        <select className="text-field" aria-label={"Reconnect Ingredient · "+row.name} value=""
+          disabled={!pantry.length} onChange={e=>{
+            if(!e.target.value) return;
+            setEditing("");
+            reconnect(row.location,e.target.value);
+          }}>
+          <option value="">{pantry.length?"Reconnect Ingredient…":"Add an item in Pantry first"}</option>
+          {pantry.map(item=><option key={item.optionId || item.id} value={item.optionId || item.id}>
+            {[item.name,item.supplier || item.source,item.pantrySource].filter(Boolean).join(" · ")}
+          </option>)}
+        </select>
+        <small>Choose a replacement, check its allergens and save the recipe.</small>
+      </label>)}
+    {rows.filter(r=>!r.missingLink && (!r.names || r.mismatch)).map(row=>
       <div className="labelCheck" key={row.key}>{row.name || "Unnamed ingredient"} · {row.mismatch && "Possible "+row.mismatch+" excluded · "}{row.blocked ||
         (row.inherited?"Check allergens in Pantry":<button type="button" onClick={()=>setEditing(row.key)}>
           {row.mismatch?"Check saved exclusion":"Check allergens"}</button>)}</div>)}
-    {!!rows.length && <select className="text-field labelPicker" aria-label="Edit label ingredient" value={current?.key || ""} onChange={e=>setEditing(e.target.value)}>
+    {rows.some(r=>!r.missingLink) && <select className="text-field labelPicker" aria-label="Edit label ingredient" value={current?.key || ""} onChange={e=>setEditing(e.target.value)}>
       <option value="">Edit an ingredient or allergen…</option>
-      {rows.map(row=><option key={row.key} value={row.key}>{row.group && row.group+" · "}{row.name || "Unnamed"} — {row.names?.join(", ") || (row.names?"None identified":"Check")}</option>)}
+      {rows.filter(r=>!r.missingLink).map(row=><option key={row.key} value={row.key}>{row.group && row.group+" · "}{row.name || "Unnamed"} — {row.names?.join(", ") || (row.names?"None identified":"Check")}</option>)}
     </select>}
     {current && <div className="labelEditor">
       <label className="field">Label name and subingredients

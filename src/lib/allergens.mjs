@@ -2,6 +2,15 @@ export const sources = ["Milk","Egg","Wheat","Soybeans","Peanuts","Sesame","Tree
 export const specific = {"Tree nuts":"nut types (e.g. almond, walnut)",Fish:"fish species (e.g. salmon)","Crustacean shellfish":"species (e.g. shrimp)"};
 const clean = s => (s || "").trim().toLowerCase();
 export const identity = item => JSON.stringify([clean(item.name),clean(item.source ?? item.supplier)]);
+// A name edit keeps the reviewed supplier data. A supplier change still invalidates it.
+export function editPantryField(item,field,value) {
+  const next={...item,[field]:value};
+  if(field==="name" && item.allergens?.identity===identity(item)) {
+    next.allergens={...item.allergens,identity:identity(next)};
+  }
+  return next;
+}
+
 export function declaration(review) {
   if (review?.none === true && !review.selected?.length) return [];
   if (!review?.selected?.length) return null;
@@ -26,7 +35,7 @@ export function declaration(review) {
 
 // Exact matches are draft suggestions. Avoid substring guesses like milk in oat milk.
 const common = [
-  [null, /^(?:(?:ground |dried |fresh |smoked |crushed |whole )?(?:paprika|black pepper|white pepper|cumin|coriander|turmeric|ginger|garlic|onion|dill|oregano|thyme|rosemary|basil|parsley|cayenne|chili flakes|mustard seeds?|peppercorns?|cloves?|nutmeg|bay leaves|cucumbers?|tomatoes|carrots?|jalapeños?|peppers?|apples?|strawberries|cabbage)|garlic powder|onion powder|apple cider vinegar|distilled white vinegar|white vinegar|lemon juice|pickling salt)$/],
+  [null, /^(?:(?:ground |dried |fresh |smoked |crushed |whole )?(?:paprika|black pepper|white pepper|cumin|coriander|turmeric|ginger|garlic|onion|dill|oregano|thyme|rosemary|basil|parsley|cayenne|chili flakes|mustard seeds?|peppercorns?|cloves?|nutmeg|bay leaves|cucumbers?|tomatoes|carrots?|jalapeños?|peppers?|apples?|strawberries|cabbage)|garlic powder|onion powder(?: minced)?|apple cider vinegar|distilled white vinegar|white vinegar|lemon juice|pickling salt)$/],
   ["Wheat", /^(?:(?:unbleached |bleached )?(?:bread|all purpose|whole wheat|wheat|white whole wheat|cake|pastry|durum|spelt) flour|wheat|semolina|vital wheat gluten|wheat bran)$/],
   ["Milk", /^(?:(?:salted |unsalted )?butter|(?:whole |skim |powdered |dry )?milk|buttermilk|cream cheese|heavy cream|yogurt|sour cream|whey|cheddar|mozzarella)$/],
   ["Egg", /^(?:whole |large |chicken )?eggs?(?: whites?| yolks?)?$/],
@@ -46,13 +55,30 @@ export function suggest(name) {
 
 export function recipeSources(recipe,plan,starter,pantry) {
   const rows = recipe.builder==="custom"
-    ? recipe.steps.flatMap(step=>(step.rows || []).map(row=>({...row,group:step.title})))
-    : [...recipe.flourTypes.map((row,i)=>({...row,grams:plan.flourBreakdown?.[i]?.grams ?? row.grams})),
-      ...recipe.otherIngredients.map((row,i)=>({...row,grams:plan.otherBreakdown?.[i]?.grams ?? row.grams})),
+    ? recipe.steps.flatMap((step,i)=>(step.rows || []).map((row,index)=>({...row,group:step.title,location:{field:"steps",step:i,index}})))
+    : [...recipe.flourTypes.map((row,i)=>({...row,location:{field:"flourTypes",index:i},grams:plan.flourBreakdown?.[i]?.grams ?? row.grams})),
+      ...recipe.otherIngredients.map((row,i)=>({...row,location:{field:"otherIngredients",index:i},grams:plan.otherBreakdown?.[i]?.grams ?? row.grams})),
       ...(plan.waterG>0?[{name:"Water",grams:plan.waterG}]:[]),
       ...(plan.starterG>0?[{name:starter,grams:plan.starterG}]:[]),
       ...(plan.saltG>0?[{name:"Salt",grams:plan.saltG}]:[])];
   return resolveSources(rows,recipe.labelReview,pantry);
+}
+
+// Existing drafts used names in the key. Match a renamed row only when its
+// position, pantry ID and supplier still agree, preserving measured count weights.
+function reviewKey(row,index,item,name,entries) {
+  const position=row.id || index;
+  const group=row.group || "";
+  const key=JSON.stringify([position,group,clean(name),item?.id || "",item && identity(item)]);
+  if(!item || !row.pantryItemId || !entries?.length || entries.some(e=>e.key===key)) return key;
+  for(const entry of entries) {
+    try {
+      const [oldPosition,oldGroup,,oldId,oldIdentity]=JSON.parse(entry.key);
+      if(oldPosition===position && oldGroup===group && oldId===item.id &&
+        JSON.parse(oldIdentity)[1]===clean(item.source ?? item.supplier)) return entry.key;
+    } catch { /* Ignore obsolete or malformed review keys. */ }
+  }
+  return key;
 }
 
 function resolveSources(rows,labelReview,pantry) {
@@ -60,12 +86,12 @@ function resolveSources(rows,labelReview,pantry) {
     const matches=pantry.filter(p=>row.pantryItemId ? p.id===row.pantryItemId :
       clean(row.name) && clean(p.name)===clean(row.name));
     const item=matches.length===1 ? matches[0] : null;
-    const name=row.name?.trim() || item?.name || "";
-    const blocked=!name ? "Name this ingredient first." :
-      row.pantryItemId && !item ? "Reconnect this pantry item." :
-      matches.length>1 ? "Resolve duplicate pantry names." :
-      item && clean(name)!==clean(item.name) ? "Check the changed pantry name and relink." : "";
-    const key=JSON.stringify([row.id || index,row.group || "",clean(name),item?.id || "",item && identity(item)]);
+    const name=(row.pantryItemId && item?.name?.trim()) || row.name?.trim() || "";
+    const missingLink=!!row.pantryItemId && !matches.length;
+    const blocked=missingLink ? "Pantry item missing." :
+      !name ? "Name this ingredient first." :
+      matches.length>1 ? "Resolve duplicate pantry names." : "";
+    const key=reviewKey(row,index,item,name,labelReview?.items);
     const saved=item?.allergens;
     const inherited=saved && saved.identity===identity(item) ? saved : null;
     const entry=labelReview?.items?.find(entry=>entry.key===key);
@@ -76,7 +102,7 @@ function resolveSources(rows,labelReview,pantry) {
       row.measure?.amount!=null ? null : row.grams;
     const label=entry?.label?.trim() || name;
     const names=blocked ? null : declaration(review);
-    return {key,name,label,grams,countUnit:row.countUnit,group:row.group,blocked,review,names,inherited,item,
+    return {key,name,label,grams,missingLink,location:row.location,countUnit:row.countUnit,group:row.group,blocked,review,names,inherited,item,
       omitted:row.measure?.amount===0 || grams===0,
       mismatch:savedReview?.none && suggestion?.selected.length ? declaration(suggestion).join(", ") : ""};
   }).filter(row=>!row.omitted);
@@ -146,7 +172,7 @@ export function kitchenSources(recipe,items,preserved=false) {
   const byId=new Map(pantry.map(item=>[item.id,item]));
   const units={g:1,oz:28.349523125,lb:453.59237};
   const rows=[];
-  for (const line of recipe.ingredients || []) {
+  for (const [index,line] of (recipe.ingredients || []).entries()) {
     const amount=Number(preserved?line.amount:line.parts);
     if(!line.ingredientId && !line.ingredientName && !amount) continue;
     const item=byId.get(line.ingredientId);
@@ -156,7 +182,7 @@ export function kitchenSources(recipe,items,preserved=false) {
     rows.push({
       id:JSON.stringify([rows.length,line.ingredientId || "",countUnit]),
       name:line.ingredientName || item?.name || "",
-      pantryItemId:line.ingredientId || "missing",
+      pantryItemId:line.ingredientId || "missing",location:{index},
       grams:amount>0 && factor ? amount*factor : null,
       countUnit,count:amount>0?amount:0
     });

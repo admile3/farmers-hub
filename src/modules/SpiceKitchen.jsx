@@ -1,3 +1,5 @@
+import {linkedRecipes} from "../lib/pantryLinks.mjs";
+import {editPantryField} from "../lib/allergens.mjs";
 import {KitchenLabel,KitchenNotices,PantryAllergens} from "../components/AllergenReview.jsx";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -198,7 +200,7 @@ export default function SpiceKitchen() {
   const [saving, setSaving] = useState(false);
   const pendingSave = useRef(null);
   const [ingredients, setIngredients] = useState([]);
-  const [recipes, setRecipes] = useState([]);
+  const [storedRecipes, setRecipes] = useState([]);
   const [ingredientForm, setIngredientForm] = useState(emptyIngredient);
   const [editingIngredientId, setEditingIngredientId] = useState(null);
   const [expandedIngredientId, setExpandedIngredientId] = useState(null);
@@ -345,6 +347,8 @@ export default function SpiceKitchen() {
     });
   }, [ingredients, ingredientSearch]);
 
+  const recipes=useMemo(()=>linkedRecipes(storedRecipes,ingredients),[storedRecipes,ingredients]);
+
   const selectedRecipe = useMemo(() => {
     return recipes.find((recipe) => recipe.id === selectedRecipeId) || null;
   }, [recipes, selectedRecipeId]);
@@ -487,7 +491,7 @@ export default function SpiceKitchen() {
   }, [ingredients, recipes, batchRows]);
 
   function updateIngredientField(field, value) {
-    setIngredientForm((current) => ({ ...current, [field]: value }));
+    setIngredientForm(current=>editPantryField(current,field,value));
   }
 
   function updateQuickIngredientField(field, value) {
@@ -723,7 +727,7 @@ export default function SpiceKitchen() {
         .filter((item) => item.ingredientId && toNumber(item.parts) > 0)
         .map((item) => ({
           ingredientId: item.ingredientId,
-          ingredientName: item.ingredientName,
+          ingredientName: ingredients.find(p=>p.id===item.ingredientId)?.name || item.ingredientName,
           parts: toNumber(item.parts)
         }))
     };
@@ -1503,6 +1507,7 @@ export default function SpiceKitchen() {
             </div>
 
             <KitchenLabel key={editingRecipeId || "new"} recipe={recipeForm} items={ingredients}
+                reconnect={({index},id)=>updateRecipeLine(index,"ingredientId",id)}
                 change={value=>updateRecipeField("labelReview",value)}/>
 
             <div className="productDirectoryPanel">

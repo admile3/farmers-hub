@@ -31,3 +31,5 @@
 .kitchenLabel .allergenReview input[type=checkbox] {min-width:18px;appearance:auto}
 .kitchenLabel .allergenReview .labelCheck button {width:auto;min-height:0}
 .kitchenLabel .allergenReview :is(input,select,button) {scroll-margin-block:95px}
+.allergenReview .reconnectIngredient {display:grid;gap:6px;min-width:0;color:#77400e}
+.allergenReview .reconnectIngredient select {width:100%;min-width:0;text-overflow:ellipsis}
