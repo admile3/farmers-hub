@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {suggest,recipeLabel,orderedIngredients,sources,identity,declaration,recipeSources,labelSummary} from "../src/lib/allergens.mjs";
+import {recipeNotices,suggest,recipeLabel,orderedIngredients,sources,identity,declaration,recipeSources,labelSummary} from "../src/lib/allergens.mjs";
 import {normalizePantryItem,normalizeRecipe} from "../src/lib/bakingCalculations.mjs";
 
 const flour={name:"Flour",source:"Mill",id:"f"};
@@ -98,4 +98,21 @@ test("supplier data takes priority and conflicting exclusions stay visible",()=>
   assert.equal(recipeSources(recipe,{},"",[item])[0].mismatch,"Wheat");
   item.allergens={identity:identity(item),selected:["Wheat","Soybeans"]};
   assert.deepEqual(recipeSources(recipe,{},"",[item])[0].names,["Wheat","Soybeans"]);
+});
+
+test("library distinguishes gluten, major allergens, uncertain sources and cross-contact",()=>{
+  const flags=(name,names=[],review)=>recipeNotices([{name,label:name,names}],review);
+  assert.equal(flags("Bread flour",["Wheat"]).gluten,true);
+  for(const grain of ["Rye flour","Barley malt","Spelt","Triticale"]) {
+    assert.equal(flags(grain).gluten,true);
+    assert.deepEqual(flags(grain).allergens,[]);
+  }
+  assert.equal(flags("Buckwheat flour").gluten,false);
+  assert.equal(flags("Gluten-free wheat starch",["Wheat"]).checkGluten,true);
+  assert.equal(flags("Gluten-free wheat starch",["Wheat"]).gluten,false);
+  assert.equal(flags("Starter",null).pending,true);
+  const milk=flags("Milk",["Milk"],{warning:["Wheat"]});
+  assert.deepEqual(milk.allergens,["Milk"]);
+  assert.deepEqual(milk.contact,["Wheat"]);
+  assert.equal(milk.gluten,false);
 });

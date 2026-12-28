@@ -1,3 +1,4 @@
+import {recipeSources,recipeNotices} from "../lib/allergens.mjs";
 import AllergenReview, {PantryAllergens} from "../components/AllergenReview.jsx";
 import {ingredientPercentDisplay} from "../lib/measurements.mjs";
 import CustomRecipe from "../components/CustomRecipe";
@@ -286,6 +287,20 @@ function sampleRecipes() {
       finalProofMin: 90, bakeTempF: 450, bakeMin: 35, coolMin: 60 }
   }));
 }
+
+const RecipeNotices = React.memo(function RecipeNotices({recipe,env,settings,starter,pantry}) {
+  const plan=recipe.builder==="custom" ? null : calculateRecipePlan(recipe,1,env,settings);
+  const rows=recipeSources(recipe,plan,starter,pantry);
+  const {allergens,gluten,checkGluten,pending,contact}=recipeNotices(rows,recipe.labelReview);
+  if(!allergens.length && !gluten && !checkGluten && !pending && !contact.length) return null;
+  return <span className="recipeNotices">
+    {!!allergens.length && <strong title={allergens.join(", ")} aria-label={"Allergens: "+allergens.join(", ")}>Allergen</strong>}
+    {gluten && <strong>Gluten</strong>}
+    {checkGluten && <strong className="caution">Check gluten</strong>}
+    {!!contact.length && <strong className="caution" title={contact.join(", ")} aria-label={"May contain: "+contact.join(", ")}>May contain</strong>}
+    {pending && <strong className="caution">Review</strong>}
+  </span>;
+});
 
 export default function BakingPlanner({ preview = false }) {
   const auth = useAuth();
@@ -2251,6 +2266,8 @@ export default function BakingPlanner({ preview = false }) {
                           ? " • Listed in Product Directory"
                           : ""}
                       </span>
+                      <RecipeNotices recipe={recipe} env={env} settings={settings}
+                        starter={trimmedStarterName || starterRecipeLabel} pantry={pantryItems}/>
                     </button>
                   ))}
                 </div>

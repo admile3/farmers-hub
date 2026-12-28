@@ -112,3 +112,23 @@ export function labelSummary(rows,review={}) {
     advisory ? "May contain: "+advisory : ""].filter(Boolean);
   return {pending,names,conflict,ready,lines};
 }
+
+// Library indicators are prompts to check the recipe, never free-from claims.
+export function recipeNotices(rows,review={}) {
+  const allergens=new Set();
+  let gluten=false, checkGluten=false, pending=false;
+  for(const row of rows) {
+    for(const name of row.names || []) allergens.add(name);
+    if(!row.names || row.mismatch) pending=true;
+    const text=clean(row.name+" "+row.label);
+    const wheat=row.names?.includes("Wheat");
+    if(/\b(?:gluten[- ]free|wheat starch|deglutenized|gluten[- ]removed)\b/.test(text)) {
+      checkGluten=true;
+    } else if(wheat || /\b(?:wheat|rye|barley|spelt|triticale|durum|semolina|einkorn|emmer|farro|kamut|seitan|gluten)\b/.test(text)) {
+      gluten=true;
+    } else if(/\b(?:malt|malted|oats?)\b/.test(text)) checkGluten=true;
+  }
+  const contact=warningOptions(review);
+  return {allergens:[...allergens],gluten,checkGluten:checkGluten && !gluten,
+    pending:pending || contact?.length===0,contact:contact || []};
+}

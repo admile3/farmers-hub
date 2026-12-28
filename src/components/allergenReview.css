@@ -8,14 +8,17 @@
 .allergenReview p {line-height:1.5; margin:10px 0}
 .allergenReview .field {margin-top:12px}
 .bakingPlanner .allergenReview label:has(input[type=checkbox]) {display:flex; align-items:center; gap:8px; min-height:38px; cursor:pointer; line-height:1.4}
-.bakingPlanner .allergenReview input[type=checkbox] {width:18px;height:18px;flex:none;accent-color:#285532}
+.bakingPlanner .allergenReview input[type=checkbox] {width:18px;height:18px;min-height:0;flex:0 0 18px;margin:0;padding:0;accent-color:#305631;box-shadow:none;cursor:pointer}
 .allergenReview .labelProof {background:#faf8ef; margin:6px 0; padding:10px 12px; border-radius:12px; line-height:1.6; color:#252f26}
 .allergenReview .labelProof b,.allergenReview [role=alert] {color:#91431c}
 .allergenReview button {margin-top:12px;max-width:100%;white-space:normal}
 .allergenReview button:disabled {opacity:.55;cursor:not-allowed}
 .bakingPlanner .allergenReview .allergenOptions {display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
 .bakingPlanner .allergenReview .allergenOptions label {min-height:32px;border:1px solid #d7e1d3;padding:3px 9px;border-radius:20px;font-size:13px}
-.allergenOptions label:has(:checked) {background:#edf5e9}
+.bakingPlanner .allergenReview input[type=checkbox]:focus-visible {outline:2px solid #305631;outline-offset:3px}
+.bakingPlanner .recipe-select .recipeNotices {display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;opacity:1}
+.recipeNotices strong {font-size:12px;line-height:1.35;font-weight:700;color:#942c23;background:#fce7e4;border-radius:999px;padding:2px 8px}
+.recipeNotices .caution {color:#77400e;background:#fff1cd}
 .allergenReview .labelPicker {width:100%;margin:5px 0;min-width:0;text-overflow:ellipsis}
 .allergenReview .labelEditor {padding:2px 10px 10px;background:#faf9f3;border-radius:10px}
 .allergenReview .labelCheck button {margin:0;padding:5px;background:transparent;color:#71400d;border:0;text-decoration:underline;cursor:pointer;font:inherit}

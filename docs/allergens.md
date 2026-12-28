@@ -1,5 +1,7 @@
 # Allergen review · Phase 4 preview
 
+Baking Planner only. In the Recipe Library, red **Allergen** and **Gluten** badges flag declared or suggested major allergens and likely gluten sources separately. Rye and barley can flag gluten independently of wheat. Amber **Review** means a source is unresolved or needs checking. **Check gluten** flags uncertain sources such as oats or wheat starch. **May contain** indicates a separate cross-contact warning. Open the recipe to verify details. Missing badges never certify safety. Spice Kitchen has no automatic allergen review.
+
 In **Baking Planner → Pantry**, open **Major allergens** for a new or existing ingredient. Check the supplier label and compound ingredients. Choose each applicable source, including the specific nut types and fish or crustacean species. For milk or egg from other animals, list all animals used. Mark none identified only after review. Recheck after formula or supplier changes.
 
 In **Recipes → Allergens & ingredient label**, the ingredient panel updates automatically. Basic and Advanced use calculated flour, water, starter, salt and added ingredient weights. Custom uses whole-batch weights across steps. Identical label names are combined before sorting by descending weight. Zero amounts are omitted. Add missing weight conversions before exporting. An earlier handwritten list stays available for reference. Transfer any subingredients to the individual label names.
