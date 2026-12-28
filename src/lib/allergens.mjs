@@ -102,7 +102,7 @@ function resolveSources(rows,labelReview,pantry) {
       row.measure?.amount!=null ? null : row.grams;
     const label=entry?.label?.trim() || name;
     const names=blocked ? null : declaration(review);
-    return {key,name,label,grams,missingLink,location:row.location,countUnit:row.countUnit,group:row.group,blocked,review,names,inherited,item,
+    return {key,name,label,grams,localReview:entry?.review,missingLink,location:row.location,countUnit:row.countUnit,group:row.group,blocked,review,names,inherited,item,
       omitted:row.measure?.amount===0 || grams===0,
       mismatch:savedReview?.none && suggestion?.selected.length ? declaration(suggestion).join(", ") : ""};
   }).filter(row=>!row.omitted);
@@ -121,7 +121,7 @@ export function orderedIngredients(rows) {
 }
 
 export function warningOptions(review) {
-  return review.warning ?? (review.advisory?.trim() ? review.advisory.split(",").map(s=>s.trim()).filter(Boolean) : null);
+  return review?.warning ?? (review?.advisory?.trim() ? review.advisory.split(",").map(s=>s.trim()).filter(Boolean) : null);
 }
 
 export function recipeLabel(rows,review={}) {
@@ -168,7 +168,11 @@ export function recipeNotices(rows,review={}) {
 // Spice recipes use proportional weight parts. Preserved Foods uses actual weights
 // and namespaced pantry IDs shared with Spice Kitchen.
 export function kitchenSources(recipe,items,preserved=false) {
-  const pantry=items.map(item=>({...item,id:preserved?item.optionId:item.id}));
+  const pantry=items.map(item=>{
+    const id=preserved?item.optionId:item.id;
+    const edit=recipe.pantryReviews?.find(e=>e.id===id);
+    return {...item,id,allergens:edit?.allergens ?? item.allergens};
+  });
   const byId=new Map(pantry.map(item=>[item.id,item]));
   const units={g:1,oz:28.349523125,lb:453.59237};
   const rows=[];
@@ -188,4 +192,25 @@ export function kitchenSources(recipe,items,preserved=false) {
     });
   }
   return resolveSources(rows,recipe.labelReview,pantry);
+}
+
+// These edits live in the kitchen form until Save. Use the pantry ID (including
+// the Preserved Foods namespace), never a name, to share a decision.
+export function stageReview(edits=[],item,value) {
+  const prior=edits.find(edit=>edit.id===item.id);
+  const allergens={...value,identity:identity(item)};
+  const previous=prior ? prior.previous : item.allergens ?? null;
+  return [...edits.filter(edit=>edit.id!==item.id),{id:item.id,previous,allergens}];
+}
+
+export function activeReviews(form) {
+  return (form.pantryReviews || []).filter(edit=>
+    form.ingredients.some(line=>line.ingredientId===edit.id && Number(line.amount ?? line.parts)>0));
+}
+
+export function reviewStillCurrent(item,edit) {
+  if(!item || identity(item)!==edit.allergens.identity) return false;
+  const sorted=(_,v)=>v && typeof v==="object" && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))) : v;
+  return JSON.stringify(item.allergens ?? null,sorted)===JSON.stringify(edit.previous,sorted);
 }

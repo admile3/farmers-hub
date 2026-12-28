@@ -1,5 +1,6 @@
+import {saveReviewedRecipe} from "../services/recipeReviewService.js";
 import {linkedRecipes} from "../lib/pantryLinks.mjs";
-import {editPantryField} from "../lib/allergens.mjs";
+import {editPantryField,activeReviews,declaration} from "../lib/allergens.mjs";
 import {KitchenLabel,KitchenNotices,PantryAllergens} from "../components/AllergenReview.jsx";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { useEffect, useRef, useMemo, useState } from "react";
@@ -505,7 +506,8 @@ export default function PreservedFoods() {
     if (!user) return;
 
     const cleanIngredient = {
-      allergens: ingredientForm.allergens ?? null,
+      ...(ingredientForm.allergens !== originalIngredient.allergens ?
+        {allergens:ingredientForm.allergens ?? null} : {}),
       name: ingredientForm.name.trim(),
       category: ingredientForm.category,
       supplier: ingredientForm.supplier.trim(),
@@ -718,9 +720,17 @@ export default function PreservedFoods() {
       return;
     }
 
+    const edits=activeReviews(recipeForm);
+    if(edits.some(edit=>!declaration(edit.allergens))) {
+      showStatus("Finish the ingredient allergen review before saving.", "error");
+      return false;
+    }
     setSaving(true);
     try {
-      if (editingRecipeId) {
+      if(edits.length) {
+        await saveReviewedRecipe(user.uid,true,editingRecipeId,cleanRecipe,edits);
+        showStatus("Recipe and pantry reviews saved.", "success");
+      } else if (editingRecipeId) {
         await updatePreservedRecipe(user.uid, editingRecipeId, cleanRecipe);
         showStatus("Recipe updated.");
       } else {
@@ -738,7 +748,7 @@ export default function PreservedFoods() {
       return true;
     } catch (error) {
       console.error(error);
-      showStatus("Could not save recipe.", "error");
+      showStatus(error.code==="pantry-changed"?error.message:"Could not save recipe.", "error");
     } finally {
       setSaving(false);
     }
@@ -1527,7 +1537,7 @@ export default function PreservedFoods() {
                 )}
               </div>
 
-              <KitchenLabel key={editingRecipeId || "new"} recipe={recipeForm} items={availableRecipeIngredients} preserved
+              <KitchenLabel stage={edits=>updateRecipeField("pantryReviews",edits)} key={editingRecipeId || "new"} recipe={recipeForm} items={availableRecipeIngredients} preserved
                 reconnect={({index},id)=>updateRecipeIngredient(index,"ingredientId",id)}
                 change={value=>updateRecipeField("labelReview",value)}/>
 

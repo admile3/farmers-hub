@@ -6,6 +6,8 @@ This is a branch snapshot at the first documentation update. Confirm live deploy
 
 ## Preview only · Phase 4
 
+- Saving a linked ingredient review in a recipe shares it with other recipes using that pantry item. Cross-contact and final verification remain separate.
+
 - Linked recipe ingredients follow pantry renames across all three builders. Missing links have a Reconnect Ingredient selector in label review.
 - Extended recipe badges, pantry declarations, cross-contact review and PNG export to Spice Kitchen and Preserved Foods. Counted foods use label-only weights.
 - Added Recipe Library allergen and gluten badges, separate review and cross-contact indicators, and fixed checkbox focus styling.

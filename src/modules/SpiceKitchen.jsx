@@ -1,5 +1,6 @@
+import {saveReviewedRecipe} from "../services/recipeReviewService.js";
 import {linkedRecipes} from "../lib/pantryLinks.mjs";
-import {editPantryField} from "../lib/allergens.mjs";
+import {editPantryField,activeReviews,declaration} from "../lib/allergens.mjs";
 import {KitchenLabel,KitchenNotices,PantryAllergens} from "../components/AllergenReview.jsx";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -507,7 +508,8 @@ export default function SpiceKitchen() {
     if (!user || saving) return false;
 
     const cleanIngredient = {
-      allergens: ingredientForm.allergens ?? null,
+      ...(ingredientForm.allergens !== originalIngredient.allergens ?
+        {allergens:ingredientForm.allergens ?? null} : {}),
       name: ingredientForm.name.trim(),
       category: ingredientForm.category,
       supplier: ingredientForm.supplier.trim(),
@@ -756,9 +758,17 @@ export default function SpiceKitchen() {
       return;
     }
 
+    const edits=activeReviews(recipeForm);
+    if(edits.some(edit=>!declaration(edit.allergens))) {
+      showStatus("Finish the ingredient allergen review before saving.", "error");
+      return false;
+    }
     setSaving(true);
     try {
-      if (editingRecipeId) {
+      if(edits.length) {
+        await saveReviewedRecipe(user.uid,false,editingRecipeId,cleanRecipe,edits);
+        showStatus("Recipe and pantry reviews saved.", "success");
+      } else if (editingRecipeId) {
         await updateSpiceRecipe(user.uid, editingRecipeId, cleanRecipe);
         showStatus("Recipe updated.", "success");
       } else {
@@ -775,7 +785,7 @@ export default function SpiceKitchen() {
       return true;
     } catch (error) {
       console.error(error);
-      showStatus("Could not save recipe.", "error");
+      showStatus(error.code==="pantry-changed"?error.message:"Could not save recipe.", "error");
       return false;
     } finally {
       setSaving(false);
@@ -1506,7 +1516,7 @@ export default function SpiceKitchen() {
               )}
             </div>
 
-            <KitchenLabel key={editingRecipeId || "new"} recipe={recipeForm} items={ingredients}
+            <KitchenLabel stage={edits=>updateRecipeField("pantryReviews",edits)} key={editingRecipeId || "new"} recipe={recipeForm} items={ingredients}
                 reconnect={({index},id)=>updateRecipeLine(index,"ingredientId",id)}
                 change={value=>updateRecipeField("labelReview",value)}/>
 

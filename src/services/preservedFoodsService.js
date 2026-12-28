@@ -49,7 +49,7 @@ export async function createPreservedIngredient(userId, ingredient) {
     supplier: ingredient.supplier || "",
     cost: cleanNumber(ingredient.cost),
     costUnit: ingredient.costUnit || "each",
-    allergens: ingredient.allergens ?? null,
+    ...(ingredient.allergens !== undefined ? {allergens:ingredient.allergens} : {}),
     notes: ingredient.notes || "",
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp()
@@ -65,7 +65,7 @@ export async function updatePreservedIngredient(userId, ingredientId, ingredient
     supplier: ingredient.supplier || "",
     cost: cleanNumber(ingredient.cost),
     costUnit: ingredient.costUnit || "each",
-    allergens: ingredient.allergens ?? null,
+    ...(ingredient.allergens !== undefined ? {allergens:ingredient.allergens} : {}),
     notes: ingredient.notes || "",
     updatedAt: serverTimestamp()
   });

@@ -1,8 +1,8 @@
 import React,{useState} from "react";
-import {sources,specific,identity,declaration,recipeSources,recipeLabel,warningOptions,suggest,kitchenSources,recipeNotices} from "../lib/allergens.mjs";
+import {sources,specific,identity,declaration,recipeSources,recipeLabel,warningOptions,suggest,kitchenSources,recipeNotices,stageReview} from "../lib/allergens.mjs";
 import "./allergenReview.css";
 
-function Choices({review={},change}) {
+function Choices({review={},change,explicit=true}) {
   const selected=review.selected || [];
   return <>
     <div className="allergenOptions">
@@ -18,7 +18,7 @@ function Choices({review={},change}) {
         onChange={e=>change({...review,details:{...review.details,[s]:e.target.value}})}/>
     </label>)}
     {selected.length>0 && !declaration(review) && <p role="alert">Enter each required type or species by name, separated by commas.</p>}
-    <label><input type="checkbox" checked={!!review.none}
+    <label><input type="checkbox" checked={explicit && !!review.none}
       onChange={e=>change({none:e.target.checked,selected:[]})}/> Reviewed · none of these nine identified</label>
   </>;
 }
@@ -28,7 +28,7 @@ export function PantryAllergens({item,change}) {
   return <details className="allergenReview span-two">
     <summary>Major allergens · {declaration(review)?.join(", ") ?? "Review needed"}{review?.none?"None identified":""}</summary>
     <p>Check the supplier label, including subingredients. These selections apply to matching recipes. Review again if the supplier or formula changes.</p>
-    <Choices review={review} change={value=>change({...value,identity:identity(item)})}/>
+    <Choices review={review} explicit={item.allergens?.identity===identity(item)} change={value=>change({...value,identity:identity(item)})}/>
   </details>;
 }
 
@@ -96,20 +96,23 @@ export function KitchenNotices({recipe,items,preserved}) {
   return <NoticePills rows={kitchenSources(recipe,items,preserved)} review={recipe.labelReview}/>;
 }
 
-export function KitchenLabel({recipe,items,preserved,change,reconnect}) {
+export function KitchenLabel({recipe,items,preserved,change,reconnect,stage}) {
   return <div className="fullSpan kitchenLabel">
     <AllergenReview recipe={recipe} kitchenRows={kitchenSources(recipe,items,preserved)}
+      share={(item,value)=>stage(stageReview(recipe.pantryReviews,item,value))}
       preserved={preserved} pantry={items} reconnect={reconnect} change={change}/>
   </div>;
 }
 
-export default function AllergenReview({recipe,plan,starter,pantry,change,kitchenRows,preserved,reconnect}) {
+export default function AllergenReview({recipe,plan,starter,pantry,change,kitchenRows,preserved,reconnect,share}) {
   const review=recipe.labelReview || {};
   const rows=kitchenRows ?? recipeSources(recipe,plan,starter,pantry);
   const {pending,names,conflict,ready,lines}=recipeLabel(rows,review);
   const warning=warningOptions(review);
   const [editing,setEditing]=useState("");
   const current=rows.find(r=>r.key===editing);
+  const shared=current?.item && !current.blocked;
+  const updateReview=value=>shared ? share(current.item,value) : edit({review:value});
   const patch=update=>change({...review,...update});
   function edit(update,key=editing) {
     const items=(review.items || []).filter(entry=>rows.some(r=>r.key===entry.key));
@@ -149,7 +152,7 @@ export default function AllergenReview({recipe,plan,starter,pantry,change,kitche
       </label>)}
     {rows.filter(r=>!r.missingLink && (!r.names || r.mismatch)).map(row=>
       <div className="labelCheck" key={row.key}>{row.name || "Unnamed ingredient"} · {row.mismatch && "Possible "+row.mismatch+" excluded · "}{row.blocked ||
-        (row.inherited?"Check allergens in Pantry":<button type="button" onClick={()=>setEditing(row.key)}>
+        (<button type="button" onClick={()=>setEditing(row.key)}>
           {row.mismatch?"Check saved exclusion":"Check allergens"}</button>)}</div>)}
     {rows.some(r=>!r.missingLink) && <select className="text-field labelPicker" aria-label="Edit label ingredient" value={current?.key || ""} onChange={e=>setEditing(e.target.value)}>
       <option value="">Edit an ingredient or allergen…</option>
@@ -161,9 +164,17 @@ export default function AllergenReview({recipe,plan,starter,pantry,change,kitche
           value={review.items?.find(e=>e.key===editing)?.label ?? current.name}
           onChange={e=>edit({label:e.target.value})}/>
       </label>
-      {current.blocked?<p>{current.blocked}</p>:current.inherited?
-        <p>Change allergens in Pantry for {current.item.name}.</p>:
-        <Choices review={current.review} change={value=>edit({review:value})}/>}
+      {current.blocked?<p>{current.blocked}</p>:<>
+        <small>{shared
+          ? "Saving applies allergen changes to every recipe using this pantry item."
+          : "This ingredient has no pantry match. Changes apply only to this recipe."}</small>
+        <Choices review={current.review} explicit={!!(current.inherited || current.localReview)}
+          change={updateReview}/>
+        {shared && !current.inherited && current.localReview && current.names &&
+          <button type="button" className="secondaryButton" onClick={()=>updateReview(current.localReview)}>
+            Use this review for all linked recipes
+          </button>}
+      </>}
       <button type="button" className="secondaryButton" onClick={()=>setEditing("")}>Done</button>
     </div>}
     {review.ingredients && <details><summary>Previous handwritten list</summary>{review.ingredients}</details>}

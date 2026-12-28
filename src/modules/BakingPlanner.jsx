@@ -1,5 +1,5 @@
 import {linkedRecipes,reconnectBaking} from "../lib/pantryLinks.mjs";
-import {editPantryField,recipeSources} from "../lib/allergens.mjs";
+import {editPantryField,recipeSources,identity} from "../lib/allergens.mjs";
 import AllergenReview, {PantryAllergens,NoticePills} from "../components/AllergenReview.jsx";
 import {ingredientPercentDisplay} from "../lib/measurements.mjs";
 import CustomRecipe from "../components/CustomRecipe";
@@ -2269,6 +2269,7 @@ export default function BakingPlanner({ preview = false }) {
             <div className="recipeEditorStack">
             {selectedRecipe && <AllergenReview key={selectedRecipe.id} recipe={selectedRecipe}
               plan={selectedRecipePreviewPlan} starter={trimmedStarterName || starterRecipeLabel}
+              share={(item,value)=>updatePantryItem(item.id,"allergens",{...value,identity:identity(item)})}
               pantry={pantryItems} reconnect={(location,id)=>{
                 const item=pantryItems.find(p=>p.id===id);
                 if(!item) return;
