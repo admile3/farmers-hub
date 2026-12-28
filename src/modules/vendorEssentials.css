@@ -1,0 +1,35 @@
+.vendorEssentials {display:grid;gap:18px;min-width:0;container-type:inline-size}
+.vendorEssentials :is(.veIntro,.veRow,.veTools,header,footer,.veCheck,.veSearch) {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.vendorEssentials :is(header,footer,.veIntro) {justify-content:space-between;position:static;background-color:transparent;color:inherit}
+.vendorEssentials .veIntro {background:#edf3e8;padding:clamp(18px,4cqw,38px)}
+.vendorEssentials :is(h1,h2,p) {margin:0;overflow-wrap:anywhere}
+.vendorEssentials h1 {font-size:clamp(26px,4cqw,40px);margin:4px 0 8px}
+.vendorEssentials h2 {font-size:20px}
+.vendorEssentials .veSearch {flex:1 1 240px;position:relative}
+.vendorEssentials .veSearch svg {position:absolute;left:14px}
+.vendorEssentials .veSearch input {padding-left:42px}
+.vendorEssentials .veTools select {flex:1 1 160px;width:auto;min-width:0}
+.vendorEssentials .veTools [aria-pressed=true] {background:#234b39;color:white}
+.veCards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.vendorEssentials .veCards article {display:flex;flex-direction:column;gap:11px;overflow-wrap:anywhere;padding:22px;min-width:0}
+.vendorEssentials article p:not(.eyebrow) {line-height:1.55;color:#495548}
+.vendorEssentials .veIcon {display:grid;place-items:center;background:#ecf2e6;color:#325728;border-radius:12px;padding:10px}
+.veSource {padding:5px 10px;background:#faf0da;color:#754511;border-radius:22px;font-size:13px;font-weight:700}
+.veLink {display:grid;gap:6px;margin-top:auto}
+.veLink a {display:flex;align-items:center;gap:4px;color:#285332;font-weight:bold}
+.vendorEssentials footer {margin-top:auto;padding-top:10px}
+.vendorEssentials .veRow {border-top:1px solid #d5dfd2;padding:12px 0;margin-top:10px}
+.veRow strong {margin-right:auto;overflow-wrap:anywhere}
+.vendorEssentials .veNotice {padding:12px;background:#faf0da;border-radius:12px}
+.vendorEssentials dialog {width:min(520px,94vw);max-height:90dvh;overflow:auto;padding:22px;border:none;border-radius:20px;color:inherit}
+.vendorEssentials dialog::backdrop {background:#17281e80}
+.vendorEssentials dialog form,.vendorEssentials dialog label:not(.veCheck) {display:grid;gap:12px}
+.vendorEssentials dialog label:not(.veCheck) {font-weight:700;gap:5px}
+.vendorEssentials dialog header button {background:none;border:0;color:inherit;cursor:pointer}
+.vendorEssentials dialog .veCheck {flex-wrap:nowrap}
+.vendorEssentials dialog input[type=checkbox] {width:18px;height:18px;min-height:0;flex:none;accent-color:#305631;box-shadow:none}
+.vendorEssentials [role=alert] {color:#92311f}
+@container (max-width:540px) {
+  .vendorEssentials .veSearch {flex-basis:100%}
+  .vendorEssentials .veRow strong {flex-basis:100%}
+}

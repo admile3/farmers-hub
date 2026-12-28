@@ -1,3 +1,4 @@
+import { essentials } from "../server/essentials.mjs";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import {
   billingApp,
@@ -25,6 +26,7 @@ export default async function handler(req, res) {
     const db = getFirestore(billingApp());
     const tickets = db.collection("supportRequests");
     const preview = process.env.VERCEL_ENV !== "production";
+    if (req.query?.area === "essentials") return await essentials(req,res,{db,admin,uid,preview});
     const news = db.collection(
       preview ? "previewAnnouncements" : "toolkitAnnouncements",
     );

@@ -1,3 +1,5 @@
+import VendorEssentials from "./modules/VendorEssentials.jsx";
+import { ShoppingBag } from "lucide-react";
 import { Activity } from "lucide-react";
 import Business from "./components/Business";
 import PlanManager, { UpgradeDemo } from "./components/PlanManager.jsx";
@@ -302,6 +304,7 @@ function ScrollToTop() {
 
 function getCurrentModuleTitle(pathname) {
   if (pathname === "/") return "Dashboard";
+  if (pathname === "/vendor-essentials") return "Vendor Essentials";
   if (pathname === "/admin/business") return "Business overview";
   if (pathname === "/subscribe") return "Plans";
   if (pathname === "/account-settings") return "Account";
@@ -1054,6 +1057,7 @@ function AppShell({ children, preview = false, reminderDays }) {
             </GuardedLink>
 
             {accountProfile?.subscriptionStatus === "admin" && !preview && <GuardedLink to="/admin/business" className={`navLink modernNavLink dashboardNav ${location.pathname==="/admin/business"?"active":""}`}><Activity size={18}/><span>Business overview</span></GuardedLink>}
+            {user && <GuardedLink to="/vendor-essentials" className={`navLink modernNavLink dashboardNav ${location.pathname==="/vendor-essentials"?"active":""}`}><ShoppingBag size={18}/><span>Vendor Essentials</span></GuardedLink>}
             <ModuleGroups key={user?.uid || "guest"} pathname={location.pathname} uid={user?.uid} />
           </nav>
 
@@ -1430,6 +1434,7 @@ export default function App() {
           }
         />
 
+        <Route path="/vendor-essentials" element={<AccessGate accountOnly><VendorEssentials /></AccessGate>} />
         <Route path="/spice-kitchen" element={<AccessGate modulePath="/spice-kitchen"><SpiceKitchen /></AccessGate>} />
         <Route path="/preserved-foods" element={<AccessGate modulePath="/preserved-foods"><PreservedFoods /></AccessGate>} />
         <Route path="/farm-apothecary" element={<AccessGate modulePath="/farm-apothecary"><FarmApothecary /></AccessGate>} />

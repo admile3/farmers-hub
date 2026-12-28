@@ -6,7 +6,7 @@ These are follow-ups from the original project discussion. No dates or release c
 
 ## Release status
 
-Phases 1–3, weight display and homepage updates are in production. [Phase 4 allergen review](allergens.md) is in preview. Check current FDA guidance, local requirements and physical label output before release. Phase 5, Vendor Essentials Resource Center, remains pending.
+Phases 1–4 are in production. Current FDA guidance, physical printing and live persistence checks remain outstanding for [allergen review](allergens.md). [Vendor Essentials](vendor-essentials.md) is in Phase 5 preview. Verify current Amazon Associates and FTC requirements, review starter guides and test live admin and member permissions before release.
 
 ## Next release check
 

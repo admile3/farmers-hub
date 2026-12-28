@@ -1,0 +1,152 @@
+import {useEffect,useState,useRef} from "react";
+import {ArrowUpRight,ShoppingBag,Printer,Scale,BatteryCharging,Truck,Store,Search,Plus,X} from "lucide-react";
+import {useAuth} from "../AuthContext.jsx";
+import {initialCatalog,amazonLink} from "../lib/essentials.mjs";
+import "./vendorEssentials.css";
+
+const icons={"Booth & display":Store,Packaging:Printer,Production:Scale,Checkout:BatteryCharging,Transport:Truck};
+const sources=["Guide","Personally tested","Community"];
+const labels={Guide:"Buying guide","Personally tested":"Personally tested",Community:"Community pick"};
+
+async function request(user,body) {
+  const result=await fetch("/api/support?area=essentials",{
+    method:body?"POST":"GET",headers:{Authorization:"Bearer "+await user.getIdToken(),"Content-Type":"application/json"},
+    body:body?JSON.stringify(body):undefined
+  });
+  const data=await result.json().catch(()=>null);
+  if(!result.ok || !data) throw new Error(data?.error || "Could not reach Vendor Essentials. Try again.");
+  return data;
+}
+
+function Editor({draft,categories,close,save,saving,error}) {
+  const dialog=useRef(null);
+  const [form,setForm]=useState(draft);
+  const patch=values=>setForm(current=>({...current,...values}));
+  const field=key=>({value:form[key]??"",onChange:e=>patch({[key]:e.target.value})});
+  useEffect(()=>{dialog.current.showModal()},[]);
+  const {action}=form;
+  const submitting=action==="submit", approving=action==="approve";
+  const category=action==="category";
+  const remove=["remove","removeCategory","reject"].includes(action);
+  const title={submit:"Suggest a product",approve:"Review suggestion",product:form.id?"Edit product":"Add product",
+    category:form.old?"Rename category":"Add category",removeCategory:"Remove category",remove:"Remove product",reject:"Decline suggestion"}[action];
+  return <dialog ref={dialog} aria-labelledby="essentialTitle" onCancel={e=>saving?e.preventDefault():close()}>
+    <form onSubmit={e=>{e.preventDefault();save(form)}}>
+      <header><h2 id="essentialTitle">{title}</h2><button type="button" aria-label="Close" disabled={saving} onClick={close}><X size={20}/></button></header>
+      {remove?<p>Confirm this action for <strong>{form.name}</strong>. This cannot be undone.</p>:<>
+        {submitting && <p>An admin will review this before publication. Leave out personal details and affiliate tags.</p>}
+        {approving && <p>Check the recommendation, destination and disclosures. Approved suggestions appear as community picks.</p>}
+        <label>{category?"Category name":"Product name"}<input {...field("name")} required maxLength={category?50:100}/></label>
+        {!category && <>
+          <label>Category<select {...field("category")} required>
+            <option value="">Choose a category</option>
+            {categories.map(c=><option key={c}>{c}</option>)}
+          </select></label>
+          {!submitting && !approving && draft.source!=="Community" &&
+            <label>Recommendation source<select {...field("source")}>{sources.map(s=><option key={s} value={s}>{labels[s]}</option>)}</select></label>}
+          <label>What makes it useful?<textarea {...field("notes")} required rows={3} maxLength={600}/></label>
+          <label>Product link (optional)<input type="url" placeholder="https://" {...field("url")} maxLength={1000}/></label>
+          <label>Connection to the seller (if any)<input {...field("disclosure")} placeholder="For example, a free sample or sponsorship" maxLength={200}/></label>
+          {!submitting && <label className="veCheck"><input type="checkbox" checked={!!form.affiliate} onChange={e=>patch({affiliate:e.target.checked})}/> Affiliate link · show commission disclosure</label>}
+          {form.source==="Personally tested" && <label className="veCheck"><input required type="checkbox" checked={!!form.confirmed} onChange={e=>patch({confirmed:e.target.checked})}/> I have personally used this product.</label>}
+        </>}
+      </>}
+      {error && <p role="alert">{error}</p>}
+      <footer><button type="button" className="secondaryButton" disabled={saving} onClick={close}>Cancel</button>
+        <button className="primaryButton" disabled={saving}>{saving?"Saving…":remove?title:submitting?"Send suggestion":approving?"Approve & publish":category?"Save category":"Save & publish"}</button></footer>
+    </form>
+  </dialog>;
+}
+
+export default function VendorEssentials() {
+  const {user}=useAuth();
+  return <Catalog key={user.uid} user={user}/>;
+}
+
+function Catalog({user}) {
+  const [data,setData]=useState(null);
+  const [query,setQuery]=useState("");
+  const [filter,setFilter]=useState("");
+  const [source,setSource]=useState("");
+  const [mode,setMode]=useState("Browse");
+  const [draft,setDraft]=useState(null);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [saving,setSaving]=useState(false);
+  const [reload,setReload]=useState(0);
+  useEffect(()=>{
+    let live=true;
+    request(user).then(value=>{if(live)setData(value)}).catch(()=>{if(live)setData({offline:true,catalog:initialCatalog()})});
+    return ()=>{live=false};
+  },[user,reload]);
+  const open=(action,values={})=>{setNotice("");setError("");setDraft({source:"Guide",category:filter,...values,action})};
+  function reset(){setQuery("");setFilter("");setSource("")}
+  async function save(form) {
+    setSaving(true);setError("");
+    try {
+      await request(user,{...form,version:data.catalog.version});
+      setDraft(null);
+      setNotice(form.action==="submit"?"Thanks! Your suggestion is waiting for review.":"Changes saved.");
+      if(form.action!=="submit") {reset();if(form.action==="product")setMode("Browse");setReload(n=>n+1)}
+    } catch(e) {setError(e.message)}
+    finally {setSaving(false)}
+  }
+  if(!data) return <p role="status">Loading Vendor Essentials…</p>;
+  const {catalog,admin,pending=[],offline}=data;
+  const reviewing=admin && mode==="Review";
+  const managing=admin && mode==="Categories";
+  const results=reviewing?pending:catalog.products.filter(p=>
+    (!filter || p.category===filter) && (!source || p.source===source) &&
+    [p.name,p.notes,p.category].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  return <div className="modulePage vendorEssentials">
+    <section className="workspacePanel veIntro">
+      <div><p className="eyebrow">Resource center</p><h1>Vendor Essentials</h1>
+        <p>Find supplies for your workspace, your booth and the trip in between.</p></div>
+      {!offline && <button className="primaryButton" onClick={()=>open("submit")}><Plus size={17}/> Suggest a product</button>}
+    </section>
+    {offline && <p role="alert">Showing starter guides. Saved recommendations are unavailable. <button className="secondaryButton" onClick={()=>setReload(n=>n+1)}>Retry</button></p>}
+    {notice && <p role="status" className="veNotice">{notice}</p>}
+    {admin && data.preview && <small>Preview catalog · Changes here stay separate from production.</small>}
+    {admin && <div className="veTools">
+      {["Browse","Review","Categories"].map(m=><button key={m} aria-pressed={mode===m} className="secondaryButton" onClick={()=>setMode(m)}>{m}{m==="Review"?" ("+pending.length+")":""}</button>)}
+      <button className="primaryButton" onClick={()=>open("product")}>Add product</button>
+      <button className="secondaryButton" onClick={()=>setReload(n=>n+1)}>Refresh</button>
+    </div>}
+    {managing?<section className="workspacePanel">
+      <header><h2>Categories</h2><button className="primaryButton" onClick={()=>open("category")}>Add category</button></header>
+      {catalog.categories.map(name=><div className="veRow" key={name}>
+        <strong>{name}</strong><button className="secondaryButton" onClick={()=>open("category",{old:name,name})}>Rename</button>
+        <button className="secondaryButton" onClick={()=>open("removeCategory",{name})}>Remove</button></div>)}
+    </section>:<>
+      {reviewing?<h2>Suggestions awaiting approval</h2>:<>
+        <div className="veTools"><label className="veSearch"><Search size={18}/><input type="search" aria-label="Search recommendations" placeholder="Search supplies and guides" value={query} onChange={e=>setQuery(e.target.value)}/></label>
+          <select aria-label="Category" value={filter} onChange={e=>setFilter(e.target.value)}><option value="">All categories</option>{catalog.categories.map(c=><option key={c}>{c}</option>)}</select>
+          <select aria-label="Source" value={source} onChange={e=>setSource(e.target.value)}><option value="">All sources</option>{sources.map(s=><option key={s} value={s}>{labels[s]}</option>)}</select>
+        </div>
+        {catalog.products.some(p=>p.affiliate) && <p className="veNotice">We may earn a commission from marked links.{catalog.products.some(p=>p.affiliate && amazonLink(p.url)) && " As an Amazon Associate I earn from qualifying purchases."}</p>}
+      </>}
+      <div className="veCards">{results.map(product=>{
+        const Icon=Object.hasOwn(icons,product.category)?icons[product.category]:ShoppingBag;
+        return <article className="workspacePanel" key={product.id}>
+          <header><span className="veIcon"><Icon size={21}/></span><span className="veSource">{reviewing?"Pending":labels[product.source]}</span></header>
+          <p className="eyebrow">{product.category}</p>
+          <h2>{product.name}</h2><p>{product.notes}</p>
+          {product.disclosure && <p><strong>Disclosure</strong> · {product.disclosure}</p>}
+          {reviewing?<><small>{product.url}</small><footer>
+            <button className="secondaryButton" onClick={()=>open("reject",{submissionId:product.id,name:product.name})}>Decline</button>
+            <button className="primaryButton" onClick={()=>open("approve",{...product,submissionId:product.id})}>Review</button></footer></>:<>
+            {product.url && <div className="veLink">
+              {product.affiliate && <small>We may earn a commission if you buy through this link.</small>}
+              <a href={product.url} target="_blank" rel={product.affiliate?"sponsored noopener noreferrer":"noopener noreferrer"}>View at {new URL(product.url).hostname} <ArrowUpRight size={16}/></a>
+            </div>}
+            {admin && <footer><button className="secondaryButton" onClick={()=>open("product",product)}>Edit</button>
+              <button className="secondaryButton" onClick={()=>open("remove",product)}>Remove</button></footer>}
+          </>}
+        </article>
+      })}</div>
+      {!results.length && <section className="workspacePanel"><h2>{reviewing?"All caught up":"No matching recommendations"}</h2>
+        {!reviewing && <button className="secondaryButton" onClick={reset}>Clear filters</button>}</section>}
+    </>}
+    {draft && <Editor draft={draft} categories={catalog.categories} close={()=>setDraft(null)} save={save} saving={saving} error={error}/>}
+  </div>;
+}

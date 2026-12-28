@@ -1,0 +1,78 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {initialCatalog,productFields,productLink,updateCatalog} from "../src/lib/essentials.mjs";
+import {essentials} from "../server/essentials.mjs";
+
+const sample={category:"Production",name:"Test scale",notes:"Easy to clean",source:"Personally tested",url:"https://example.com/scale"};
+test("direct product links and affiliate disclosures",()=>{
+  for(const url of ["http://example.com","javascript:alert(1)","https://admin@example.com","data:text/plain,hi"])
+    assert.throws(()=>productLink(url));
+  const tagged={...sample,url:"https://www.amazon.com/dp/EXAMPLE?tag=example"};
+  assert.throws(()=>productFields(tagged,initialCatalog()));
+  assert.throws(()=>productFields({...tagged,affiliate:true},initialCatalog(),true));
+  assert.equal(productFields({...tagged,affiliate:true},initialCatalog()).affiliate,true);
+});
+
+test("catalog management requires current version and confirmation, preserves source and category references",()=>{
+  const base=initialCatalog();
+  const input={...sample,action:"product",version:0};
+  assert.throws(()=>updateCatalog(base,input,"one"));
+  const catalog=updateCatalog(base,{...input,confirmed:true},"one");
+  assert.equal(base.products.length,6);
+  assert.throws(()=>updateCatalog(catalog,input,"two"),/changed/);
+  assert.throws(()=>updateCatalog(catalog,{version:1,action:"removeCategory",name:"Production"}),/Move/);
+  const renamed=updateCatalog(catalog,{version:1,action:"category",old:"Production",name:"Kitchen"});
+  assert.equal(renamed.products[0].category,"Kitchen");
+  const edited=updateCatalog(renamed,{...renamed.products[0],version:2,action:"product",confirmed:true,name:"Revised"});
+  assert.equal(edited.products[0].name,"Revised");
+  assert.equal(updateCatalog(edited,{version:3,action:"remove",id:"one"}).products.length,6);
+});
+
+function fixture() {
+  const records=new Map();
+  let serial=0;
+  const ref=path=>({path,doc:(id=String(++serial).padStart(20,"0"))=>ref(path+"/"+id),
+    collection:key=>ref(path+"/"+key),get:async()=>({data:()=>records.get(path)}),
+    where:()=>({limit:()=>({get:async()=>({docs:[...records].filter(([k,v])=>k.startsWith(path+"/") && v.status==="pending").map(([k,v])=>({id:k.split("/").at(-1),data:()=>v}))})})}),
+    id:path.split("/").at(-1)});
+  const db={collection:ref,runTransaction:async fn=>{
+    const writes=[];
+    await fn({get:r=>r.get(),set:(r,d)=>writes.push([r.path,d]),create:(r,d)=>writes.push([r.path,d]),
+      update:(r,d)=>writes.push([r.path,{...records.get(r.path),...d}])});
+    for(const [k,v] of writes) records.set(k,v);
+  }};
+  return async (admin,body,preview=true)=>{
+    const res={code:200,status(n){this.code=n;return this},json(data){return {code:this.code,...data}}};
+    return essentials({method:body?"POST":"GET",body},res,{db,admin,uid:"member",preview});
+  };
+}
+
+test("submissions remain private, rate limited, isolated and subject to admin review",async()=>{
+  const call=fixture();
+  for(const action of ["product","category","approve","reject","remove","removeCategory"])
+    assert.equal((await call(false,{action})).code,403);
+  assert.equal((await call(false,{...sample,action:"submit",affiliate:true})).code,200);
+  assert.equal((await call(false,{...sample,action:"submit"})).code,429);
+  assert.deepEqual((await call(false)).pending,[]);
+  const [pending]=(await call(true)).pending;
+  assert.equal(pending.source,"Community");
+  assert.equal(pending.affiliate,false);
+  assert.equal((await call(true,undefined,false)).pending.length,0);
+  const approval={...sample,action:"approve",submissionId:pending.id,version:0};
+  assert.equal((await call(true,approval)).code,200);
+  assert.equal((await call(true,approval)).code,409);
+  const live=await call(false);
+  assert.equal(live.catalog.products[0].source,"Community");
+  assert.equal(live.catalog.products[0].uid,undefined);
+  assert.equal((await call(true)).pending.length,0);
+  assert.equal((await call(false,undefined,false)).catalog.products.length,6);
+});
+
+test("rejection never publishes a suggestion",async()=>{
+  const call=fixture();
+  await call(false,{...sample,action:"submit"});
+  const [entry]=(await call(true)).pending;
+  assert.equal((await call(true,{action:"reject",submissionId:entry.id})).code,200);
+  assert.equal((await call(true)).pending.length,0);
+  assert.equal((await call(false)).catalog.products.length,6);
+});

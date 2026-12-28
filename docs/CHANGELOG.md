@@ -4,7 +4,11 @@
 
 This is a branch snapshot at the first documentation update. Confirm live deployments in Vercel.
 
-## Preview only · Phase 4
+## Preview only · Phase 5
+
+- Added [Vendor Essentials](vendor-essentials.md) with buying guides, catalog filters, disclosure controls, moderated community suggestions and admin-managed categories and products.
+
+## Production · Phase 4 (dd5494cb)
 
 - Saving a linked ingredient review in a recipe shares it with other recipes using that pantry item. Cross-contact and final verification remain separate.
 

@@ -1,0 +1,21 @@
+# Vendor Essentials · Phase 5 preview
+
+Open **Vendor Essentials** from the signed-in sidebar or visit `/vendor-essentials`. This account resource is separate from the 20 tools and does not consume a subscription slot.
+
+## Vendor workflow
+
+Search names and descriptions, filter by category or source and select **Suggest a product** to submit a recommendation. Explain how you use it, add a direct HTTPS link if helpful and disclose any relationship with the seller. Submissions wait for admin review. Avoid including personal information.
+
+## Admin workflow
+
+- Use **Add product** to publish a buying guide or recommendation. Six starter guides appear until the first catalog edit. Model examples are for comparison. Check current models, compatibility, safety notices and availability before release. Never mark an item personally tested without firsthand experience.
+- Use **Review** to edit pending text, verify destinations and disclosures and approve or decline each suggestion. Only admins can read the queue. The next pending items load as the first 100 are processed. Approval keeps community attribution. The public card excludes the submitter ID.
+- Use **Categories** to add or rename categories. Renaming moves their cards. Reassign cards before removing a category. If a pending suggestion references an old category, select its replacement during review.
+- Use **Edit** or **Remove** on a card. Changes persist in Firestore without redeployment. Other viewers see updates on reload. A conflicting edit requires refreshing the catalog.
+- For affiliate products, use the approved outbound URL and select **Affiliate link**. Add any other material connection in the disclosure field. Verify the visible commission statement and destination before publication. Avoid shortened links, copied reviews, unlicensed imagery, prices or claims about discounts. No tracking IDs are bundled.
+
+## Storage and checks
+
+Authenticated requests use the essentials area of the existing support API. Server-side account status controls admin access. The preview catalog and submissions use `previewEssentials/catalog`. Production uses `vendorEssentials/catalog`. Publishing a build does not copy preview content into production. Use a disposable account to verify both roles before release. Offline starter guides are read-only.
+
+The workspace could not reach the [Amazon Associates agreement](https://affiliate-program.amazon.com/help/operating/agreement) or the [FTC disclosure guidance](https://www.ftc.gov/business-guidance/resources/disclosures-101-social-media-influencers). Before enabling affiliate links, verify current terms, eligible properties and placement, required identification, material connections, link formats and any applicable program policies. Disclosure text is a starting point, not verification of compliance.
