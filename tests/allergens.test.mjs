@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {sources,identity,declaration,recipeSources,labelSummary} from "../src/lib/allergens.mjs";
+import {suggest,recipeLabel,orderedIngredients,sources,identity,declaration,recipeSources,labelSummary} from "../src/lib/allergens.mjs";
 import {normalizePantryItem,normalizeRecipe} from "../src/lib/bakingCalculations.mjs";
 
 const flour={name:"Flour",source:"Mill",id:"f"};
@@ -34,7 +34,7 @@ test("Basic and Advanced formulas include active starter, salt and water and hon
   const rows=recipeSources(bread,plan,"Rye starter",pantry);
   assert.deepEqual(rows.map(r=>r.name),["Flour","Water","Rye starter","Salt"]);
   assert.deepEqual(rows[0].names,["Wheat"]);
-  assert.equal(labelSummary(rows,{ingredients}).pending,3);
+  assert.equal(labelSummary(rows,{ingredients}).pending,1);
   assert.equal(recipeSources(bread,{},"",[{...pantry[0],source:"Other"}])[0].names,null);
   assert.equal(recipeSources(bread,{},"",[...pantry,flour])[0].names,null);
 });
@@ -60,4 +60,42 @@ test("the ingredient list is required and voluntary warnings stay separate",()=>
   const result=labelSummary(rows,{ingredients,advisory:"Sesame"});
   assert.equal(result.ready,true);
   assert.deepEqual(result.lines,["Ingredients: "+ingredients,"Contains: Wheat, Milk","May contain: Sesame"]);
+});
+
+test("recommendations recognize common whole names without substring guesses",()=>{
+  for (const name of ["water","Sea salt","Kosher Salt"]) assert.deepEqual(declaration(suggest(name)),[]);
+  for (const [name,source] of [["Bread Flour","Wheat"],["whole milk","Milk"],["eggs","Egg"],["almond flour","Almond"],["peanut butter","Peanuts"],["Tahini","Sesame"],["soy milk","Soybeans"]])
+    assert.deepEqual(declaration(suggest(name)),[source]);
+  for(const name of ["Oat milk","nut-free blend","Starter / Levain","salted caramel","gluten-free bread flour"])
+    assert.equal(declaration(suggest(name)),null);
+});
+
+test("formula labels use calculated weights, omit unused rows and keep voluntary warnings separate",()=>{
+  const recipe={flourTypes:[{name:"Bread flour",grams:0}],otherIngredients:[{name:"Butter"},{name:"Milk"}]};
+  const rows=recipeSources(recipe,{waterG:315.46,saltG:8.76,flourBreakdown:[{grams:438}],otherBreakdown:[{grams:20},{grams:0}]},"",[]);
+  const result=recipeLabel(rows,{warning:["Tree nuts"]});
+  assert.deepEqual(result.lines,["Ingredients: Bread flour, Water, Butter, Salt","Contains: Wheat, Milk","May contain: Tree nuts"]);
+  assert.ok(result.ready);
+  assert.equal(recipeLabel(rows,{warning:[]}).ready,false);
+  assert.equal(recipeLabel(rows,{warning:["Wheat"]}).ready,false);
+  assert.equal(recipeLabel(rows,{warning:null}).lines.length,2);
+  assert.equal(recipeLabel(rows,{advisory:"Fish"}).lines.at(-1),"May contain: Fish");
+});
+
+test("batch labels combine repeated names before sorting and require missing conversions",()=>{
+  const recipe={builder:"custom",steps:[{rows:[{name:"Sugar",grams:20},{name:"Milk",grams:40.001}]},{rows:[{name:"sugar",grams:20.002}]}]};
+  const rows=()=>recipeSources(recipe,{},"",[]);
+  assert.equal(orderedIngredients(rows()),"Sugar, Milk");
+  recipe.steps[1].rows[0].measure={unit:"cup",amount:1};
+  assert.equal(recipeLabel(rows()).ready,false);
+  assert.equal(orderedIngredients(rows()),"");
+});
+
+test("supplier data takes priority and conflicting exclusions stay visible",()=>{
+  const recipe={flourTypes:[{name:"Bread flour",grams:100}],otherIngredients:[]};
+  const item={name:"Bread flour",id:"b"};
+  item.allergens={identity:identity(item),none:true};
+  assert.equal(recipeSources(recipe,{},"",[item])[0].mismatch,"Wheat");
+  item.allergens={identity:identity(item),selected:["Wheat","Soybeans"]};
+  assert.deepEqual(recipeSources(recipe,{},"",[item])[0].names,["Wheat","Soybeans"]);
 });

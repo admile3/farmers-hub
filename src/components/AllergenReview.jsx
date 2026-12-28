@@ -1,5 +1,5 @@
 import React,{useState} from "react";
-import {sources,specific,identity,declaration,recipeSources,labelSummary} from "../lib/allergens.mjs";
+import {sources,specific,identity,declaration,recipeSources,recipeLabel,warningOptions,suggest} from "../lib/allergens.mjs";
 import "./allergenReview.css";
 
 function Choices({review={},change}) {
@@ -24,7 +24,7 @@ function Choices({review={},change}) {
 }
 
 export function PantryAllergens({item,change}) {
-  const review=item.allergens?.identity===identity(item)?item.allergens:undefined;
+  const review=item.allergens?.identity===identity(item)?item.allergens:suggest(item.name);
   return <details className="allergenReview span-two">
     <summary>Major allergens · {declaration(review)?.join(", ") ?? "Review needed"}{review?.none?"None identified":""}</summary>
     <p>Check the supplier label, including subingredients. These selections apply to matching recipes. Review again if the supplier or formula changes.</p>
@@ -74,8 +74,8 @@ function ExportLabel({lines,ready}) {
   }
   return <>
     <label><input type="checkbox" disabled={!ready} checked={confirmed}
-      onChange={e=>setConfirmed(e.target.checked)}/> I verified the ingredients, supplier labels, allergen sources and cross-contact risks for this recipe.</label>
-    <button type="button" className="primaryButton" disabled={!ready || !confirmed} onClick={download}>Download ingredient label (PNG)</button>
+      onChange={e=>setConfirmed(e.target.checked)}/> I checked this label against the recipe, suppliers and cross-contact risks.</label>
+    <button type="button" className="primaryButton" disabled={!ready || !confirmed} onClick={download}>Download PNG</button>
     {error && <p role="alert">Add spaces to long words so the label fits.</p>}
   </>;
 }
@@ -83,37 +83,58 @@ function ExportLabel({lines,ready}) {
 export default function AllergenReview({recipe,plan,starter,pantry,change}) {
   const review=recipe.labelReview || {};
   const rows=recipeSources(recipe,plan,starter,pantry);
-  const {pending,names,conflict,ready,lines}=labelSummary(rows,review);
+  const {pending,names,conflict,ready,lines}=recipeLabel(rows,review);
+  const warning=warningOptions(review);
+  const [editing,setEditing]=useState("");
+  const current=rows.find(r=>r.key===editing);
   const patch=update=>change({...review,...update});
-  function edit(key,value) {
-    const items=(review.items || []).filter(entry=>entry.key!==key && rows.some(r=>r.key===entry.key));
-    patch({items:[...items,{key,review:value}]});
+  function edit(update) {
+    const items=(review.items || []).filter(entry=>rows.some(r=>r.key===entry.key));
+    const entry=items.find(e=>e.key===editing);
+    patch({items:[...items.filter(e=>e!==entry),{...entry,key:editing,...update}]});
   }
+  const missing=rows.filter(r=>!r.grams && !r.blocked);
   return <details className="allergenReview">
-    <summary>Allergens &amp; ingredient label · {!rows.length?"Add ingredients":pending?pending+" to review":names.join(", ") || "Review label"}</summary>
-    <p>Check every ingredient, including starter mixes, subingredients and toppings. Remove unused rows. Pantry matches use a linked item or a unique exact name. These checks cannot establish that food is allergen-free.</p>
-    {rows.map(row=><details key={row.key}>
-      <summary>{row.group && row.group+" · "}{row.name || "Unnamed ingredient"} — {row.names ? row.names.join(", ") || "None identified":"Review needed"}</summary>
-      {row.blocked?<p role="alert">{row.blocked}</p>:row.inherited?
-        <p>From Pantry · {row.item.name} {row.item.source}. Edit this item in Pantry to change its allergens.</p>:
-        <Choices review={row.review} change={value=>edit(row.key,value)}/>}
-    </details>)}
-    <label className="field">Ingredients in descending order by weight
-      <textarea className="text-field" rows={3} maxLength={2500} value={review.ingredients || ""} onChange={e=>patch({ingredients:e.target.value})}/>
-    </label>
-    <p>Include compound ingredients and anything added outside the recipe. Check the order after changing quantities.</p>
-    <label className="field">May contain (optional, comma-separated)
-      <input className="text-field" maxLength={300} value={review.advisory || ""} onChange={e=>patch({advisory:e.target.value})}/>
-    </label>
-    <p>Use only for actual cross-contact risks after controls. Declare intentional ingredients separately.</p>
-    {conflict && <p role="alert">Remove declared sources from the cross-contact warning.</p>}
+    <summary>Allergens &amp; ingredient label · {!rows.length?"Add ingredients":names.join(", ") || "Review label"}{pending?" · "+pending+" to check":""}</summary>
     <div className="labelProof" aria-live="polite">
-      <strong>{ready?"Review before export":"Incomplete draft"}</strong>
-      {lines.map(line=><div key={line}>{line}</div>)}
-      {!!pending && <b>Review {pending} {pending===1?"ingredient":"ingredients"} before export.</b>}
+      {lines.map((line,i)=><div key={i}>{i===0 && (!rows.length || missing.length || rows.some(r=>!r.label)) ?
+        "Ingredient order pending":line}</div>)}
     </div>
-    {!review.ingredients?.trim() && <p>Add the ingredient list to enable confirmation.</p>}
-    <p>Preview · Ingredient panel only. Verify current FDA and local rules, required product details and final print size. Upload the PNG in Thermal Printer or add it to your packaging design.</p>
+    {!rows.length && <p>Add ingredients and amounts to the recipe.</p>}
+    {!!missing.length && <p role="alert">Add a weight conversion for {missing.map(r=>r.name).join(", ")} to sort the label.</p>}
+    {rows.filter(r=>!r.names || r.mismatch).map(row=>
+      <div className="labelCheck" key={row.key}>{row.name || "Unnamed ingredient"} · {row.mismatch && "Possible "+row.mismatch+" excluded · "}{row.blocked ||
+        (row.inherited?"Check allergens in Pantry":<button type="button" onClick={()=>setEditing(row.key)}>
+          {row.mismatch?"Check saved exclusion":"Check allergens"}</button>)}</div>)}
+    {!!rows.length && <select className="text-field labelPicker" aria-label="Edit label ingredient" value={current?.key || ""} onChange={e=>setEditing(e.target.value)}>
+      <option value="">Edit an ingredient or allergen…</option>
+      {rows.map(row=><option key={row.key} value={row.key}>{row.group && row.group+" · "}{row.name || "Unnamed"} — {row.names?.join(", ") || (row.names?"None identified":"Check")}</option>)}
+    </select>}
+    {current && <div className="labelEditor">
+      <label className="field">Label name and subingredients
+        <input className="text-field" maxLength={500} placeholder={current.name}
+          value={review.items?.find(e=>e.key===editing)?.label ?? current.name}
+          onChange={e=>edit({label:e.target.value})}/>
+      </label>
+      {current.blocked?<p>{current.blocked}</p>:current.inherited?
+        <p>Change allergens in Pantry for {current.item.name}.</p>:
+        <Choices review={current.review} change={value=>edit({review:value})}/>}
+      <button type="button" className="secondaryButton" onClick={()=>setEditing("")}>Done</button>
+    </div>}
+    {review.ingredients && <details><summary>Previous handwritten list</summary>{review.ingredients}</details>}
+    <label><input type="checkbox" checked={!!warning}
+      onChange={e=>patch({warning:e.target.checked?[]:null,advisory:""})}/> Add a cross-contact warning</label>
+    {warning && <>
+      <div className="allergenOptions">
+        {[...new Set([...sources,...warning])].map(source=><label key={source}>
+          <input type="checkbox" checked={warning.includes(source)}
+            onChange={e=>patch({warning:e.target.checked?[...warning,source]:warning.filter(s=>s!==source)})}/>{source}
+        </label>)}
+      </div>
+      <p>Select only risks that remain after precautions.</p>
+      {conflict && <p role="alert">Remove sources already declared under Contains.</p>}
+    </>}
+    <small>Sorted by recipe weight. Verify suggested allergens and add any subingredients.</small>
     <ExportLabel key={JSON.stringify([recipe,rows,lines])} lines={lines} ready={ready}/>
   </details>;
 }

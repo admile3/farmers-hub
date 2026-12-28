@@ -6,6 +6,8 @@ This is a branch snapshot at the first documentation update. Confirm live deploy
 
 ## Preview only · Phase 4
 
+- Condensed the label review, suggested sources for common ingredients, sorted combined weights automatically and added optional cross-contact selections.
+
 - Added pantry and recipe allergen review, separate cross-contact warnings and confirmed ingredient panel PNG export. See [review instructions and release checks](allergens.md). Regulatory review is open.
 
 ## Production · Phase 3 (b4ea5f90)

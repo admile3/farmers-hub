@@ -1,4 +1,3 @@
-// Ingredient names are never evidence that an allergen is present or absent.
 export const sources = ["Milk","Egg","Wheat","Soybeans","Peanuts","Sesame","Tree nuts","Fish","Crustacean shellfish"];
 export const specific = {"Tree nuts":"nut types (e.g. almond, walnut)",Fish:"fish species (e.g. salmon)","Crustacean shellfish":"species (e.g. shrimp)"};
 const clean = s => (s || "").trim().toLowerCase();
@@ -25,13 +24,33 @@ export function declaration(review) {
   return names;
 }
 
+// Exact matches are draft suggestions. Avoid substring guesses like milk in oat milk.
+const common = [
+  ["Wheat", /^(?:(?:unbleached |bleached )?(?:bread|all purpose|whole wheat|wheat|white whole wheat|cake|pastry|durum|spelt) flour|wheat|semolina|vital wheat gluten|wheat bran)$/],
+  ["Milk", /^(?:(?:salted |unsalted )?butter|(?:whole |skim |powdered |dry )?milk|buttermilk|cream cheese|heavy cream|yogurt|sour cream|whey|cheddar|mozzarella)$/],
+  ["Egg", /^(?:whole |large |chicken )?eggs?(?: whites?| yolks?)?$/],
+  ["Sesame", /^(?:tahini|sesame(?: seeds?| paste| flour)?)$/],
+  ["Soybeans", /^(?:tofu|soybeans?|soy milk|soy flour|soy lecithin)$/],
+  ["Peanuts", /^peanuts?(?: butter| flour)?$/],
+  [null, /^(?:(?:sea |kosher |table |fine |iodized )?salt|(?:filtered |warm |cold |distilled )?water|(?:granulated |brown |white |cane )?sugar|honey|baking soda|(?:active dry |instant )?yeast|cinnamon|olive oil|rice flour|cornstarch)$/]
+];
+export function suggest(name) {
+  const text=clean(name).replace(/[-\s]+/g," ");
+  for (const [source,pattern] of common) {
+    if(pattern.test(text)) return source ? {selected:[source]} : {none:true,selected:[]};
+  }
+  const nut=text.match(/^(almond|walnut|pecan|cashew|pistachio|hazelnut|macadamia nut|brazil nut|pine nut)s?(?: flour| milk| butter| meal)?$/);
+  if(nut) return {selected:["Tree nuts"],details:{"Tree nuts":nut[1]}};
+}
+
 export function recipeSources(recipe,plan,starter,pantry) {
   const rows = recipe.builder==="custom"
     ? recipe.steps.flatMap(step=>(step.rows || []).map(row=>({...row,group:step.title})))
-    : [...recipe.flourTypes,...recipe.otherIngredients,
-      ...(plan.waterG>0?[{name:"Water"}]:[]),
-      ...(plan.starterG>0?[{name:starter}]:[]),
-      ...(plan.saltG>0?[{name:"Salt"}]:[])];
+    : [...recipe.flourTypes.map((row,i)=>({...row,grams:plan.flourBreakdown?.[i]?.grams ?? row.grams})),
+      ...recipe.otherIngredients.map((row,i)=>({...row,grams:plan.otherBreakdown?.[i]?.grams ?? row.grams})),
+      ...(plan.waterG>0?[{name:"Water",grams:plan.waterG}]:[]),
+      ...(plan.starterG>0?[{name:starter,grams:plan.starterG}]:[]),
+      ...(plan.saltG>0?[{name:"Salt",grams:plan.saltG}]:[])];
   return rows.map((row,index)=>{
     const matches=pantry.filter(p=>row.pantryItemId ? p.id===row.pantryItemId :
       clean(row.name) && clean(p.name)===clean(row.name));
@@ -44,10 +63,40 @@ export function recipeSources(recipe,plan,starter,pantry) {
     const key=JSON.stringify([row.id || index,row.group || "",clean(name),item?.id || "",item && identity(item)]);
     const saved=item?.allergens;
     const inherited=saved && saved.identity===identity(item) ? saved : null;
-    const review=inherited || recipe.labelReview?.items?.find(entry=>entry.key===key)?.review;
+    const entry=recipe.labelReview?.items?.find(entry=>entry.key===key);
+    const suggestion=suggest(name);
+    const savedReview=inherited || entry?.review;
+    const review=savedReview || suggestion;
+    const grams=row.measure?.amount!=null ? null : row.grams;
+    const label=entry?.label?.trim() || name;
     const names=blocked ? null : declaration(review);
-    return {key,name,group:row.group,blocked,review,names,inherited,item};
-  });
+    return {key,name,label,grams,group:row.group,blocked,review,names,inherited,item,
+      omitted:row.measure?.amount===0 || grams===0,
+      mismatch:savedReview?.none && suggestion?.selected.length ? declaration(suggestion).join(", ") : ""};
+  }).filter(row=>!row.omitted);
+}
+
+export function orderedIngredients(rows) {
+  const totals=new Map();
+  for(const {label,grams} of rows) {
+    if(!label || !Number.isFinite(grams) || grams<=0) return "";
+    const key=clean(label);
+    const entry=totals.get(key) || {label,grams:0};
+    entry.grams+=grams;
+    totals.set(key,entry);
+  }
+  return [...totals.values()].sort((a,b)=>b.grams-a.grams).map(r=>r.label).join(", ");
+}
+
+export function warningOptions(review) {
+  return review.warning ?? (review.advisory?.trim() ? review.advisory.split(",").map(s=>s.trim()).filter(Boolean) : null);
+}
+
+export function recipeLabel(rows,review={}) {
+  const warning=warningOptions(review);
+  const summary=labelSummary(rows,{ingredients:orderedIngredients(rows),advisory:warning?.join(", ")});
+  if(warning && !warning.length) summary.ready=false;
+  return summary;
 }
 
 export function labelSummary(rows,review={}) {
@@ -55,7 +104,8 @@ export function labelSummary(rows,review={}) {
   const names=[...new Set(rows.flatMap(r=>r.names || []))];
   const advisory=review.advisory?.trim() || "";
   const canonical = name => clean(name).replace(/^soy(bean)?s?$/, "soy").replace(/s$/, "");
-  const conflict=advisory.split(",").some(s=>names.some(n=>canonical(n)===canonical(s)));
+  const conflict=advisory.split(",").some(s=>names.some(n=>canonical(n)===canonical(s)) ||
+    rows.some(r=>r.review?.selected?.some(source=>canonical(source)===canonical(s))));
   const ready=!!rows.length && !pending && !conflict && !!review.ingredients?.trim();
   const lines=["Ingredients: "+(review.ingredients?.trim() || ""),
     names.length ? "Contains: "+names.join(", ") : "",
