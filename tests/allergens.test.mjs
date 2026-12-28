@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {recipeNotices,suggest,recipeLabel,orderedIngredients,sources,identity,declaration,recipeSources,labelSummary} from "../src/lib/allergens.mjs";
+import {kitchenSources,recipeNotices,suggest,recipeLabel,orderedIngredients,sources,identity,declaration,recipeSources,labelSummary} from "../src/lib/allergens.mjs";
 import {normalizePantryItem,normalizeRecipe} from "../src/lib/bakingCalculations.mjs";
 
 const flour={name:"Flour",source:"Mill",id:"f"};
@@ -115,4 +115,40 @@ test("library distinguishes gluten, major allergens, uncertain sources and cross
   assert.deepEqual(milk.allergens,["Milk"]);
   assert.deepEqual(milk.contact,["Wheat"]);
   assert.equal(milk.gluten,false);
+});
+
+test("Spice Kitchen sorts combined weight parts and carries pantry declarations",()=>{
+  const items=[{id:"s",name:"House mix",supplier:"Market"},{id:"p",name:"Paprika"}];
+  items[0].allergens={identity:identity(items[0]),selected:["Sesame","Wheat"]};
+  const recipe={ingredients:[{ingredientId:"s",parts:"1.5"},{ingredientId:"p",parts:2},{ingredientId:"s",parts:1}]};
+  const rows=kitchenSources(recipe,items);
+  assert.deepEqual(recipeLabel(rows).lines,["Ingredients: House mix, Paprika","Contains: Sesame, Wheat"]);
+  assert.equal(recipeNotices(rows).gluten,true);
+  items[0].supplier="Other";
+  assert.equal(recipeLabel(kitchenSources(recipe,items)).ready,false);
+});
+
+test("Preserved Foods resolves both pantries, converts weights and excludes packaging",()=>{
+  const items=[{optionId:"preserved:1",name:"Cucumber"},{optionId:"spice:1",name:"Sesame seeds"},
+    {optionId:"preserved:2",name:"Lid",category:"Lid"},{optionId:"preserved:3",name:"Salt"}];
+  const recipe={ingredients:[{ingredientId:"preserved:1",unit:"lb",amount:1},
+    {ingredientId:"spice:1",unit:"oz",amount:1},{ingredientId:"preserved:2",unit:"each",amount:3},
+    {ingredientId:"preserved:3",unit:"g",amount:30}]};
+  const rows=kitchenSources(recipe,items,true);
+  assert.deepEqual(recipeLabel(rows).lines,["Ingredients: Cucumber, Salt, Sesame seeds","Contains: Sesame"]);
+  assert.equal(recipeLabel(kitchenSources(recipe,items.filter(i=>i.optionId!=="spice:1"),true)).ready,false);
+});
+
+test("count-based food needs its own measured weight and saves separately from recipe quantities",()=>{
+  const items=[{optionId:"preserved:1",name:"Cucumber"}];
+  const line={ingredientId:"preserved:1",unit:"each",amount:2};
+  const recipe={ingredients:[line]};
+  const rows=()=>kitchenSources(JSON.parse(JSON.stringify(recipe)),items,true);
+  assert.equal(recipeLabel(rows()).ready,false);
+  recipe.labelReview={items:[{key:rows()[0].key,gramsPerUnit:"75.25"}],warning:["Tree nuts"]};
+  assert.equal(rows()[0].grams,150.5);
+  assert.equal(recipeLabel(rows(),recipe.labelReview).ready,true);
+  assert.equal(line.amount,2);
+  line.unit="jar";
+  assert.equal(recipeLabel(rows()).ready,false);
 });

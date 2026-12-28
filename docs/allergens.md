@@ -1,6 +1,6 @@
 # Allergen review · Phase 4 preview
 
-Baking Planner only. In the Recipe Library, red **Allergen** and **Gluten** badges flag declared or suggested major allergens and likely gluten sources separately. Rye and barley can flag gluten independently of wheat. Amber **Review** means a source is unresolved or needs checking. **Check gluten** flags uncertain sources such as oats or wheat starch. **May contain** indicates a separate cross-contact warning. Open the recipe to verify details. Missing badges never certify safety. Spice Kitchen has no automatic allergen review.
+Baking Planner, Spice Kitchen and Preserved Foods. In the Recipe Library, red **Allergen** and **Gluten** badges flag declared or suggested major allergens and likely gluten sources separately. Rye and barley can flag gluten independently of wheat. Amber **Review** means a source is unresolved or needs checking. **Check gluten** flags uncertain sources such as oats or wheat starch. **May contain** indicates a separate cross-contact warning. Open the recipe to verify details. Missing badges never certify safety.
 
 In **Baking Planner → Pantry**, open **Major allergens** for a new or existing ingredient. Check the supplier label and compound ingredients. Choose each applicable source, including the specific nut types and fish or crustacean species. For milk or egg from other animals, list all animals used. Mark none identified only after review. Recheck after formula or supplier changes.
 
@@ -11,6 +11,14 @@ Common names such as bread flour, milk, eggs and tahini suggest allergen sources
 Select **Add a cross-contact warning** only for genuine risks remaining after controls. Selecting Tree nuts adds “May contain: Tree nuts” separately from intentional sources. Uncheck the warning to remove it. Review all wording and the order against the actual product.
 
 Use Save Changes to retain draft selections and text. Confirmation is temporary and resets after edits. Download the reviewed PNG and upload in Thermal Printer or include in the package design. This is only the ingredient panel. Check physical dimensions, legibility, mandatory package information and the final printed result. Never reuse an outdated download.
+
+## Spice Kitchen and Preserved Foods
+
+Open **Recipe Builder → Allergens & ingredient label** to review suggestions and export a PNG. Save the recipe to keep label edits and optional warnings. Edit an inherited declaration in its original pantry. Preserved Foods can read ingredients from both pantries. Reopen the module after changes in another pantry.
+
+Spice Kitchen sorts by parts by weight. Weigh volume-based blends before entering parts. Preserved Foods combines weights in grams, ounces and pounds. Enter grams per item or jar for counted foods. This label-only conversion does not affect cost, batch size or inventory. Jar, Lid, Label and Packaging categories are excluded. Check the categories before export.
+
+Enter actual brine ingredients as recipe lines. Batch calculator percentages and estimated jar fill are separate from the recipe weights and are never added automatically. Verify the finished panel against the full formula, including brine, subingredients and supplier disclosures.
 
 ## Before production
 

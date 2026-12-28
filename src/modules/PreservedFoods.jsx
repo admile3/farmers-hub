@@ -1,3 +1,4 @@
+import {KitchenLabel,KitchenNotices,PantryAllergens} from "../components/AllergenReview.jsx";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { useEffect, useRef, useMemo, useState } from "react";
 import {
@@ -503,6 +504,7 @@ export default function PreservedFoods() {
     if (!user) return;
 
     const cleanIngredient = {
+      allergens: ingredientForm.allergens ?? null,
       name: ingredientForm.name.trim(),
       category: ingredientForm.category,
       supplier: ingredientForm.supplier.trim(),
@@ -547,6 +549,7 @@ export default function PreservedFoods() {
     if (ingredientDirty && !window.confirm("Replace your unsaved ingredient?")) return;
     setEditingIngredientId(ingredient.id);
     const draft = {
+      allergens: ingredient.allergens ?? null,
       name: ingredient.name || "",
       category: ingredient.category || "Other",
       supplier: ingredient.supplier || "",
@@ -658,6 +661,7 @@ export default function PreservedFoods() {
     if (!user) return;
 
     const cleanRecipe = {
+      labelReview: recipeForm.labelReview ?? null,
       name: recipeForm.name.trim(),
       type: recipeForm.type,
       description: recipeForm.description.trim(),
@@ -743,6 +747,7 @@ export default function PreservedFoods() {
     if (recipeDirty && !window.confirm("Replace your unsaved recipe?")) return;
     setEditingRecipeId(recipe.id);
     const draft = {
+      labelReview: recipe.labelReview ?? null,
       name: recipe.name || "",
       type: recipe.type || "Pickles",
       description: recipe.description || "",
@@ -1061,6 +1066,9 @@ export default function PreservedFoods() {
                   placeholder="Optional sourcing, quality, or prep notes..."
                 />
               </label>
+
+              <div className="fullSpan kitchenLabel"><PantryAllergens item={ingredientForm}
+                change={value=>updateIngredientField("allergens",value)}/></div>
 
               <div className="formActions fullSpan">
                 <button className={`primaryButton compactPrimary ${ingredientDirty ? "dirtySaveButton" : ""}`} type="submit">
@@ -1518,6 +1526,9 @@ export default function PreservedFoods() {
                 )}
               </div>
 
+              <KitchenLabel key={editingRecipeId || "new"} recipe={recipeForm} items={availableRecipeIngredients} preserved
+                change={value=>updateRecipeField("labelReview",value)}/>
+
               <div className="preservedSubPanel fullSpan">
                 <div className="recipeLineHeader">
                   <div>
@@ -1716,6 +1727,7 @@ export default function PreservedFoods() {
                               {formatCurrency(formulaCost)} recipe cost
                             </span>
                           </h4>
+                        <KitchenNotices recipe={recipe} items={availableRecipeIngredients} preserved/>
 
                           <p>
                             {recipe.type} • {recipe.ingredients?.length || 0} ingredients

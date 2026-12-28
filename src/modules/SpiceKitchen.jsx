@@ -1,3 +1,4 @@
+import {KitchenLabel,KitchenNotices,PantryAllergens} from "../components/AllergenReview.jsx";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -502,6 +503,7 @@ export default function SpiceKitchen() {
     if (!user || saving) return false;
 
     const cleanIngredient = {
+      allergens: ingredientForm.allergens ?? null,
       name: ingredientForm.name.trim(),
       category: ingredientForm.category,
       supplier: ingredientForm.supplier.trim(),
@@ -543,6 +545,7 @@ export default function SpiceKitchen() {
     if (ingredientDirty && !window.confirm("Replace the unsaved ingredient draft?")) return;
     setEditingIngredientId(ingredient.id);
     const draft = {
+      allergens: ingredient.allergens ?? null,
       name: ingredient.name || "",
       category: ingredient.category || "Other",
       supplier: ingredient.supplier || "",
@@ -649,6 +652,7 @@ export default function SpiceKitchen() {
     if (!user || saving) return;
 
     const cleanIngredient = {
+      allergens: quickIngredient.allergens ?? null,
       name: quickIngredient.name.trim(),
       category: quickIngredient.category,
       supplier: quickIngredient.supplier.trim(),
@@ -695,6 +699,7 @@ export default function SpiceKitchen() {
     if (!user || saving) return false;
 
     const cleanRecipe = {
+      labelReview: recipeForm.labelReview ?? null,
       name: recipeForm.name.trim(),
       category: recipeForm.category,
       notes: recipeForm.notes.trim(),
@@ -779,6 +784,7 @@ export default function SpiceKitchen() {
     setQuickAddOpen(false);
     setEditingRecipeId(recipe.id);
     const draft = {
+      labelReview: recipe.labelReview ?? null,
       name: recipe.name || "",
       category: recipe.category || "House Blend",
       notes: recipe.notes || "",
@@ -1173,6 +1179,9 @@ export default function SpiceKitchen() {
               />
             </label>
 
+            <div className="fullSpan kitchenLabel"><PantryAllergens item={ingredientForm}
+                change={value=>updateIngredientField("allergens",value)}/></div>
+
             <div className="formActions fullSpan compactActions">
               <button type="submit" disabled={saving}
                 className={`primaryButton compactPrimary ${ingredientDirty ? "dirtySaveButton" : ""}`}>
@@ -1380,6 +1389,8 @@ export default function SpiceKitchen() {
                 </label>
               </div>
 
+              <div className="fullSpan kitchenLabel"><PantryAllergens item={quickIngredient}
+                change={value=>updateQuickIngredientField("allergens",value)}/></div>
               <button
                 className={`primaryButton compactPrimary ${
                   quickIngredientDirty ? "dirtySaveButton" : ""
@@ -1490,6 +1501,9 @@ export default function SpiceKitchen() {
                 </div>
               )}
             </div>
+
+            <KitchenLabel key={editingRecipeId || "new"} recipe={recipeForm} items={ingredients}
+                change={value=>updateRecipeField("labelReview",value)}/>
 
             <div className="productDirectoryPanel">
               <label className="checkboxLine">
@@ -1826,6 +1840,7 @@ export default function SpiceKitchen() {
                             </span>
                           ) : null}
                         </h4>
+                        <KitchenNotices recipe={recipe} items={ingredients}/>
                         <p>
                           {recipe.category} • {recipe.ingredients?.length || 0} ingredients
                           {recipe.listInProductDirectory

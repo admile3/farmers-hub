@@ -5,6 +5,7 @@
 This is a branch snapshot at the first documentation update. Confirm live deployments in Vercel.
 
 ## Preview only · Phase 4
+- Extended recipe badges, pantry declarations, cross-contact review and PNG export to Spice Kitchen and Preserved Foods. Counted foods use label-only weights.
 - Added Recipe Library allergen and gluten badges, separate review and cross-contact indicators, and fixed checkbox focus styling.
 
 - Condensed the label review, suggested sources for common ingredients, sorted combined weights automatically and added optional cross-contact selections.

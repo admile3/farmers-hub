@@ -1,5 +1,5 @@
 import React,{useState} from "react";
-import {sources,specific,identity,declaration,recipeSources,recipeLabel,warningOptions,suggest} from "../lib/allergens.mjs";
+import {sources,specific,identity,declaration,recipeSources,recipeLabel,warningOptions,suggest,kitchenSources,recipeNotices} from "../lib/allergens.mjs";
 import "./allergenReview.css";
 
 function Choices({review={},change}) {
@@ -61,7 +61,7 @@ function labelImage(lines) {
   return canvas.toDataURL("image/png");
 }
 
-function ExportLabel({lines,ready}) {
+function ExportLabel({lines,ready,preserved}) {
   const [confirmed,setConfirmed]=useState(false);
   const [error,setError]=useState(false);
   function download(){
@@ -74,24 +74,47 @@ function ExportLabel({lines,ready}) {
   }
   return <>
     <label><input type="checkbox" disabled={!ready} checked={confirmed}
-      onChange={e=>setConfirmed(e.target.checked)}/> I checked this label against the recipe, suppliers and cross-contact risks.</label>
+      onChange={e=>setConfirmed(e.target.checked)}/> I checked this label against the recipe{preserved?", including any brine ingredients":""}, suppliers and cross-contact risks.</label>
     <button type="button" className="primaryButton" disabled={!ready || !confirmed} onClick={download}>Download PNG</button>
     {error && <p role="alert">Add spaces to long words so the label fits.</p>}
   </>;
 }
 
-export default function AllergenReview({recipe,plan,starter,pantry,change}) {
+export function NoticePills({rows,review}) {
+  const {allergens,gluten,checkGluten,pending,contact}=recipeNotices(rows,review);
+  if(!allergens.length && !gluten && !checkGluten && !pending && !contact.length) return null;
+  return <span className="recipeNotices">
+    {!!allergens.length && <strong title={allergens.join(", ")} aria-label={"Allergens: "+allergens.join(", ")}>Allergen</strong>}
+    {gluten && <strong>Gluten</strong>}
+    {checkGluten && <strong className="caution">Check gluten</strong>}
+    {!!contact.length && <strong className="caution" title={contact.join(", ")} aria-label={"May contain: "+contact.join(", ")}>May contain</strong>}
+    {pending && <strong className="caution">Review</strong>}
+  </span>;
+}
+
+export function KitchenNotices({recipe,items,preserved}) {
+  return <NoticePills rows={kitchenSources(recipe,items,preserved)} review={recipe.labelReview}/>;
+}
+
+export function KitchenLabel({recipe,items,preserved,change}) {
+  return <div className="fullSpan kitchenLabel">
+    <AllergenReview recipe={recipe} kitchenRows={kitchenSources(recipe,items,preserved)}
+      preserved={preserved} change={change}/>
+  </div>;
+}
+
+export default function AllergenReview({recipe,plan,starter,pantry,change,kitchenRows,preserved}) {
   const review=recipe.labelReview || {};
-  const rows=recipeSources(recipe,plan,starter,pantry);
+  const rows=kitchenRows ?? recipeSources(recipe,plan,starter,pantry);
   const {pending,names,conflict,ready,lines}=recipeLabel(rows,review);
   const warning=warningOptions(review);
   const [editing,setEditing]=useState("");
   const current=rows.find(r=>r.key===editing);
   const patch=update=>change({...review,...update});
-  function edit(update) {
+  function edit(update,key=editing) {
     const items=(review.items || []).filter(entry=>rows.some(r=>r.key===entry.key));
-    const entry=items.find(e=>e.key===editing);
-    patch({items:[...items.filter(e=>e!==entry),{...entry,key:editing,...update}]});
+    const entry=items.find(e=>e.key===key);
+    patch({items:[...items.filter(e=>e!==entry),{...entry,key,...update}]});
   }
   const missing=rows.filter(r=>!r.grams && !r.blocked);
   return <details className="allergenReview">
@@ -101,7 +124,13 @@ export default function AllergenReview({recipe,plan,starter,pantry,change}) {
         "Ingredient order pending":line}</div>)}
     </div>
     {!rows.length && <p>Add ingredients and amounts to the recipe.</p>}
-    {!!missing.length && <p role="alert">Add a weight conversion for {missing.map(r=>r.name).join(", ")} to sort the label.</p>}
+    {preserved && <small>Include brine ingredients by weight in the recipe. Batch estimates and packaging are excluded.</small>}
+    {kitchenRows && rows.filter(r=>!r.blocked && (r.countUnit || !r.grams)).map(row=>row.countUnit ?
+      <label key={row.key} className="field">Grams per {row.countUnit==="jar"?"jar":"item"} of {row.name} (label only)
+        <input type="number" step="any" min="0" value={review.items?.find(e=>e.key===row.key)?.gramsPerUnit ?? ""}
+          onChange={e=>edit({gramsPerUnit:e.target.value},row.key)}/>
+      </label> : <p key={row.key} role="alert">Enter a positive amount for {row.name}.</p>)}
+    {!kitchenRows && !!missing.length && <p role="alert">Add a weight conversion for {missing.map(r=>r.name).join(", ")} to sort the label.</p>}
     {rows.filter(r=>!r.names || r.mismatch).map(row=>
       <div className="labelCheck" key={row.key}>{row.name || "Unnamed ingredient"} · {row.mismatch && "Possible "+row.mismatch+" excluded · "}{row.blocked ||
         (row.inherited?"Check allergens in Pantry":<button type="button" onClick={()=>setEditing(row.key)}>
@@ -135,6 +164,6 @@ export default function AllergenReview({recipe,plan,starter,pantry,change}) {
       {conflict && <p role="alert">Remove sources already declared under Contains.</p>}
     </>}
     <small>Sorted by recipe weight. Verify suggested allergens and add any subingredients.</small>
-    <ExportLabel key={JSON.stringify([recipe,rows,lines])} lines={lines} ready={ready}/>
+    <ExportLabel key={JSON.stringify([recipe,rows,lines])} lines={lines} ready={ready} preserved={preserved}/>
   </details>;
 }

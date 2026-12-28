@@ -1,7 +1,7 @@
 export const sources = ["Milk","Egg","Wheat","Soybeans","Peanuts","Sesame","Tree nuts","Fish","Crustacean shellfish"];
 export const specific = {"Tree nuts":"nut types (e.g. almond, walnut)",Fish:"fish species (e.g. salmon)","Crustacean shellfish":"species (e.g. shrimp)"};
 const clean = s => (s || "").trim().toLowerCase();
-export const identity = item => JSON.stringify([clean(item.name),clean(item.source)]);
+export const identity = item => JSON.stringify([clean(item.name),clean(item.source ?? item.supplier)]);
 export function declaration(review) {
   if (review?.none === true && !review.selected?.length) return [];
   if (!review?.selected?.length) return null;
@@ -26,6 +26,7 @@ export function declaration(review) {
 
 // Exact matches are draft suggestions. Avoid substring guesses like milk in oat milk.
 const common = [
+  [null, /^(?:(?:ground |dried |fresh |smoked |crushed |whole )?(?:paprika|black pepper|white pepper|cumin|coriander|turmeric|ginger|garlic|onion|dill|oregano|thyme|rosemary|basil|parsley|cayenne|chili flakes|mustard seeds?|peppercorns?|cloves?|nutmeg|bay leaves|cucumbers?|tomatoes|carrots?|jalapeños?|peppers?|apples?|strawberries|cabbage)|garlic powder|onion powder|apple cider vinegar|distilled white vinegar|white vinegar|lemon juice|pickling salt)$/],
   ["Wheat", /^(?:(?:unbleached |bleached )?(?:bread|all purpose|whole wheat|wheat|white whole wheat|cake|pastry|durum|spelt) flour|wheat|semolina|vital wheat gluten|wheat bran)$/],
   ["Milk", /^(?:(?:salted |unsalted )?butter|(?:whole |skim |powdered |dry )?milk|buttermilk|cream cheese|heavy cream|yogurt|sour cream|whey|cheddar|mozzarella)$/],
   ["Egg", /^(?:whole |large |chicken )?eggs?(?: whites?| yolks?)?$/],
@@ -51,6 +52,10 @@ export function recipeSources(recipe,plan,starter,pantry) {
       ...(plan.waterG>0?[{name:"Water",grams:plan.waterG}]:[]),
       ...(plan.starterG>0?[{name:starter,grams:plan.starterG}]:[]),
       ...(plan.saltG>0?[{name:"Salt",grams:plan.saltG}]:[])];
+  return resolveSources(rows,recipe.labelReview,pantry);
+}
+
+function resolveSources(rows,labelReview,pantry) {
   return rows.map((row,index)=>{
     const matches=pantry.filter(p=>row.pantryItemId ? p.id===row.pantryItemId :
       clean(row.name) && clean(p.name)===clean(row.name));
@@ -63,14 +68,15 @@ export function recipeSources(recipe,plan,starter,pantry) {
     const key=JSON.stringify([row.id || index,row.group || "",clean(name),item?.id || "",item && identity(item)]);
     const saved=item?.allergens;
     const inherited=saved && saved.identity===identity(item) ? saved : null;
-    const entry=recipe.labelReview?.items?.find(entry=>entry.key===key);
+    const entry=labelReview?.items?.find(entry=>entry.key===key);
     const suggestion=suggest(name);
     const savedReview=inherited || entry?.review;
     const review=savedReview || suggestion;
-    const grams=row.measure?.amount!=null ? null : row.grams;
+    const grams=row.countUnit ? row.count*Number(entry?.gramsPerUnit || 0) || null :
+      row.measure?.amount!=null ? null : row.grams;
     const label=entry?.label?.trim() || name;
     const names=blocked ? null : declaration(review);
-    return {key,name,label,grams,group:row.group,blocked,review,names,inherited,item,
+    return {key,name,label,grams,countUnit:row.countUnit,group:row.group,blocked,review,names,inherited,item,
       omitted:row.measure?.amount===0 || grams===0,
       mismatch:savedReview?.none && suggestion?.selected.length ? declaration(suggestion).join(", ") : ""};
   }).filter(row=>!row.omitted);
@@ -131,4 +137,29 @@ export function recipeNotices(rows,review={}) {
   const contact=warningOptions(review);
   return {allergens:[...allergens],gluten,checkGluten:checkGluten && !gluten,
     pending:pending || contact?.length===0,contact:contact || []};
+}
+
+// Spice recipes use proportional weight parts. Preserved Foods uses actual weights
+// and namespaced pantry IDs shared with Spice Kitchen.
+export function kitchenSources(recipe,items,preserved=false) {
+  const pantry=items.map(item=>({...item,id:preserved?item.optionId:item.id}));
+  const byId=new Map(pantry.map(item=>[item.id,item]));
+  const units={g:1,oz:28.349523125,lb:453.59237};
+  const rows=[];
+  for (const line of recipe.ingredients || []) {
+    const amount=Number(preserved?line.amount:line.parts);
+    if(!line.ingredientId && !line.ingredientName && !amount) continue;
+    const item=byId.get(line.ingredientId);
+    if(preserved && ["Jar","Lid","Label","Packaging"].includes(item?.category)) continue;
+    const countUnit=preserved && ["each","jar"].includes(line.unit) ? line.unit : "";
+    const factor=preserved?units[line.unit]:1;
+    rows.push({
+      id:JSON.stringify([rows.length,line.ingredientId || "",countUnit]),
+      name:line.ingredientName || item?.name || "",
+      pantryItemId:line.ingredientId || "missing",
+      grams:amount>0 && factor ? amount*factor : null,
+      countUnit,count:amount>0?amount:0
+    });
+  }
+  return resolveSources(rows,recipe.labelReview,pantry);
 }
