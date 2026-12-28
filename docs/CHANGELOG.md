@@ -6,6 +6,7 @@ This is a branch snapshot at the first documentation update. Confirm live deploy
 
 ## Preview only · Phase 3 review
 
+- Switching back to percentages now displays salt as 2% when the calculation returns 1.9999999999999998%. Recipe math retains full precision.
 - Basic, Advanced and Custom weight fields now show at most two decimal places. Skipping a conversion keeps the unrounded quantity.
 - Updated homepage wording, search title, description and Open Graph metadata for makers, bakers and growers.
 

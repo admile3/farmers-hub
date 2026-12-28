@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {quantity,storedAmount,fieldValue,displayAmount,fieldAmount,gramsPer,volumes,counts,weights} from "../src/lib/measurements.mjs";
+import {ingredientPercentDisplay,quantity,storedAmount,fieldValue,displayAmount,fieldAmount,gramsPer,volumes,counts,weights} from "../src/lib/measurements.mjs";
 import {convertIngredientMode,defaultSettings,normalizeRecipe,normalizePantryItem,calculateRecipePlan,calculatePlanIngredientCost,buildProductionSchedule,getInventoryStatus} from "../src/lib/bakingCalculations.mjs";
 
 test("fractional quantities and invalid drafts",()=>{
@@ -78,8 +78,16 @@ test("repeated ingredient mode changes preserve full recipe weights",()=>{
     recipe=convertIngredientMode(recipe,"weight",plan());
     assert.equal(displayAmount(recipe.hydrationWeightG),"315.46");
     recipe=convertIngredientMode(recipe,"percentage",plan());
+    assert.equal(ingredientPercentDisplay(recipe.saltPct),2);
   }
   const after=plan();
   for(const key of ["baseFlourG","waterG","starterG","saltG","doughWeight"])
     assert.ok(Math.abs(after[key]-before[key])<1e-9,key);
+});
+
+test("ingredient percentages hide binary noise and retain precise entries",()=>{
+  assert.equal(ingredientPercentDisplay(1.9999999999999998),2);
+  assert.equal(ingredientPercentDisplay(72.00000000000001),72);
+  assert.equal(ingredientPercentDisplay(2.125),2.125);
+  assert.equal(ingredientPercentDisplay("2.10"),"2.10");
 });

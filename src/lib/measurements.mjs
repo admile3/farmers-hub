@@ -74,3 +74,9 @@ export function fieldAmount(value,base,unit,factors) {
   const amount=fieldValue(value,base,unit,factors);
   return amount===""?"":formatAmount(amount,unit);
 }
+
+// Suppress floating-point noise after a mode change without limiting recipes
+// to two decimal places or changing an in-progress text value.
+export function ingredientPercentDisplay(value) {
+  return typeof value === "number" ? Number(value.toPrecision(14)) : value;
+}

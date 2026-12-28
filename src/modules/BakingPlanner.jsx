@@ -1,3 +1,4 @@
+import {ingredientPercentDisplay} from "../lib/measurements.mjs";
 import CustomRecipe from "../components/CustomRecipe";
 import {newCustom,templateOf} from "../lib/customRecipe.mjs";
 import BakingMeasure from "../components/BakingMeasure.jsx";
@@ -248,7 +249,7 @@ function NumberInput({ walk, label, value, onChange, suffix, min = 0, step = "an
           type="number"
           min={min}
           step={step}
-          value={value}
+          value={measure && suffix === "%" ? ingredientPercentDisplay(value) : value}
           onChange={(e) => onChange(e.target.value)}
         />
         {suffix && <span className="suffix">{suffix}</span>}
