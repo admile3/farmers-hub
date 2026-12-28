@@ -1,3 +1,4 @@
+import AllergenReview, {PantryAllergens} from "../components/AllergenReview.jsx";
 import {ingredientPercentDisplay} from "../lib/measurements.mjs";
 import CustomRecipe from "../components/CustomRecipe";
 import {newCustom,templateOf} from "../lib/customRecipe.mjs";
@@ -1802,6 +1803,7 @@ export default function BakingPlanner({ preview = false }) {
                 />
               )}
 
+              <PantryAllergens item={activePantryEditItem} change={value=>updatePantryItem(activePantryEditItem.id,"allergens",value)}/>
               <label className="field span-two">
                 <span>Notes</span>
                 <textarea
@@ -2255,6 +2257,10 @@ export default function BakingPlanner({ preview = false }) {
               </CardContent>
             </Card>
 
+            <div className="recipeEditorStack">
+            {selectedRecipe && <AllergenReview key={selectedRecipe.id} recipe={selectedRecipe}
+              plan={selectedRecipePreviewPlan} starter={trimmedStarterName || starterRecipeLabel}
+              pantry={pantryItems} change={value=>updateRecipeField("labelReview",value)}/>}
             {selectedRecipe?.builder==="custom" ? (
               <CustomRecipe key={selectedRecipe.id} recipe={selectedRecipe} pantry={pantryItems}
                 plan={selectedRecipePreviewPlan} cost={selectedRecipeCostPreview}
@@ -2905,6 +2911,7 @@ export default function BakingPlanner({ preview = false }) {
                         />
                       </div>
 
+                      <PantryAllergens item={quickRecipeIngredient} change={value=>updateQuickRecipeIngredient("allergens",value)}/>
                       <div className="button-row" style={{ marginTop: "14px" }}>
                         <Button onClick={quickAddRecipeIngredient}>
                           <Plus size={16} /> Add to Pantry and Recipe
@@ -3117,6 +3124,7 @@ export default function BakingPlanner({ preview = false }) {
                 </CardContent>
               </Card>
             )}
+            </div>
           </div>
         )}
 
@@ -3380,6 +3388,7 @@ export default function BakingPlanner({ preview = false }) {
                       />
                     )}
 
+                    <PantryAllergens item={pantryDraft} change={value=>updatePantryDraft("allergens",value)}/>
                     <label className="field span-two">
                       <span>Notes</span>
                       <textarea

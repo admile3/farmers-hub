@@ -4,7 +4,13 @@
 
 This is a branch snapshot at the first documentation update. Confirm live deployments in Vercel.
 
-## Preview only · Phase 3 review
+## Preview only · Phase 4
+
+- Added pantry and recipe allergen review, separate cross-contact warnings and confirmed ingredient panel PNG export. See [review instructions and release checks](allergens.md). Regulatory review is open.
+
+## Production · Phase 3 (b4ea5f90)
+
+- Released the Custom Modular Recipe Builder with reusable steps and templates.
 
 - Switching back to percentages now displays salt as 2% when the calculation returns 1.9999999999999998%. Recipe math retains full precision.
 - Basic, Advanced and Custom weight fields now show at most two decimal places. Skipping a conversion keeps the unrounded quantity.

@@ -6,7 +6,7 @@ These are follow-ups from the original project discussion. No dates or release c
 
 ## Release status
 
-Tester Account Status and Expanded Recipe Measurements are in production. Phase 3 (Custom Modular Recipe Builder), the weight display changes and homepage updates await preview approval. Allergen Identification and Warnings (Phase 4) and Vendor Essentials Resource Center (Phase 5) remain pending.
+Phases 1–3, weight display and homepage updates are in production. [Phase 4 allergen review](allergens.md) is in preview. Check current FDA guidance, local requirements and physical label output before release. Phase 5, Vendor Essentials Resource Center, remains pending.
 
 ## Next release check
 
