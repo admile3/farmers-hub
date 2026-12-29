@@ -28,18 +28,26 @@ const starterChecks = {
   "Reusable price signs": ["Test readability from across the aisle.", "Check for glare and wind stability outdoors.", "Try wiping off yesterday’s ink before buying a set."]
 };
 
-function Guide({product,close}) {
+function guideChecks(product) {
+  if (product.checklist) return product.checklist;
+  if (!product.id || product.source!=="Guide") return [];
+  const starter=initialCatalog().products.find(p=>p.id===product.id);
+  return starter && starter.name===product.name && starter.notes===product.notes
+    ? starterChecks[product.name] : product.notes.split(/\n+/).filter(Boolean);
+}
+
+function Guide({product,close,edit}) {
   const dialog=useRef(null);
   useEffect(()=>{dialog.current.showModal()},[]);
-  const checks=Object.hasOwn(starterChecks,product.name) && initialCatalog().products.some(p=>p.id===product.id && p.name===product.name && p.notes===product.notes)
-    ? starterChecks[product.name] : product.notes.split(/\n+/).filter(Boolean);
+  const checks=guideChecks(product);
   return <dialog ref={dialog} aria-labelledby="guideTitle" onClose={close}>
     <form method="dialog">
       <header><span className="eyebrow">{product.category}</span><button aria-label="Close guide"><X/></button></header>
       <h2 id="guideTitle">{product.name}</h2>
-      <strong>Buying checklist</strong>
+      {checks.length ? <strong>Buying checklist</strong> : <p>{product.notes}</p>}
       {checks.map((text,i)=><label className="veCheck" key={i}><input type="checkbox"/>{text}</label>)}
       {product.disclosure && <p>{product.disclosure}</p>}
+      {edit && <button type="button" className="secondaryButton" onClick={edit}>Edit checklist</button>}
       <button className="primaryButton">Done</button>
     </form>
   </dialog>
@@ -47,7 +55,7 @@ function Guide({product,close}) {
 
 function Editor({draft,categories,close,save,saving,error}) {
   const dialog=useRef(null);
-  const [form,setForm]=useState(draft);
+  const [form,setForm]=useState(()=>draft.action==="product" ? {...draft,checklist:guideChecks(draft)} : draft);
   const patch=values=>setForm(current=>({...current,...values}));
   const field=key=>({value:form[key]??"",onChange:e=>patch({[key]:e.target.value})});
   useEffect(()=>{dialog.current.showModal()},[]);
@@ -72,6 +80,17 @@ function Editor({draft,categories,close,save,saving,error}) {
           {!submitting && !approving && draft.source!=="Community" &&
             <label>Recommendation source<select {...field("source")}>{sources.map(s=><option key={s} value={s}>{labels[s]}</option>)}</select></label>}
           <label>What makes it useful?<textarea {...field("notes")} required rows={3} maxLength={600}/></label>
+          {action==="product" && form.source==="Guide" && <fieldset className="veChecklist">
+            <legend>Buying checklist</legend>
+            {form.checklist.map((item,i)=><div key={i}>
+              <textarea rows={2} aria-label={`Checklist item ${i+1}`} placeholder="What should buyers check?" value={item}
+                autoFocus={!item} onChange={e=>patch({checklist:form.checklist.map((v,j)=>j===i?e.target.value:v)})}/>
+              <button type="button" className="secondaryButton" aria-label={`Remove item ${i+1}`}
+                onClick={()=>patch({checklist:form.checklist.filter((_,j)=>j!==i)})}><X size={17}/></button>
+            </div>)}
+            <button type="button" className="secondaryButton" onClick={()=>patch({checklist:[...form.checklist,""]})}><Plus size={16}/> Add item</button>
+            {!form.checklist.length && <small>Without items, the guide shows its description.</small>}
+          </fieldset>}
           <label>Product link (optional)<input type="url" placeholder="https://" {...field("url")} maxLength={1000}/></label>
           <label>Connection to the seller (if any)<input {...field("disclosure")} placeholder="For example, a free sample or sponsorship" maxLength={200}/></label>
           {!submitting && <label className="veCheck"><input type="checkbox" checked={!!form.affiliate} onChange={e=>patch({affiliate:e.target.checked})}/> Affiliate link · show commission disclosure</label>}
@@ -177,7 +196,7 @@ function Catalog({user}) {
       {!results.length && <section className="workspacePanel"><h2>{reviewing?"All caught up":"No matching recommendations"}</h2>
         {!reviewing && <button className="secondaryButton" onClick={reset}>Clear filters</button>}</section>}
     </>}
-    {guide && <Guide product={guide} close={()=>setGuide(null)}/>}
+    {guide && <Guide product={guide} edit={admin?()=>{open("product",guide);setGuide(null)}:null} close={()=>setGuide(null)}/>}
     {draft && <Editor draft={draft} categories={catalog.categories} close={()=>setDraft(null)} save={save} saving={saving} error={error}/>}
   </div>;
 }

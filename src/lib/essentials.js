@@ -52,7 +52,12 @@ export function productFields(input,catalog,submission=false) {
     const tagged=amazon && link.searchParams.has("tag");
     check(!tagged || affiliate,"Remove the Amazon tag or mark this as an affiliate link.");
   }
-  return {name,category,notes,url,source,affiliate,disclosure};
+  const fields={name,category,notes,url,source,affiliate,disclosure};
+  if(source==="Guide" && input.checklist!==undefined) {
+    check(Array.isArray(input.checklist) && input.checklist.every(item=>typeof item==="string"),"Invalid checklist.");
+    fields.checklist=input.checklist.map(item=>item.trim()).filter(Boolean);
+  }
+  return fields;
 }
 
 export function updateCatalog(current,input,id,submission) {
@@ -85,7 +90,10 @@ export function updateCatalog(current,input,id,submission) {
     const fields=productFields(community?{...input,source:"Community"}:input,next);
     check(fields.source!=="Personally tested" || input.confirmed===true,"Confirm personal testing.");
     const product={...fields,id:previous?.id || id};
-    if(previous) Object.assign(previous,product);
+    if(previous) {
+      if(fields.source!=="Guide") delete previous.checklist;
+      Object.assign(previous,product);
+    }
     else next.products.unshift(product);
   }
   check(JSON.stringify(next).length<=180000,"Catalog full. Remove unused entries first.");

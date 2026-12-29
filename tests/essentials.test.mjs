@@ -88,3 +88,16 @@ test("catalog endpoint loads and requires authentication before reading data", a
   assert.equal(res.code,401);
   assert.equal(res.body.catalog,undefined);
 });
+
+test("guide checklists can be created, edited and cleared independently of notes",()=>{
+  const create={...sample,source:"Guide",action:"product",version:0,checklist:[" A ","","B"]};
+  const catalog=updateCatalog(initialCatalog(),create,"custom");
+  assert.deepEqual(catalog.products[0].checklist,["A","B"]);
+  const edit={...create,id:"custom",version:1,checklist:["C"]};
+  const changed=updateCatalog(catalog,edit);
+  assert.deepEqual(changed.products[0].checklist,["C"]);
+  assert.equal(changed.products[0].notes,sample.notes);
+  assert.deepEqual(updateCatalog(changed,{...edit,version:2,checklist:[]}).products[0].checklist,[]);
+  assert.throws(()=>updateCatalog(catalog,{...edit,checklist:[{}]}));
+  assert.equal(productFields(create,catalog,true).checklist,undefined);
+});

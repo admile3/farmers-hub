@@ -39,3 +39,7 @@
 .vendorEssentials article:has(.veOpen:hover,.veOpen:focus-visible) {outline:2px solid #356342}
 .vendorEssentials article :is(footer,.veLink) {position:relative;z-index:1}
 .vendorEssentials dialog .veCheck {overflow-wrap:anywhere}
+.vendorEssentials .veChecklist {display:grid;gap:9px;min-width:0;margin:0;border:1px solid #ccdaca;border-radius:14px;padding:12px}
+.vendorEssentials .veChecklist legend {font-weight:700;padding:0 5px}
+.vendorEssentials .veChecklist > div {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+.vendorEssentials .veChecklist button {justify-self:start}
