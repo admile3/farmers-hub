@@ -1,7 +1,7 @@
 import {useEffect,useState,useRef} from "react";
 import {ArrowUpRight,ShoppingBag,Printer,Scale,BatteryCharging,Truck,Store,Search,Plus,X} from "lucide-react";
 import {useAuth} from "../AuthContext.jsx";
-import {initialCatalog,amazonLink} from "../lib/essentials.js";
+import {initialCatalog,amazonLink,categoryGroups} from "../lib/essentials.js";
 import "./vendorEssentials.css";
 
 const icons={"Booth & display":Store,Packaging:Printer,Production:Scale,Checkout:BatteryCharging,Transport:Truck};
@@ -92,6 +92,10 @@ function Editor({draft,categories,close,save,saving,error}) {
             {!form.checklist.length && <small>Without items, the guide shows its description.</small>}
           </fieldset>}
           <label>Product link (optional)<input type="url" placeholder="https://" {...field("url")} maxLength={1000}/></label>
+          {!submitting && <label>Product photo URL (optional)
+            <input type="url" placeholder="https://" {...field("photo")} maxLength={1000}/>
+            <small>Use a direct HTTPS link to a photo you own or have permission to display.</small>
+          </label>}
           <label>Connection to the seller (if any)<input {...field("disclosure")} placeholder="For example, a free sample or sponsorship" maxLength={200}/></label>
           {!submitting && <label className="veCheck"><input type="checkbox" checked={!!form.affiliate} onChange={e=>patch({affiliate:e.target.checked})}/> Affiliate link · show commission disclosure</label>}
           {form.source==="Personally tested" && <label className="veCheck"><input required type="checkbox" checked={!!form.confirmed} onChange={e=>patch({confirmed:e.target.checked})}/> I have personally used this product.</label>}
@@ -172,26 +176,38 @@ function Catalog({user}) {
         </div>
         {catalog.products.some(p=>p.affiliate) && <p className="veNotice">When you shop through our affiliate links, we may earn a small commission at no extra cost to you. Every little bit helps us keep the lights on!{catalog.products.some(p=>p.affiliate && amazonLink(p.url)) && " As an Amazon Associate I earn from qualifying purchases."}</p>}
       </>}
-      <div className="veCards">{results.map(product=>{
-        const Icon=Object.hasOwn(icons,product.category)?icons[product.category]:ShoppingBag;
-        return <article className="workspacePanel" key={product.id}>
-          <header><span className="veIcon"><Icon size={21}/></span>{!reviewing && product.source==="Guide"
+      <div className="veCards">{categoryGroups(results,catalog.categories).map(([category,items])=>{
+        const Icon=Object.hasOwn(icons,category)?icons[category]:ShoppingBag;
+        return <section className={"workspacePanel veCategory"+(items.length>1?" veWide":"")} key={category}>
+          <header>
+            <span className="veIcon"><Icon size={21}/></span>
+            <h2>{category}</h2>
+            <small>{items.length} {items.length===1?"item":"items"}</small>
+            {admin && !reviewing && <button className="secondaryButton" onClick={()=>open("product",{category})}>
+              <Plus size={16}/> Add product or guide</button>}
+          </header>
+          <div className="veItems">{items.map(product=>
+          <article key={product.id}>
+          {!reviewing && product.photo && <img key={product.photo} className="vePhoto" src={product.photo}
+            alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true}}/>}
+          <header>{!reviewing && product.source==="Guide"
             ? <button className="veSource veOpen" onClick={()=>setGuide(product)} aria-label={"Open buying guide for "+product.name}>Buying guide →</button>
             : <span className="veSource">{reviewing?"Pending":labels[product.source]}</span>}</header>
-          <p className="eyebrow">{product.category}</p>
-          <h2>{product.name}</h2><p>{product.notes}</p>
+          <h3>{product.name}</h3><p>{product.notes}</p>
           {product.disclosure && <p><strong>Disclosure</strong> · {product.disclosure}</p>}
           {reviewing?<><small>{product.url}</small><footer>
             <button className="secondaryButton" onClick={()=>open("reject",{submissionId:product.id,name:product.name})}>Decline</button>
             <button className="primaryButton" onClick={()=>open("approve",{...product,submissionId:product.id})}>Review</button></footer></>:<>
             {product.url && <div className="veLink">
               {product.affiliate && <small>We may earn a commission if you buy through this affiliate link, at no extra cost to you.</small>}
-              <a href={product.url} target="_blank" rel={product.affiliate?"sponsored noopener noreferrer":"noopener noreferrer"}>View at {new URL(product.url).hostname} <ArrowUpRight size={16}/></a>
+              <a href={product.url} target="_blank" rel={product.affiliate?"sponsored noopener noreferrer":"noopener noreferrer"}>{amazonLink(product.url)?"Check price & reviews on Amazon":"View at "+new URL(product.url).hostname} <ArrowUpRight size={16}/></a>
             </div>}
             {admin && <footer><button className="secondaryButton" onClick={()=>open("product",product)}>Edit</button>
               <button className="secondaryButton" onClick={()=>open("remove",product)}>Remove</button></footer>}
           </>}
-        </article>
+          </article>
+          )}</div>
+        </section>
       })}</div>
       {!results.length && <section className="workspacePanel"><h2>{reviewing?"All caught up":"No matching recommendations"}</h2>
         {!reviewing && <button className="secondaryButton" onClick={reset}>Clear filters</button>}</section>}

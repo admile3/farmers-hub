@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {initialCatalog,productFields,productLink,updateCatalog} from "../src/lib/essentials.js";
+import {categoryGroups,initialCatalog,productFields,productLink,updateCatalog} from "../src/lib/essentials.js";
 import {essentials} from "../server/essentials.js";
 
 const sample={category:"Production",name:"Test scale",notes:"Easy to clean",source:"Personally tested",url:"https://example.com/scale"};
@@ -100,4 +100,16 @@ test("guide checklists can be created, edited and cleared independently of notes
   assert.deepEqual(updateCatalog(changed,{...edit,version:2,checklist:[]}).products[0].checklist,[]);
   assert.throws(()=>updateCatalog(catalog,{...edit,checklist:[{}]}));
   assert.equal(productFields(create,catalog,true).checklist,undefined);
+});
+
+test("one group per populated category preserves ordering and pending items",()=>{
+  const a={...sample,name:"A"},b={...sample,name:"B"},old={category:"Retired"};
+  assert.deepEqual(categoryGroups([old,a,b],["Production","Packaging"]),[["Production",[a,b]],["Retired",[old]]]);
+  assert.deepEqual(categoryGroups([b],["Production"]),[["Production",[b]]]);
+});
+test("only admins can set product photo links",()=>{
+  const product={...sample,photo:"https://example.com/scale.jpg"};
+  assert.equal(productFields(product,initialCatalog()).photo,product.photo);
+  assert.equal(productFields(product,initialCatalog(),true).photo,undefined);
+  assert.throws(()=>productFields({...product,photo:"javascript:alert(1)"},initialCatalog()));
 });

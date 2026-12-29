@@ -3,6 +3,7 @@
 Open **Vendor Essentials** from the signed-in sidebar or visit `/vendor-essentials`. This account resource is separate from the 20 tools and does not consume a subscription slot.
 
 ## Vendor workflow
+ Each category appears once with its matching products and guides. Admins can use **Add product or guide** inside a category to preselect it. The optional photo field accepts a direct HTTPS link to an image you have permission to display. Visitors load it from that host. Amazon prices and reviews are linked from the listing and are not imported.
 
 Search names and descriptions, filter by category or source and select **Suggest a product** to submit a recommendation. Explain how you use it, add a direct HTTPS link if helpful and disclose any relationship with the seller. Submissions wait for admin review. Avoid including personal information.
 

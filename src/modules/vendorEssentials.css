@@ -43,3 +43,14 @@
 .vendorEssentials .veChecklist legend {font-weight:700;padding:0 5px}
 .vendorEssentials .veChecklist > div {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
 .vendorEssentials .veChecklist button {justify-self:start}
+.vendorEssentials .veCategory {padding:16px;min-width:0}
+.veCategory > header {padding-bottom:12px;border-bottom:1px solid #dee6da}
+.veCategory > header h2 {flex:1 1 120px}
+.veCategory > header small {color:#536650}
+.veCategory.veWide {grid-column:1/-1}
+.veItems {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:16px;margin-top:14px}
+.vendorEssentials .veItems article {padding:12px;border-radius:16px;background:#faf9f5;gap:10px}
+.veItems h3 {font-size:18px;margin:0}
+.vePhoto {width:100%;height:clamp(145px,22cqw,225px);object-fit:contain;border-radius:12px;background:white}
+.vePhoto[hidden] {display:none}
+.vendorEssentials .veItems footer {gap:6px}

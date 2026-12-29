@@ -36,6 +36,16 @@ export function amazonLink(url) {
   return /(^|\.)amazon\.com$|^(amzn\.to|a\.co)$/i.test(new URL(url).hostname);
 }
 
+export function categoryGroups(products,categories) {
+  const groups=new Map(categories.map(category=>[category,[]]));
+  for(const product of products) {
+    // Pending suggestions can outlive a category rename.
+    if(!groups.has(product.category)) groups.set(product.category,[]);
+    groups.get(product.category).push(product);
+  }
+  return [...groups].filter(([,items])=>items.length);
+}
+
 export function productFields(input,catalog,submission=false) {
   const {category}=input;
   check(catalog.categories.includes(category),"Choose an existing category.");
@@ -53,6 +63,16 @@ export function productFields(input,catalog,submission=false) {
     check(!tagged || affiliate,"Remove the Amazon tag or mark this as an affiliate link.");
   }
   const fields={name,category,notes,url,source,affiliate,disclosure};
+  if(!submission && input.photo!==undefined) {
+    const photo=field(input.photo,1000,false);
+    if(photo) {
+      let url;
+      try {url=new URL(photo)} catch {}
+      check(url?.protocol==="https:" && url.hostname.includes(".") && !url.username && !url.password && !url.port,
+        "Use a direct HTTPS photo link without credentials.");
+      fields.photo=url.href;
+    } else fields.photo="";
+  }
   if(source==="Guide" && input.checklist!==undefined) {
     check(Array.isArray(input.checklist) && input.checklist.every(item=>typeof item==="string"),"Invalid checklist.");
     fields.checklist=input.checklist.map(item=>item.trim()).filter(Boolean);
