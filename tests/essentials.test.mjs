@@ -132,3 +132,15 @@ test("Amazon tagging runs on publication, preserves tags and skips unrelated lin
     assert.equal(fields(url).affiliate,false);
   }
 });
+
+test("community Amazon links acquire the store tag only after approval",async()=>{
+  const call=fixture();
+  const url="https://www.amazon.com/dp/B012345678";
+  assert.equal((await call(false,{...sample,url,action:"submit"})).code,200);
+  const [pending]=(await call(true)).pending;
+  assert.equal(pending.url,url);
+  assert.equal((await call(true,{...pending,action:"approve",submissionId:pending.id,version:0})).code,200);
+  const [published]=(await call(false)).catalog.products;
+  assert.equal(published.url,url+"?tag=marketvendort-20");
+  assert.equal(published.affiliate,true);
+});
