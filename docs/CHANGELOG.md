@@ -5,6 +5,7 @@
 This is a branch snapshot at the first documentation update. Confirm live deployments in Vercel.
 
 ## Preview only · Phase 5
+- Renamed the admin action to **Add product or guide** and clarified the guide title field.
 
 - Added [Vendor Essentials](vendor-essentials.md) with buying guides, catalog filters, disclosure controls, moderated community suggestions and admin-managed categories and products.
 

@@ -28,7 +28,7 @@ function Editor({draft,categories,close,save,saving,error}) {
   const submitting=action==="submit", approving=action==="approve";
   const category=action==="category";
   const remove=["remove","removeCategory","reject"].includes(action);
-  const title={submit:"Suggest a product",approve:"Review suggestion",product:form.id?"Edit product":"Add product",
+  const title={submit:"Suggest a product",approve:"Review suggestion",product:form.id?(form.source==="Guide"?"Edit guide":"Edit product"):"Add product or guide",
     category:form.old?"Rename category":"Add category",removeCategory:"Remove category",remove:"Remove product",reject:"Decline suggestion"}[action];
   return <dialog ref={dialog} aria-labelledby="essentialTitle" onCancel={e=>saving?e.preventDefault():close()}>
     <form onSubmit={e=>{e.preventDefault();save(form)}}>
@@ -36,7 +36,7 @@ function Editor({draft,categories,close,save,saving,error}) {
       {remove?<p>Confirm this action for <strong>{form.name}</strong>. This cannot be undone.</p>:<>
         {submitting && <p>An admin will review this before publication. Leave out personal details and affiliate tags.</p>}
         {approving && <p>Check the recommendation, destination and disclosures. Approved suggestions appear as community picks.</p>}
-        <label>{category?"Category name":"Product name"}<input {...field("name")} required maxLength={category?50:100}/></label>
+        <label>{category?"Category name":form.source==="Guide" && !submitting?"Guide title":"Product name"}<input {...field("name")} required maxLength={category?50:100}/></label>
         {!category && <>
           <label>Category<select {...field("category")} required>
             <option value="">Choose a category</option>
@@ -109,7 +109,7 @@ function Catalog({user}) {
     {admin && data.preview && <small>Preview catalog · Changes here stay separate from production.</small>}
     {admin && <div className="veTools">
       {["Browse","Review","Categories"].map(m=><button key={m} aria-pressed={mode===m} className="secondaryButton" onClick={()=>setMode(m)}>{m}{m==="Review"?" ("+pending.length+")":""}</button>)}
-      <button className="primaryButton" onClick={()=>open("product")}>Add product</button>
+      <button className="primaryButton" onClick={()=>open("product")}>Add product or guide</button>
       <button className="secondaryButton" onClick={()=>setReload(n=>n+1)}>Refresh</button>
     </div>}
     {managing?<section className="workspacePanel">

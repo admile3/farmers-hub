@@ -8,7 +8,7 @@ Search names and descriptions, filter by category or source and select **Suggest
 
 ## Admin workflow
 
-- Use **Add product** to publish a buying guide or recommendation. Six starter guides appear until the first catalog edit. Model examples are for comparison. Check current models, compatibility, safety notices and availability before release. Never mark an item personally tested without firsthand experience.
+- Use **Add product or guide** to publish a buying guide or recommendation. **Buying guide** is selected by default. Enter the guide title, choose a category, add your advice and select **Save & publish**. Six starter guides appear until the first catalog edit. Model examples are for comparison. Check current models, compatibility, safety notices and availability before release. Never mark an item personally tested without firsthand experience.
 - Use **Review** to edit pending text, verify destinations and disclosures and approve or decline each suggestion. Only admins can read the queue. The next pending items load as the first 100 are processed. Approval keeps community attribution. The public card excludes the submitter ID.
 - Use **Categories** to add or rename categories. Renaming moves their cards. Reassign cards before removing a category. If a pending suggestion references an old category, select its replacement during review.
 - Use **Edit** or **Remove** on a card. Changes persist in Firestore without redeployment. Other viewers see updates on reload. A conflicting edit requires refreshing the catalog.
