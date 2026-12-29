@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "api/support.js": { "includeFiles": "{server/essentials.js,src/lib/essentials.js}" }
+  },
   "rewrites": [
     {
       "source": "/__/auth/:path*",

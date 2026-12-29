@@ -1,7 +1,7 @@
 import {useEffect,useState,useRef} from "react";
 import {ArrowUpRight,ShoppingBag,Printer,Scale,BatteryCharging,Truck,Store,Search,Plus,X} from "lucide-react";
 import {useAuth} from "../AuthContext.jsx";
-import {initialCatalog,amazonLink} from "../lib/essentials.mjs";
+import {initialCatalog,amazonLink} from "../lib/essentials.js";
 import "./vendorEssentials.css";
 
 const icons={"Booth & display":Store,Packaging:Printer,Production:Scale,Checkout:BatteryCharging,Transport:Truck};

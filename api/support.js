@@ -1,4 +1,4 @@
-import { essentials } from "../server/essentials.mjs";
+import { essentials } from "../server/essentials.js";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import {
   billingApp,

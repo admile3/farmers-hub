@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {initialCatalog,productFields,productLink,updateCatalog} from "../src/lib/essentials.mjs";
-import {essentials} from "../server/essentials.mjs";
+import {initialCatalog,productFields,productLink,updateCatalog} from "../src/lib/essentials.js";
+import {essentials} from "../server/essentials.js";
 
 const sample={category:"Production",name:"Test scale",notes:"Easy to clean",source:"Personally tested",url:"https://example.com/scale"};
 test("direct product links and affiliate disclosures",()=>{
@@ -75,4 +75,16 @@ test("rejection never publishes a suggestion",async()=>{
   assert.equal((await call(true,{action:"reject",submissionId:entry.id})).code,200);
   assert.equal((await call(true)).pending.length,0);
   assert.equal((await call(false)).catalog.products.length,6);
+});
+
+test("catalog endpoint loads and requires authentication before reading data", async () => {
+  const {default:handler}=await import("../api/support.js");
+  const res={
+    setHeader(){},
+    status(code){this.code=code;return this},
+    json(body){this.body=body}
+  };
+  await handler({method:"GET",query:{area:"essentials"},headers:{}},res);
+  assert.equal(res.code,401);
+  assert.equal(res.body.catalog,undefined);
 });

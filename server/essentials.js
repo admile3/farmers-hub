@@ -1,4 +1,4 @@
-import {initialCatalog,check,productFields,updateCatalog} from "../src/lib/essentials.mjs";
+import {initialCatalog,check,productFields,updateCatalog} from "../src/lib/essentials.js";
 
 export async function essentials(req,res,{db,admin,uid,preview}) {
   const root=db.collection(preview?"previewEssentials":"vendorEssentials").doc("catalog");
