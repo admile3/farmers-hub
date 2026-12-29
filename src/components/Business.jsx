@@ -1,4 +1,4 @@
-import TesterAccess from "./TesterAccess";
+import BusinessUsers from "./BusinessUsers";
 import BusinessInsights from "./BusinessInsights";
 import { useEffect, useState } from "react";
 import { Navigate, Link } from "react-router-dom";
@@ -102,8 +102,8 @@ export default function Business({AppShell,SignIn}) {
     </header>
     <BusinessActions data={d}/>
     {error && <p role="alert">{error}</p>}
+    <BusinessUsers key={user.uid} user={user} directory={d?.directory} preview={d?.preview} refresh={()=>setRefresh(r=>r+1)}/>
     {d && <Report data={d}/>}
-    <TesterAccess key={user.uid} user={user} directory={d?.directory} refresh={()=>setRefresh(r=>r+1)}/>
     <Link to="/">Back to vendor dashboard</Link>
   </div></AppShell>;
 }

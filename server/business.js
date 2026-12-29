@@ -65,9 +65,12 @@ export async function loadAccounts(auth,db) {
       emails.set(u.uid,u.email);
       const profile=profiles[i].data();
       rows.push({uid:u.uid,last:Date.parse(u.metadata.lastSignInTime),created:Date.parse(u.metadata.creationTime),
-        profile,tester:u.email ? {...testerRow(u,profile || {}),
+        profile,tester:{...testerRow(u,profile || {}),
+          email:u.email || "",created:Date.parse(u.metadata.creationTime),
+          last:Date.parse(u.metadata.lastSignInTime),trialEnd:time(profile?.trialEnd),
+          trialStart:time(profile?.trialStart),
           name:typeof profile?.displayName==="string" && profile.displayName.trim() || u.displayName || "",
-          disabled:!!u.disabled, incomplete:!profile} : null});
+          disabled:!!u.disabled, incomplete:!profile || !u.email}});
     });
     token=page.pageToken;
   } while(token);

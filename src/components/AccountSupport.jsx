@@ -364,7 +364,7 @@ export function SupportCenter({ user, children, previewDays, Link }) {
                     {
                       text: detail.description,
                       time: detail.time,
-                      support: detail.announcement,
+                      support: detail.announcement || detail.fromSupport,
                     },
                     ...detail.messages,
                   ].map((m, i) => (
@@ -579,6 +579,7 @@ export function SupportCenter({ user, children, previewDays, Link }) {
                       onChange={(e) => filterBy(e.target.value)}
                     >
                       <option value="">All topics</option>
+                      <option>Direct message</option>
                       {topics.map(([name]) => (
                         <option key={name}>{name}</option>
                       ))}

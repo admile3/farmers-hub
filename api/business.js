@@ -1,7 +1,8 @@
 import { manageTester,TesterError } from "../server/testers.js";
 import { activityReport } from "../server/businessActivity.js";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import { startConversation } from "../server/directMessages.js";
+import { getFirestore,FieldValue } from "firebase-admin/firestore";
 import Stripe from "stripe";
 import { billingIdentity,billingProfile,billingApp } from "../server/billingIdentity.js";
 import { businessSummary,loadAccounts,billingSignals,history } from "../server/business.js";
@@ -15,6 +16,11 @@ export default async function handler(req,res) {
     if(!identity) return;
     if(req.method==="POST") {
       const app=billingApp();
+      if(req.body?.action==="message") {
+        const status=await startConversation({actor:identity,auth:getAuth(app),db:getFirestore(app),
+          body:req.body,preview:process.env.VERCEL_ENV!=="production",stamp:FieldValue.serverTimestamp});
+        return res.status(status).json({ok:status===201});
+      }
       const result=await manageTester({auth:getAuth(app),db:getFirestore(app),actor:identity,body:req.body});
       return res.status(200).json(result);
     }
@@ -29,7 +35,8 @@ export default async function handler(req,res) {
       key && Object.values(prices).every(Boolean) ?
         billingSignals(new Stripe(key,{timeout:4500,maxNetworkRetries:0}),now,prices).catch(()=>null) : null
     ]);
-    const open=tickets.docs.filter(d=>d.get("uid")!==identity.uid && d.get("status")!=="Resolved");
+    const previewThreads=process.env.VERCEL_ENV!=="production" ? (await db.collection("previewDirectMessages").select("status","uid","bySupport").get()).docs : [];
+    const open=[...tickets.docs,...previewThreads].filter(d=>d.get("uid")!==identity.uid && d.get("status")!=="Resolved");
     const directory=accounts.slice().sort((a,b)=>b.created-a.created).map(a=>a.tester).filter(Boolean);
     const customers=accounts.filter(a=>!a.profile?.testerGrant);
     const summary=businessSummary(customers,now);

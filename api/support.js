@@ -10,7 +10,7 @@ const topics = ["Contact Us", "Report a Bug", "Suggest a Feature"];
 const statuses = ["Submitted", "In progress", "Awaiting reply", "Resolved"];
 const valid = (s, max) =>
   typeof s === "string" && s.trim().length > 0 && s.length <= max;
-const validId = (id) => typeof id === "string" && /^[A-Za-z0-9]{20}$/.test(id);
+const validId = (id) => typeof id === "string" && /^(?:preview-)?[A-Za-z0-9]{20}$/.test(id);
 const stamp = FieldValue.serverTimestamp;
 const version = (d) => d.version || 1;
 const time = (d) => (d.updatedAt || d.createdAt).toMillis();
@@ -35,8 +35,12 @@ export default async function handler(req, res) {
     const get = req.method === "GET";
     if (!get && req.method !== "POST") return res.status(405).end();
     const id = get ? req.query?.id : body.id;
+    const direct=db.collection("previewDirectMessages");
+    const isDirect=typeof id==="string" && id.startsWith("preview-");
+    if(isDirect && !preview) return res.status(404).end();
+    const thread=()=>isDirect?direct.doc(id.slice(8)):tickets.doc(id);
     if (get && !id) {
-      const [requests, posts, seen] = await Promise.all([
+      const [requests, posts, seen, privatePreview] = await Promise.all([
         (admin ? tickets : tickets.where("uid", "==", uid))
           .select(
             "uid",
@@ -51,14 +55,16 @@ export default async function handler(req, res) {
           .get(),
         news.select("topic", "subject", "createdAt").get(),
         reader.get(),
+        preview ? (admin ? direct : direct.where("uid","==",uid))
+          .select("uid","topic","subject","status","createdAt","updatedAt","version","bySupport").get() : null,
       ]);
       const reads = seen.data() || {};
-      const summarize = (doc, announcement) => {
+      const summarize = (doc, announcement, key=doc.id) => {
         const d = doc.data(),
           mine = d.uid === uid;
         const notify = announcement || (mine ? !!d.bySupport : !d.bySupport);
         return {
-          id: doc.id,
+          id: key,
           topic: d.topic,
           subject: d.subject,
           status: announcement ? null : d.status || "Submitted",
@@ -67,13 +73,14 @@ export default async function handler(req, res) {
           mine,
           announcement,
           notify,
-          unread: notify && (reads[doc.id] || 0) < version(d),
+          unread: notify && (reads[key] || 0) < version(d),
         };
       };
       return res.status(200).json({
         admin,
         preview,
         items: [
+          ...(privatePreview?.docs || []).map(d=>summarize(d,false,"preview-"+d.id)),
           ...requests.docs.map((d) => summarize(d, false)),
           ...posts.docs.map((d) => summarize(d, true)),
         ].sort((a, b) => b.time - a.time),
@@ -82,7 +89,7 @@ export default async function handler(req, res) {
     if (get) {
       if (!validId(id)) return res.status(400).end();
       const announcement = req.query.news === "1";
-      const ref = (announcement ? news : tickets).doc(id);
+      const ref = announcement ? news.doc(id) : thread();
       const d = (await ref.get()).data();
       if (!d || (!announcement && !admin && d.uid !== uid))
         return res.status(404).end();
@@ -101,6 +108,7 @@ export default async function handler(req, res) {
         id,
         subject: d.subject,
         description: d.description,
+        fromSupport: Boolean(d.startedBy),
         topic: d.topic,
         version: version(d),
         time: d.createdAt.toMillis(),
@@ -132,7 +140,7 @@ export default async function handler(req, res) {
       });
       return res.status(200).json({ ok: true });
     }
-    const rate = db.collection("supportRateLimits").doc(uid);
+    const rate = db.collection(isDirect ? "previewDirectRate" : "supportRateLimits").doc(uid);
     if (action === "reply") {
       if (
         !validId(id) ||
@@ -140,7 +148,7 @@ export default async function handler(req, res) {
         description.length > 4000
       )
         return res.status(400).end();
-      const ref = tickets.doc(id);
+      const ref = thread();
       const code = await db.runTransaction(async (tx) => {
         const d = (await tx.get(ref)).data();
         if (!d || (!admin && d.uid !== uid)) return 404;

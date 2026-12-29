@@ -6,7 +6,11 @@ These are follow-ups from the original project discussion. No dates or release c
 
 ## Release status
 
-Phases 1–4 are in production. Current FDA guidance, physical printing and live persistence checks remain outstanding for [allergen review](allergens.md). [Vendor Essentials](vendor-essentials.md) is in Phase 5 preview. Verify current Amazon Associates and FTC requirements, review starter guides and test live admin and member permissions before release.
+Phases 1–5 are in production. Current FDA guidance, physical printing and live persistence checks remain outstanding for [allergen review](allergens.md). [Vendor Essentials](vendor-essentials.md) shipped at e79491cb. Verify current Amazon Associates and FTC requirements, review starter guides and test live admin and member permissions on production.
+
+## Users preview
+
+- [ ] Verify **Business overview → Users** with a disposable account. Confirm access, dates and both sides of a direct conversation. Preview messages stay in preview. Tester changes can affect real accounts.
 
 ## Next release check
 

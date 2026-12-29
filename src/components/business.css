@@ -47,3 +47,23 @@
 .biz .testerPanel summary{padding:15px 18px;cursor:pointer;font-weight:700;color:#325b37}
 .biz .testerPanel summary span{font-size:14px;font-weight:500}
 .biz .testerBody{padding:0 18px 16px}
+.biz .testerList {max-height:68vh}
+.biz .userRecord {border-top:1px solid #dbe5d7;padding:0 3px 6px}
+.biz .userRecord > summary {display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 0;list-style:none}
+.biz .userRecord > summary::before {content:"›";font-size:22px}
+.biz .userRecord[open] > summary::before {transform:rotate(90deg)}
+.biz .userRecord > summary > span:first-child {flex:1 1 175px;min-width:0}
+.biz .userRecord summary b {font-size:16px;color:#173d29}
+.biz .userStatus {background:#edf4e9;border-radius:18px;padding:5px 12px;text-transform:capitalize}
+.biz .userRecord dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr));margin:0 0 12px;padding:14px;background:#f7f8f4;border-radius:12px;gap:14px}
+.biz .userRecord dt {font-size:13px;color:#566857}
+.biz .userRecord dd {text-transform:capitalize;margin:4px 0 0;font-size:15px;font-weight:600}
+.biz .userCompose summary {padding:12px 0;text-decoration:underline}
+.biz .userCompose form {display:grid;gap:12px;padding:0 0 14px;justify-items:start}
+.biz .userCompose form label {width:100%;max-width:680px}
+.biz .userCompose textarea {width:100%;padding:10px;border:1px solid #bcccb4;border-radius:10px;font:inherit}
+@media(max-width:600px){
+  .biz .testerList {max-height:none;overflow:visible}
+  .biz .userRecord dl {padding:10px;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr))}
+  .biz .userRecord dd {font-size:14px}
+}
