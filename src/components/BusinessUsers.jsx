@@ -1,49 +1,13 @@
+import UserMessages from "./UserMessages";
+import { Mail } from "lucide-react";
 import { useState } from "react";
 
 const date=value=>value ? new Date(value).toLocaleString("en-US",{
   dateStyle:"medium",timeStyle:"short",timeZone:"America/New_York"
 })+" ET" : "—";
 
-function Compose({user,recipient,preview,refresh}) {
-  const [busy,setBusy]=useState(false);
-  const [error,setError]=useState("");
-  const [sent,setSent]=useState(false);
-  async function send(event) {
-    event.preventDefault();
-    if(busy) return;
-    const values=Object.fromEntries(new FormData(event.currentTarget));
-    if(!values.subject.trim() || !values.description.trim()) return setError("Enter a subject and message.");
-    setBusy(true);
-    setError("");
-    try {
-      const token=await user.getIdToken();
-      const response=await fetch("/api/business",{
-        method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
-        body:JSON.stringify({...values,uid:recipient.uid,email:recipient.email,action:"message"})
-      });
-      if(response.status===409) return setError("This account changed. Refresh before sending.");
-      if(response.status===429) return setError("Wait a few seconds before sending another message.");
-      if(response.status!==201 || !(await response.json()).ok) throw new Error();
-      setSent(true);
-      refresh();
-    } catch {setError("Delivery unconfirmed. Check the support inbox before retrying.")}
-    finally {setBusy(false)}
-  }
-  return <details className="userCompose">
-    <summary>Message user</summary>
-    {sent ? <div role="status">Sent to {recipient.email}. Follow replies in the support inbox.
-      <button className="secondaryButton" onClick={()=>setSent(false)}>New message</button></div> :
-    <form onSubmit={send}>
-      <small>To <b>{recipient.email}</b> · {preview?"Preview inbox only":"In-app support inbox"} · No email will be sent.</small>
-      <label>Subject<input name="subject" required maxLength={120} disabled={busy}/></label>
-      <label>Message<textarea name="description" rows={4} maxLength={4000} required disabled={busy}/></label>
-      {error && <p role="alert">{error}</p>}
-      <button className="primaryButton" disabled={busy}>{busy?"Sending…":preview?"Send preview message":"Send message"}</button>
-    </form>}
-  </details>;
-}
-
 export default function BusinessUsers({user,directory,refresh,preview}) {
+  const [recipient,setRecipient]=useState(null);
   const [query,setQuery]=useState("");
   const [filter,setFilter]=useState("");
   const [pending,setPending]=useState(null);
@@ -79,7 +43,7 @@ export default function BusinessUsers({user,directory,refresh,preview}) {
   return <details className="testerPanel" onToggle={e=>{if(!e.currentTarget.open)setPending(null);}}>
     <summary>Users{directory && <span> · {rows.length} {rows.length===1?"account":"accounts"} · {count} {count===1?"tester":"testers"}</span>}</summary>
     <div className="testerBody">
-    <small>Open an account to see dates, manage access or start a conversation.</small>
+    <small>Open an account for details or use the envelope to message a user.</small>
     <div className="bizRow">
       <label>Find a user
         <input type="search" placeholder="Name or email" value={query} disabled={busy}
@@ -101,7 +65,7 @@ export default function BusinessUsers({user,directory,refresh,preview}) {
         const reviewing=pending===t;
         const locked=t.status==="admin"?"Administrator":t.incomplete?"Setup pending":
           t.disabled && !t.grant?"Disabled":null;
-        return <details key={t.uid} className="userRecord" onToggle={e=>{
+        return <div key={t.uid} className="userLine"><details className="userRecord" onToggle={e=>{
           if(!e.currentTarget.open && reviewing)setPending(null);
         }}>
           <summary><span><b>{t.name || t.email || "Unnamed user"}</b>
@@ -109,7 +73,7 @@ export default function BusinessUsers({user,directory,refresh,preview}) {
             <span className="userStatus">{t.disabled?"Disabled":t.grant?"Tester":t.status || "Setup pending"}{t.status==="active" && t.plan?" · "+t.plan:""}</span>
           </summary>
           <dl>
-            {[["Signed up",date(t.created)],["Last sign-in",date(t.last)],["Trial started",date(t.trialStart)],
+            {[["Signed up",date(t.created)],["Last sign-in",date(t.last)],
               [t.trialEnd && t.trialEnd<=Date.now()?"Trial ended":"Trial end",date(t.trialEnd)],
               ["Subscription status",t.status || "Setup pending"],["Plan",t.status==="active"?t.plan || "Subscribed":"No active plan"]].map(([label,value])=>
               <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
@@ -135,11 +99,15 @@ export default function BusinessUsers({user,directory,refresh,preview}) {
             </div>
           </div>}
           </div>
-          {!locked && !t.disabled && t.uid!==user.uid &&
-            <Compose key={t.email} user={user} recipient={t} preview={preview} refresh={refresh}/>}
-        </details>;
+        </details>
+        {!locked && !t.disabled && t.uid!==user.uid &&
+          <button className="userMail" title="Message user" aria-label={"Message "+t.email}
+            aria-haspopup="dialog" onClick={()=>setRecipient(t)}><Mail size={20}/></button>}
+        </div>;
       })}
     </div>
     </div>
+    {recipient && <UserMessages user={user} recipient={recipient} preview={preview}
+      refresh={refresh} close={()=>setRecipient(null)}/>}
   </details>;
 }

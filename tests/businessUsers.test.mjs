@@ -13,7 +13,7 @@ function fixture({admin=true,disabled=false,revoked=false,recipient="expired",pr
   const auth={getUser:async()=>{assert.ok(admin);return user}};
   const db={
     doc:path=>({path,get:async()=>snapshot({subscriptionStatus:admin?"admin":"trial"})}),
-    collection:name=>({doc:(id="ticket")=>({path:name+"/"+id})}),
+    collection:name=>({doc:(id="ticket")=>({path:name+"/"+id,id})}),
     runTransaction:async fn=>fn({
       get:async ref=>snapshot(ref.path===profile?{subscriptionStatus:revoked?"expired":"admin"}:
         ref.path.startsWith("users/")?{subscriptionStatus:recipient}:records.get(ref.path)),
@@ -36,7 +36,7 @@ test("outreach requires current admin rights and matching active identity",async
 test("private outreach creates one replyable support thread in the correct environment",async()=>{
   for(const preview of [false,true]){
     const {records,send}=fixture({preview});
-    assert.equal(await send(),201);
+    assert.deepEqual(await send(),{id:preview?"preview-ticket":"ticket"});
     assert.equal(await send(),429);
     const ticket=records.get((preview?"previewDirectMessages":"supportRequests")+"/ticket");
     assert.equal(ticket.uid,body.uid);

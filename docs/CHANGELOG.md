@@ -5,6 +5,7 @@
 This is a branch snapshot at the first documentation update. Confirm live deployments in Vercel.
 
 ## Preview · Business overview
+- Moved conversations into an envelope popup on each eligible user row. Kept signup and trial end dates and removed the duplicate trial start field.
 
 - Added a searchable Users section with account dates, plan, tester controls and admin-initiated conversations in Support. Preview conversations use a separate collection.
 

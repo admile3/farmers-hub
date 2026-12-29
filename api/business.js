@@ -17,9 +17,9 @@ export default async function handler(req,res) {
     if(req.method==="POST") {
       const app=billingApp();
       if(req.body?.action==="message") {
-        const status=await startConversation({actor:identity,auth:getAuth(app),db:getFirestore(app),
+        const sent=await startConversation({actor:identity,auth:getAuth(app),db:getFirestore(app),
           body:req.body,preview:process.env.VERCEL_ENV!=="production",stamp:FieldValue.serverTimestamp});
-        return res.status(status).json({ok:status===201});
+        return sent.id ? res.status(201).json({ok:true,id:sent.id}) : res.status(sent).json({ok:false});
       }
       const result=await manageTester({auth:getAuth(app),db:getFirestore(app),actor:identity,body:req.body});
       return res.status(200).json(result);

@@ -58,7 +58,6 @@
 .biz .userRecord dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr));margin:0 0 12px;padding:14px;background:#f7f8f4;border-radius:12px;gap:14px}
 .biz .userRecord dt {font-size:13px;color:#566857}
 .biz .userRecord dd {text-transform:capitalize;margin:4px 0 0;font-size:15px;font-weight:600}
-.biz .userCompose summary {padding:12px 0;text-decoration:underline}
 .biz .userCompose form {display:grid;gap:12px;padding:0 0 14px;justify-items:start}
 .biz .userCompose form label {width:100%;max-width:680px}
 .biz .userCompose textarea {width:100%;padding:10px;border:1px solid #bcccb4;border-radius:10px;font:inherit}
@@ -67,3 +66,19 @@
   .biz .userRecord dl {padding:10px;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr))}
   .biz .userRecord dd {font-size:14px}
 }
+.biz .userLine {position:relative}
+.biz .userLine:has(>button) .userRecord > summary {padding-right:52px;min-height:68px;box-sizing:border-box}
+.biz .userMail {display:grid;place-items:center;width:42px;height:42px;border:1px solid #c7d9c2;border-radius:50%;background:#edf5e9;color:#28532f;cursor:pointer;padding:0}
+.biz .userMail:hover {background:#28532f;color:white}
+.biz .userLine > .userMail {position:absolute;right:2px;top:14px}
+.biz .userCompose {border:0;border-radius:20px;padding:22px;width:min(510px,94vw);max-height:90dvh;box-sizing:border-box;overflow:auto;color:#173d29;overflow-wrap:anywhere}
+.biz .userCompose::backdrop {background:#10291cb0}
+.biz .userCompose[open] {display:grid;gap:14px}
+.biz .userCompose .bizRow strong {font-size:21px}
+.biz .userCompose label {max-width:100%;min-width:0}
+.biz .userCompose :is(input,select,textarea) {box-sizing:border-box;max-width:100%}
+.biz .userCompose form {min-width:0;padding:0}
+.biz .userHistory {overflow:auto;max-height:30dvh;display:grid;gap:8px}
+.biz .userHistory > div {background:#f8f6ed;border-radius:12px;padding:10px;margin-right:8%}
+.biz .userHistory .staff {background:#edf5e9;margin:0 0 0 8%}
+.biz .userHistory p {margin:4px 0 0;white-space:pre-wrap}

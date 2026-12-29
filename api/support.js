@@ -39,6 +39,17 @@ export default async function handler(req, res) {
     const isDirect=typeof id==="string" && id.startsWith("preview-");
     if(isDirect && !preview) return res.status(404).end();
     const thread=()=>isDirect?direct.doc(id.slice(8)):tickets.doc(id);
+    if (get && !id && req.query?.recipient !== undefined) {
+      if (!admin) return res.status(403).end();
+      const recipient=req.query.recipient;
+      if (!valid(recipient,128) || recipient.includes("/")) return res.status(400).end();
+      const rows=await (preview ? direct : tickets).where("uid","==",recipient)
+        .select("subject","createdAt","updatedAt","status").get();
+      return res.json({threads:rows.docs.map(doc=>{
+        const data=doc.data();
+        return {id:(preview?"preview-":"")+doc.id,subject:data.subject,time:time(data),status:data.status};
+      }).sort((a,b)=>b.time-a.time)});
+    }
     if (get && !id) {
       const [requests, posts, seen, privatePreview] = await Promise.all([
         (admin ? tickets : tickets.where("uid", "==", uid))

@@ -24,6 +24,6 @@ export async function startConversation({actor,auth,db,body,preview,stamp}) {
     tx.create(ticket,{uid,email,topic:"Direct message",subject:subject.trim(),
       description:description.trim(),createdAt:stamp(),startedBy:actor.uid,
       bySupport:true,status:"Awaiting reply",version:1});
-    return 201;
+    return {id:(preview?"preview-":"")+ticket.id};
   });
 }
