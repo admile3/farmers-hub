@@ -20,3 +20,9 @@ Search names and descriptions, filter by category or source and select **Suggest
 Authenticated requests use the essentials area of the existing support API. Server-side account status controls admin access. The preview catalog and submissions use `previewEssentials/catalog`. Production uses `vendorEssentials/catalog`. Publishing a build does not copy preview content into production. Use a disposable account to verify both roles before release. Offline starter guides are read-only.
 
 The workspace could not reach the [Amazon Associates agreement](https://affiliate-program.amazon.com/help/operating/agreement) or the [FTC disclosure guidance](https://www.ftc.gov/business-guidance/resources/disclosures-101-social-media-influencers). Before enabling affiliate links, verify current terms, eligible properties and placement, required identification, material connections, link formats and any applicable program policies. Disclosure text is a starting point, not verification of compliance.
+
+## Optional US Amazon listing data
+
+Leave the integration off until Amazon approves the account and grants product data access. Verify current licensing, review display permissions and API fields before enabling. For US v3.1 credentials only, set server variables `AMAZON_CREATORS_ID` and `AMAZON_CREATORS_SECRET` in Vercel Preview and set `AMAZON_CREATORS_ENABLED=true`. Never use a VITE prefix. Redeploy and verify a tagged direct listing before any production rollout. Disable by removing the flag and redeploying.
+
+The catalog fetches one batch of up to ten uncached ASINs per read. Additional products populate on subsequent reads. Responses stay in server memory for 15 minutes. Admin photos take priority. Missing ratings and US featured offer prices are omitted. Reload for fresh results. A failed lookup leaves the normal Amazon link available. The URL preview and affiliate tagging work without API credentials.

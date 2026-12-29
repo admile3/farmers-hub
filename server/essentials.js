@@ -1,3 +1,4 @@
+import {amazonListings} from "./amazonListings.js";
 import {initialCatalog,check,productFields,updateCatalog} from "../src/lib/essentials.js";
 
 export async function essentials(req,res,{db,admin,uid,preview}) {
@@ -8,7 +9,9 @@ export async function essentials(req,res,{db,admin,uid,preview}) {
       const [catalog,pending]=await Promise.all([
         root.get(),admin?queue.where("status","==","pending").limit(100).get():null
       ]);
-      return res.json({admin,preview,catalog:catalog.data() || initialCatalog(),
+      const saved=catalog.data() || initialCatalog();
+      const listings=await amazonListings(saved.products);
+      return res.json({admin,preview,catalog:saved,listings,
         pending:pending?.docs.map(d=>({id:d.id,...d.data().product})) || []});
     }
     check(req.method==="POST","Unsupported method.",405);

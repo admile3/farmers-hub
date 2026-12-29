@@ -119,6 +119,31 @@ export default function VendorEssentials() {
   return <Catalog key={user.uid} user={user}/>;
 }
 
+function Listing({product,listing}) {
+  const [expired,setExpired]=useState(false);
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>{
+    if(!listing) return;
+    const timer=setTimeout(()=>setExpired(true),Math.max(0,listing.asOf+3600000-Date.now()));
+    return ()=>clearTimeout(timer);
+  },[listing]);
+  const live=!expired && listing;
+  const photo=product.photo || (!failed && live?.photo);
+  const image=photo && <img key={photo} className="vePhoto" src={photo} alt="" loading="lazy"
+    referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;setFailed(true)}}/>;
+  if(!live || (!live.rating && !live.price && !live.photo)) return image || null;
+  return <div className="veLink veListing">
+    <a href={product.url} target="_blank" rel="sponsored noopener noreferrer" aria-label={"View "+product.name+" on Amazon"}>
+      {image}
+      {live.rating && <span>★ {live.rating} / 5 on Amazon</span>}
+      {live.price && <strong>${live.price.toFixed(2)}</strong>}
+    </a>
+    {live.price && <details><summary>Price as of {new Date(live.asOf).toLocaleString()}</summary>
+      <small>Product prices and availability are accurate as of the date/time indicated and are subject to change. Any price and availability information displayed on Amazon.com at the time of purchase will apply to the purchase of this product.</small>
+    </details>}
+  </div>;
+}
+
 function Catalog({user}) {
   const [guide,setGuide]=useState(null);
   const [data,setData]=useState(null);
@@ -194,8 +219,7 @@ function Catalog({user}) {
           </header>
           <div className="veItems">{items.map(product=>
           <article key={product.id}>
-          {!reviewing && product.photo && <img key={product.photo} className="vePhoto" src={product.photo}
-            alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true}}/>}
+          {!reviewing && <Listing key={data.listings?.[product.id]?.asOf || product.photo} product={product} listing={data.listings?.[product.id]}/>}
           <header>{!reviewing && product.source==="Guide"
             ? <button className="veSource veOpen" onClick={()=>setGuide(product)} aria-label={"Open buying guide for "+product.name}>Buying guide →</button>
             : <span className="veSource">{reviewing?"Pending":labels[product.source]}</span>}</header>

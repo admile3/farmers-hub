@@ -38,6 +38,11 @@ export function amazonLink(url) {
 
 export const storeTag="marketvendort-20";
 
+export function amazonAsin(link) {
+  return ["amazon.com","www.amazon.com","m.amazon.com"].includes(link.hostname)
+    && /^\/(?:[^/]+\/)?(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})(?:\/|$)/i.exec(link.pathname)?.[1].toUpperCase();
+}
+
 // Used both for the editor preview and the server's publication decision.
 export function amazonPreview(value) {
   if(!value) return null;
@@ -51,8 +56,7 @@ export function amazonPreview(value) {
       ? "Your Amazon tracking ID is already present."
       : "Existing tag preserved. Check that it belongs to you before publishing."};
   }
-  const direct=["amazon.com","www.amazon.com","m.amazon.com"].includes(link.hostname)
-    && /^\/(?:[^/]+\/)?(?:dp|gp\/product|gp\/aw\/d)\/[A-Z0-9]{10}(?:\/|$)/i.test(link.pathname);
+  const direct=amazonAsin(link);
   if(!direct) return {url,tagged:false,message:"Tracking unverified. Paste a full Amazon.com product URL to add your ID, or mark a verified affiliate link manually."};
   link.searchParams.append("tag",storeTag);
   return {url:link.href,tagged:true,message:"Your Amazon tracking ID will be added automatically."};

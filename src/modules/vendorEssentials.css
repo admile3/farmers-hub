@@ -56,3 +56,6 @@
 .vendorEssentials .veItems footer {gap:6px}
 .vendorEssentials .vePreview {min-width:0;overflow-wrap:anywhere}
 .vendorEssentials .vePreview output {display:block;font-size:13px;margin-top:6px;user-select:all}
+.vendorEssentials .veListing {margin-top:0}
+.vendorEssentials .veListing a {display:grid;justify-items:start;gap:6px}
+.vendorEssentials .veListing summary {cursor:pointer;font-size:13px}

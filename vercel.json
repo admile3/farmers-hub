@@ -1,6 +1,6 @@
 {
   "functions": {
-    "api/support.js": { "includeFiles": "{server/essentials.js,src/lib/essentials.js}" }
+    "api/support.js": { "includeFiles": "{server/amazonListings.js,server/essentials.js,src/lib/essentials.js}" }
   },
   "rewrites": [
     {
