@@ -100,7 +100,7 @@ export default function Business({AppShell,SignIn}) {
       <small>Market Vendor Toolkit {d && " · Updated "+stamp(d.asOf,{dateStyle:"medium",timeStyle:"short"})+" ET"}</small></div>
       <button className="secondaryButton" disabled={busy} onClick={()=>setRefresh(r=>r+1)}><RefreshCw size={16}/> {busy?"Loading…":"Refresh"}</button>
     </header>
-    <BusinessActions data={d}/>
+    <BusinessActions data={d} onReply={()=>setRefresh(r=>r+1)}/>
     {error && <p role="alert">{error}</p>}
     <BusinessUsers key={user.uid} user={user} directory={d?.directory} preview={d?.preview} refresh={()=>setRefresh(r=>r+1)}/>
     {d && <Report data={d}/>}

@@ -26,7 +26,13 @@ const topics = [
 
 import "./support.css";
 const Center = createContext(null);
-const states = ["Submitted", "In progress", "Awaiting reply", "Resolved"];
+import {states,statusLabel,statusTone,inboxOrder} from "../lib/supportStatus.js";
+
+function Status({item}) {
+  return item.status && <span className="supportStatus" data-tone={statusTone(item.status,item.mine)}>
+    {statusLabel(item.status,item.mine)}
+  </span>;
+}
 const brand = "Market Vendor Toolkit Support";
 const date = (t) => new Date(t).toLocaleString();
 const contact = "marketvendortoolkit@gmail.com";
@@ -164,6 +170,7 @@ export function SupportCenter({ user, children, previewDays, Link }) {
     [offline, fail] = useState(false),
     [busy, wait] = useState(false),
     [receipt, setReceipt] = useState("");
+  const [replyRevision,setReplyRevision]=useState(0);
   const [audience, setAudience] = useState("");
   const [review, setReview] = useState(false);
   const dialog = useRef(null),
@@ -183,8 +190,7 @@ export function SupportCenter({ user, children, previewDays, Link }) {
         (!filter || i.topic === filter) &&
         (!state || i.status === state),
   );
-  if (page === "My Support Requests")
-    listing.sort((a, b) => Number(b.unread) - Number(a.unread));
+  if (inbox || page === "My Support Requests") listing.sort(inboxOrder);
   async function api(body, path = "") {
     const response = await fetch("/api/support" + path, {
       method: body ? "POST" : "GET",
@@ -303,7 +309,7 @@ export function SupportCenter({ user, children, previewDays, Link }) {
   const close = () => dialog.current.close();
   return (
     <Center.Provider
-      value={{ items, count, notice, open, supportCount: updates.length }}
+      value={{ items, count, notice, open, replyRevision, supportCount: updates.length }}
     >
       {children}
       {!page && (
@@ -357,7 +363,7 @@ export function SupportCenter({ user, children, previewDays, Link }) {
                   ← Back to {page}
                 </button>
                 <p>
-                  {detail.topic} {detail.status && " · " + detail.status}
+                  {detail.topic} <Status item={detail}/>
                 </p>
                 <div className="mvtThread">
                   {[
@@ -373,7 +379,7 @@ export function SupportCenter({ user, children, previewDays, Link }) {
                         {m.support ? brand : detail.mine ? "You" : detail.email}
                       </strong>
                       <small>
-                        {date(m.time)} {m.status && " · " + m.status}
+                        {date(m.time)} {m.status && " · " + statusLabel(m.status,detail.mine)}
                       </small>
                       <p>{m.text || "Status updated"}</p>
                     </article>
@@ -394,6 +400,7 @@ export function SupportCenter({ user, children, previewDays, Link }) {
                           version: detail.version,
                           ...data,
                         });
+                        if(!detail.mine) setReplyRevision(n=>n+1);
                         await view(detail);
                       });
                     }}
@@ -410,7 +417,7 @@ export function SupportCenter({ user, children, previewDays, Link }) {
                           }
                         >
                           {states.map((s) => (
-                            <option key={s}>{s}</option>
+                            <option key={s} value={s}>{statusLabel(s,detail.mine)}</option>
                           ))}
                         </select>
                       </label>
@@ -591,7 +598,7 @@ export function SupportCenter({ user, children, previewDays, Link }) {
                     >
                       <option value="">All statuses</option>
                       {states.map((s) => (
-                        <option key={s}>{s}</option>
+                        <option key={s} value={s}>{statusLabel(s,!inbox)}</option>
                       ))}
                     </select>
                   </div>
@@ -626,7 +633,7 @@ export function SupportCenter({ user, children, previewDays, Link }) {
                     <small>
                       {i.unread && <b>Unread · </b>}
                       {i.topic}
-                      {i.status && " · " + i.status}
+                      <Status item={i}/>
                     </small>
                     <strong>{i.subject}</strong>
                     <small>{date(i.time)}</small>
@@ -651,11 +658,23 @@ export function SupportCenter({ user, children, previewDays, Link }) {
   );
 }
 
-export function BusinessActions({data}) {
-  const {open}=useContext(Center);
+export function BusinessActions({data,onReply}) {
+  const {open,replyRevision}=useContext(Center);
+  const last=useRef(replyRevision);
+  useEffect(()=>{
+    if(last.current!==replyRevision) {
+      last.current=replyRevision;
+      onReply?.();
+    }
+  },[replyRevision,onReply]);
   return <section className="bizActions">
     <div><strong>Support &amp; announcements</strong>
-      <small>{data ? data.support+" open requests · "+data.waiting+" awaiting reply" : "Manage customer messages"}</small>
+      {data ? <div className="supportCounts">
+        <span className="supportStatus" data-tone="action">Needs your reply · {data.unanswered}</span>
+        <span className="supportStatus" data-tone="waiting">Waiting on user · {data.waiting}</span>
+        <span className="supportStatus" data-tone="progress">In progress · {data.inProgress}</span>
+        <span className="supportStatus" data-tone="resolved">Resolved · {data.resolved}</span>
+      </div> : <small>Manage customer messages</small>}
     </div>
     <button className="secondaryButton" onClick={()=>open("Support inbox")}><Inbox size={16}/>Support inbox</button>
     <button className="primaryButton" onClick={()=>open("Publish announcement")}><Megaphone size={16}/>Publish announcement</button>

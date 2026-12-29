@@ -1,3 +1,4 @@
+import {statusLabel} from "../lib/supportStatus.js";
 import {useEffect,useRef,useState} from "react";
 import {X} from "lucide-react";
 
@@ -68,7 +69,7 @@ export default function UserMessages({user,recipient,preview,refresh,close}) {
       if(!result.ok) throw Error("Delivery unconfirmed. Check the support inbox.");
       const id=thread?.id || result.id;
       setNotice("Message sent.");setText("");setSubject("");refresh();
-      setThreads(rows=>[{id,subject:thread?.subject || subject,time:Date.now()},...rows.filter(row=>row.id!==id)]);
+      setThreads(rows=>[{id,subject:thread?.subject || subject,status:"Awaiting reply",time:Date.now()},...rows.filter(row=>row.id!==id)]);
       setThread(null);
       try {await load(id)} catch {setError("Reopen the conversation to see the latest message.")}
     } catch(e){setError(e.message)}
@@ -85,14 +86,15 @@ export default function UserMessages({user,recipient,preview,refresh,close}) {
     {threads.length>0 && <label>Conversation
       <select value={thread?.id || ""} disabled={busy} onChange={e=>choose(e.target.value)}>
         <option value="">New message</option>
-        {threads.map(t=><option key={t.id} value={t.id}>{t.subject} · {when(t.time)}</option>)}
+        {threads.map(t=><option key={t.id} value={t.id}>{t.subject} · {statusLabel(t.status)} · {when(t.time)}</option>)}
       </select>
     </label>}
+    {thread && <strong>{statusLabel(thread.status)}</strong>}
     {thread && <div className="userHistory" ref={history} tabIndex={0} aria-label="Conversation history">
       {[{text:thread.description,time:thread.time,support:thread.fromSupport},...thread.messages].map((m,i)=>
         <div key={i} className={m.support?"staff":""}>
           <small>{m.support?"Support":recipient.name || recipient.email} · {when(m.time)}</small>
-          <p>{m.text || m.status}</p>
+          <p>{m.text || statusLabel(m.status)}</p>
         </div>)}
     </div>}
     <form onSubmit={send}>

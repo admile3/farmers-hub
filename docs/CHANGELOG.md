@@ -4,6 +4,10 @@
 
 This is a branch snapshot at the first documentation update. Confirm live deployments in Vercel.
 
+## Preview · Support
+
+- Business Overview separates conversations that need your reply from those waiting on a user, in progress or resolved. Both inboxes prioritize replies owed by the viewer and distinguish unread messages. Existing thread data is unchanged.
+
 ## Production · Business overview
 - Moved conversations into an envelope popup on each eligible user row. Kept signup and trial end dates and removed the duplicate trial start field.
 

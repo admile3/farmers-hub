@@ -198,3 +198,10 @@
     display: none;
   }
 }
+.supportCounts {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.supportStatus {display:inline-block;margin-inline-start:6px;border-radius:16px;padding:4px 9px;font-size:13px;line-height:1.35;font-weight:700}
+.supportCounts .supportStatus {margin:0}
+.supportStatus[data-tone="action"] {background:#fce8e5;color:#942e23}
+.supportStatus[data-tone="waiting"] {background:#e7f1ff;color:#204e83}
+.supportStatus[data-tone="progress"] {background:#fff0cd;color:#754909}
+.supportStatus[data-tone="resolved"] {background:#e5f2e6;color:#235c35}

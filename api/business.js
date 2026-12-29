@@ -1,3 +1,4 @@
+import {supportTotals} from "../src/lib/supportStatus.js";
 import { manageTester,TesterError } from "../server/testers.js";
 import { activityReport } from "../server/businessActivity.js";
 import { getAuth } from "firebase-admin/auth";
@@ -31,12 +32,12 @@ export default async function handler(req,res) {
     const key=process.env.STRIPE_SECRET_KEY;
     const [accounts,tickets,signals]=await Promise.all([
       loadAccounts(getAuth(app),db),
-      db.collection("supportRequests").select("status","uid","bySupport").get(),
+      db.collection("supportRequests").select("status","uid").get(),
       key && Object.values(prices).every(Boolean) ?
         billingSignals(new Stripe(key,{timeout:4500,maxNetworkRetries:0}),now,prices).catch(()=>null) : null
     ]);
-    const previewThreads=process.env.VERCEL_ENV!=="production" ? (await db.collection("previewDirectMessages").select("status","uid","bySupport").get()).docs : [];
-    const open=[...tickets.docs,...previewThreads].filter(d=>d.get("uid")!==identity.uid && d.get("status")!=="Resolved");
+    const previewThreads=process.env.VERCEL_ENV!=="production" ? (await db.collection("previewDirectMessages").select("status","uid").get()).docs : [];
+    const requests=[...tickets.docs,...previewThreads].filter(d=>d.get("uid")!==identity.uid);
     const directory=accounts.slice().sort((a,b)=>b.created-a.created).map(a=>a.tester).filter(Boolean);
     const customers=accounts.filter(a=>!a.profile?.testerGrant);
     const summary=businessSummary(customers,now);
@@ -46,8 +47,7 @@ export default async function handler(req,res) {
     const ended=signals?.ended ?? null;
     return res.status(200).json({...summary,directory,...activity,points,
       billing:signals && {scheduled:signals.scheduled,overdue:signals.overdue,recent:signals.recent},
-      unanswered:open.filter(d=>!d.get("bySupport")).length,
-      support:open.length,waiting:open.filter(d=>d.get("status")==="Awaiting reply").length,
+      ...supportTotals(requests.map(d=>d.get("status"))),
       ended:ended && {count:ended.length,recent:ended.slice(0,5)},
       preview:process.env.VERCEL_ENV!=="production",testBilling:key?.includes("_test_")||false});
   } catch (error) {

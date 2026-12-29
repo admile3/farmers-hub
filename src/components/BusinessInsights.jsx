@@ -9,7 +9,7 @@ export default function BusinessInsights({data:d,mrr,subs}){
   return <>
     <section>
       <h2>Needs attention</h2>
-      <div className="bizRow"><strong>Waiting on support</strong><span>{d.unanswered}</span></div>
+      <div className="bizRow"><strong>Needs your reply</strong><span>{d.unanswered}</span></div>
       <div className="bizRow"><strong>Highly engaged trials ending within 72 hours</strong><a href="#trial-health">{h.ending} · Review</a></div>
       {b ? <>
         <div className="bizRow"><strong>Past due or unpaid</strong><span>{b.overdue}</span></div>
