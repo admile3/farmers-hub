@@ -33,3 +33,9 @@
   .vendorEssentials .veSearch {flex-basis:100%}
   .vendorEssentials .veRow strong {flex-basis:100%}
 }
+.vendorEssentials article {position:relative}
+.vendorEssentials .veOpen {border:1px solid #e0ba79;cursor:pointer}
+.vendorEssentials .veOpen::after {content:"";position:absolute;inset:0;border-radius:18px}
+.vendorEssentials article:has(.veOpen:hover,.veOpen:focus-visible) {outline:2px solid #356342}
+.vendorEssentials article :is(footer,.veLink) {position:relative;z-index:1}
+.vendorEssentials dialog .veCheck {overflow-wrap:anywhere}

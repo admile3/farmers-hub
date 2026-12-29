@@ -14,8 +14,35 @@ async function request(user,body) {
     body:body?JSON.stringify(body):undefined
   });
   const data=await result.json().catch(()=>null);
+  if(!body && (!result.ok || !data?.catalog)) throw Object.assign(new Error(),{status:result.status});
   if(!result.ok || !data) throw new Error(data?.error || "Could not reach Vendor Essentials. Try again.");
   return data;
+}
+
+const starterChecks = {
+  "Canopy weights": ["Confirm required weight per leg with the organizer.", "Verify straps and anchors fit your frame.", "Try lifting one weight into your vehicle."],
+  "Thermal label printer": ["Measure the widest label and compare it with printable width.", "Check roll cost and driver support for your device.", "Scan a printed barcode after handling or refrigeration."],
+  "Digital bench scale": ["Weigh your empty mixing bowl and add your largest batch.", "Check that the display stays visible under the bowl.", "Verify accuracy at your smallest ingredient weight."],
+  "Portable power bank": ["Check the model and serial number for recalls.", "Match charging cables and output to your devices.", "Run a full market-day test with the reader and phone."],
+  "Folding cart": ["Measure your narrowest doorway and trunk opening.", "Compare rated capacity with your loaded bins.", "Test turning and braking on the terrain at your market."],
+  "Reusable price signs": ["Test readability from across the aisle.", "Check for glare and wind stability outdoors.", "Try wiping off yesterday’s ink before buying a set."]
+};
+
+function Guide({product,close}) {
+  const dialog=useRef(null);
+  useEffect(()=>{dialog.current.showModal()},[]);
+  const checks=Object.hasOwn(starterChecks,product.name) && initialCatalog().products.some(p=>p.id===product.id && p.name===product.name && p.notes===product.notes)
+    ? starterChecks[product.name] : product.notes.split(/\n+/).filter(Boolean);
+  return <dialog ref={dialog} aria-labelledby="guideTitle" onClose={close}>
+    <form method="dialog">
+      <header><span className="eyebrow">{product.category}</span><button aria-label="Close guide"><X/></button></header>
+      <h2 id="guideTitle">{product.name}</h2>
+      <strong>Buying checklist</strong>
+      {checks.map((text,i)=><label className="veCheck" key={i}><input type="checkbox"/>{text}</label>)}
+      {product.disclosure && <p>{product.disclosure}</p>}
+      <button className="primaryButton">Done</button>
+    </form>
+  </dialog>
 }
 
 function Editor({draft,categories,close,save,saving,error}) {
@@ -64,6 +91,7 @@ export default function VendorEssentials() {
 }
 
 function Catalog({user}) {
+  const [guide,setGuide]=useState(null);
   const [data,setData]=useState(null);
   const [query,setQuery]=useState("");
   const [filter,setFilter]=useState("");
@@ -76,7 +104,7 @@ function Catalog({user}) {
   const [reload,setReload]=useState(0);
   useEffect(()=>{
     let live=true;
-    request(user).then(value=>{if(live)setData(value)}).catch(()=>{if(live)setData({offline:true,catalog:initialCatalog()})});
+    request(user).then(value=>{if(live)setData(value)}).catch(err=>{if(live)setData({status:err.status,offline:true,catalog:initialCatalog()})});
     return ()=>{live=false};
   },[user,reload]);
   const open=(action,values={})=>{setNotice("");setError("");setDraft({source:"Guide",category:filter,...values,action})};
@@ -104,7 +132,7 @@ function Catalog({user}) {
         <p>Find supplies for your workspace, your booth and the trip in between.</p></div>
       {!offline && <button className="primaryButton" onClick={()=>open("submit")}><Plus size={17}/> Suggest a product</button>}
     </section>
-    {offline && <p role="alert">Showing starter guides. Saved recommendations are unavailable. <button className="secondaryButton" onClick={()=>setReload(n=>n+1)}>Retry</button></p>}
+    {offline && <p role="alert">Starter guides still open. Saved items and admin tools are unavailable. {data.status===401?"Sign in again.":data.status?"Catalog request failed ("+data.status+").":"Check your connection."} <button className="secondaryButton" onClick={()=>setReload(n=>n+1)}>Retry</button></p>}
     {notice && <p role="status" className="veNotice">{notice}</p>}
     {admin && data.preview && <small>Preview catalog · Changes here stay separate from production.</small>}
     {admin && <div className="veTools">
@@ -128,7 +156,9 @@ function Catalog({user}) {
       <div className="veCards">{results.map(product=>{
         const Icon=Object.hasOwn(icons,product.category)?icons[product.category]:ShoppingBag;
         return <article className="workspacePanel" key={product.id}>
-          <header><span className="veIcon"><Icon size={21}/></span><span className="veSource">{reviewing?"Pending":labels[product.source]}</span></header>
+          <header><span className="veIcon"><Icon size={21}/></span>{!reviewing && product.source==="Guide"
+            ? <button className="veSource veOpen" onClick={()=>setGuide(product)} aria-label={"Open buying guide for "+product.name}>Buying guide →</button>
+            : <span className="veSource">{reviewing?"Pending":labels[product.source]}</span>}</header>
           <p className="eyebrow">{product.category}</p>
           <h2>{product.name}</h2><p>{product.notes}</p>
           {product.disclosure && <p><strong>Disclosure</strong> · {product.disclosure}</p>}
@@ -147,6 +177,7 @@ function Catalog({user}) {
       {!results.length && <section className="workspacePanel"><h2>{reviewing?"All caught up":"No matching recommendations"}</h2>
         {!reviewing && <button className="secondaryButton" onClick={reset}>Clear filters</button>}</section>}
     </>}
+    {guide && <Guide product={guide} close={()=>setGuide(null)}/>}
     {draft && <Editor draft={draft} categories={catalog.categories} close={()=>setDraft(null)} save={save} saving={saving} error={error}/>}
   </div>;
 }
