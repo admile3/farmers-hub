@@ -49,6 +49,7 @@
 .biz .testerBody{padding:0 18px 16px}
 .biz .testerList {max-height:68vh}
 .biz .userRecord {border-top:1px solid #dbe5d7;padding:0 3px 6px}
+.biz .userRecord > .bizRow {border-bottom:0}
 .biz .userRecord > summary {display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 0;list-style:none}
 .biz .userRecord > summary::before {content:"›";font-size:22px}
 .biz .userRecord[open] > summary::before {transform:rotate(90deg)}
