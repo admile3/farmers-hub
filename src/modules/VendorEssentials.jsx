@@ -151,7 +151,7 @@ function Catalog({user}) {
           <select aria-label="Category" value={filter} onChange={e=>setFilter(e.target.value)}><option value="">All categories</option>{catalog.categories.map(c=><option key={c}>{c}</option>)}</select>
           <select aria-label="Source" value={source} onChange={e=>setSource(e.target.value)}><option value="">All sources</option>{sources.map(s=><option key={s} value={s}>{labels[s]}</option>)}</select>
         </div>
-        {catalog.products.some(p=>p.affiliate) && <p className="veNotice">We may earn a commission from marked links.{catalog.products.some(p=>p.affiliate && amazonLink(p.url)) && " As an Amazon Associate I earn from qualifying purchases."}</p>}
+        {catalog.products.some(p=>p.affiliate) && <p className="veNotice">When you shop through our affiliate links, we may earn a small commission at no extra cost to you. Every little bit helps us keep the lights on!{catalog.products.some(p=>p.affiliate && amazonLink(p.url)) && " As an Amazon Associate I earn from qualifying purchases."}</p>}
       </>}
       <div className="veCards">{results.map(product=>{
         const Icon=Object.hasOwn(icons,product.category)?icons[product.category]:ShoppingBag;
@@ -166,7 +166,7 @@ function Catalog({user}) {
             <button className="secondaryButton" onClick={()=>open("reject",{submissionId:product.id,name:product.name})}>Decline</button>
             <button className="primaryButton" onClick={()=>open("approve",{...product,submissionId:product.id})}>Review</button></footer></>:<>
             {product.url && <div className="veLink">
-              {product.affiliate && <small>We may earn a commission if you buy through this link.</small>}
+              {product.affiliate && <small>We may earn a commission if you buy through this affiliate link, at no extra cost to you.</small>}
               <a href={product.url} target="_blank" rel={product.affiliate?"sponsored noopener noreferrer":"noopener noreferrer"}>View at {new URL(product.url).hostname} <ArrowUpRight size={16}/></a>
             </div>}
             {admin && <footer><button className="secondaryButton" onClick={()=>open("product",product)}>Edit</button>
