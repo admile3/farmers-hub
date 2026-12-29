@@ -54,3 +54,5 @@
 .vePhoto {width:100%;height:clamp(145px,22cqw,225px);object-fit:contain;border-radius:12px;background:white}
 .vePhoto[hidden] {display:none}
 .vendorEssentials .veItems footer {gap:6px}
+.vendorEssentials .vePreview {min-width:0;overflow-wrap:anywhere}
+.vendorEssentials .vePreview output {display:block;font-size:13px;margin-top:6px;user-select:all}

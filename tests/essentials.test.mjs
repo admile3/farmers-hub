@@ -8,7 +8,7 @@ test("direct product links and affiliate disclosures",()=>{
   for(const url of ["http://example.com","javascript:alert(1)","https://admin@example.com","data:text/plain,hi"])
     assert.throws(()=>productLink(url));
   const tagged={...sample,url:"https://www.amazon.com/dp/EXAMPLE?tag=example"};
-  assert.throws(()=>productFields(tagged,initialCatalog()));
+  assert.equal(productFields(tagged,initialCatalog()).affiliate,true);
   assert.throws(()=>productFields({...tagged,affiliate:true},initialCatalog(),true));
   assert.equal(productFields({...tagged,affiliate:true},initialCatalog()).affiliate,true);
 });
@@ -112,4 +112,23 @@ test("only admins can set product photo links",()=>{
   assert.equal(productFields(product,initialCatalog()).photo,product.photo);
   assert.equal(productFields(product,initialCatalog(),true).photo,undefined);
   assert.throws(()=>productFields({...product,photo:"javascript:alert(1)"},initialCatalog()));
+});
+
+test("Amazon tagging runs on publication, preserves tags and skips unrelated links",()=>{
+  const fields=(url,submission=false)=>productFields({...sample,url},initialCatalog(),submission);
+  for(const path of ["dp","Scale/dp","gp/product","gp/aw/d"]) {
+    const url="https://www.amazon.com/"+path+"/B012345678?th=1#reviews";
+    const saved=fields(url);
+    assert.equal(saved.url,url.replace("#","&tag=marketvendort-20#"));
+    assert.equal(saved.affiliate,true);
+    assert.deepEqual(fields(saved.url),saved);
+    assert.equal(fields(url,true).url,url);
+    assert.equal(fields(url,true).affiliate,false);
+  }
+  const existing="https://amazon.com/dp/B012345678?tag=other-20&x=%20";
+  assert.equal(fields(existing).url,existing);
+  for(const url of ["https://a.co/example","https://amzn.to/example","https://www.amazon.com/s?k=table","https://amazon.com.example.org/dp/B012345678","https://amazon.ca/dp/B012345678"]) {
+    assert.equal(fields(url).url,url);
+    assert.equal(fields(url).affiliate,false);
+  }
 });

@@ -13,7 +13,7 @@ Search names and descriptions, filter by category or source and select **Suggest
 - Use **Review** to edit pending text, verify destinations and disclosures and approve or decline each suggestion. Only admins can read the queue. The next pending items load as the first 100 are processed. Approval keeps community attribution. The public card excludes the submitter ID.
 - Use **Categories** to add or rename categories. Renaming moves their cards. Reassign cards before removing a category. If a pending suggestion references an old category, select its replacement during review.
 - Use **Edit** or **Remove** on a card. Changes persist in Firestore without redeployment. Other viewers see updates on reload. A conflicting edit requires refreshing the catalog.
-- For affiliate products, use the approved outbound URL and select **Affiliate link**. Add any other material connection in the disclosure field. Verify the visible commission statement and destination before publication. Avoid shortened links, copied reviews, unlicensed imagery, prices or claims about discounts. No tracking IDs are bundled.
+- When adding, editing or approving a direct US Amazon product, check the link preview. The app adds `marketvendort-20` to supported untagged product URLs and enables disclosure. Existing tags stay intact. Check that they belong to you. Short links do not get tagged automatically. For other affiliate products, verify the final URL and select **Affiliate link**. Add any other material connection in the disclosure field. Verify the visible commission statement and destination before publication. Avoid shortened links, copied reviews, unlicensed imagery, prices or claims about discounts.
 
 ## Storage and checks
 

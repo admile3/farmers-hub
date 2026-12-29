@@ -36,6 +36,28 @@ export function amazonLink(url) {
   return /(^|\.)amazon\.com$|^(amzn\.to|a\.co)$/i.test(new URL(url).hostname);
 }
 
+export const storeTag="marketvendort-20";
+
+// Used both for the editor preview and the server's publication decision.
+export function amazonPreview(value) {
+  if(!value) return null;
+  let url;
+  try {url=productLink(value.trim())} catch {return null}
+  if(!amazonLink(url)) return null;
+  const link=new URL(url);
+  const tags=link.searchParams.getAll("tag");
+  if(tags.length) {
+    return {url,tagged:true,message:tags.length===1 && tags[0]===storeTag
+      ? "Your Amazon tracking ID is already present."
+      : "Existing tag preserved. Check that it belongs to you before publishing."};
+  }
+  const direct=["amazon.com","www.amazon.com","m.amazon.com"].includes(link.hostname)
+    && /^\/(?:[^/]+\/)?(?:dp|gp\/product|gp\/aw\/d)\/[A-Z0-9]{10}(?:\/|$)/i.test(link.pathname);
+  if(!direct) return {url,tagged:false,message:"Tracking unverified. Paste a full Amazon.com product URL to add your ID, or mark a verified affiliate link manually."};
+  link.searchParams.append("tag",storeTag);
+  return {url:link.href,tagged:true,message:"Your Amazon tracking ID will be added automatically."};
+}
+
 export function categoryGroups(products,categories) {
   const groups=new Map(categories.map(category=>[category,[]]));
   for(const product of products) {
@@ -50,18 +72,18 @@ export function productFields(input,catalog,submission=false) {
   const {category}=input;
   check(catalog.categories.includes(category),"Choose an existing category.");
   const name=field(input.name,100), notes=field(input.notes,600);
-  const url=productLink(field(input.url,1000,false));
+  const original=productLink(field(input.url,1000,false));
+  if(submission && original && amazonLink(original)) {
+    check(!new URL(original).searchParams.has("tag"),"Remove the Amazon tag before submitting.");
+  }
+  const preview=submission?null:amazonPreview(original);
+  const url=preview?.url ?? original;
+  check(url.length<=1000,"Use a shorter product URL, such as https://www.amazon.com/dp/ASIN.");
   const disclosure=field(input.disclosure,200,false);
   const source=submission?"Community":input.source;
   check(["Guide","Community","Personally tested"].includes(source),"Choose a recommendation source.");
-  const affiliate=!submission && input.affiliate===true;
+  const affiliate=!submission && (input.affiliate===true || preview?.tagged===true);
   check(!affiliate || url,"An affiliate recommendation needs a link.");
-  if(url) {
-    const link=new URL(url);
-    const amazon=amazonLink(url);
-    const tagged=amazon && link.searchParams.has("tag");
-    check(!tagged || affiliate,"Remove the Amazon tag or mark this as an affiliate link.");
-  }
   const fields={name,category,notes,url,source,affiliate,disclosure};
   if(!submission && input.photo!==undefined) {
     const photo=field(input.photo,1000,false);

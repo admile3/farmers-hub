@@ -1,7 +1,7 @@
 import {useEffect,useState,useRef} from "react";
 import {ArrowUpRight,ShoppingBag,Printer,Scale,BatteryCharging,Truck,Store,Search,Plus,X} from "lucide-react";
 import {useAuth} from "../AuthContext.jsx";
-import {initialCatalog,amazonLink,categoryGroups} from "../lib/essentials.js";
+import {initialCatalog,amazonLink,amazonPreview,categoryGroups} from "../lib/essentials.js";
 import "./vendorEssentials.css";
 
 const icons={"Booth & display":Store,Packaging:Printer,Production:Scale,Checkout:BatteryCharging,Transport:Truck};
@@ -61,6 +61,7 @@ function Editor({draft,categories,close,save,saving,error}) {
   useEffect(()=>{dialog.current.showModal()},[]);
   const {action}=form;
   const submitting=action==="submit", approving=action==="approve";
+  const preview=action==="product" || approving ? amazonPreview(form.url) : null;
   const category=action==="category";
   const remove=["remove","removeCategory","reject"].includes(action);
   const title={submit:"Suggest a product",approve:"Review suggestion",product:form.id?(form.source==="Guide"?"Edit guide":"Edit product"):"Add product or guide",
@@ -91,13 +92,18 @@ function Editor({draft,categories,close,save,saving,error}) {
             <button type="button" className="secondaryButton" onClick={()=>patch({checklist:[...form.checklist,""]})}><Plus size={16}/> Add item</button>
             {!form.checklist.length && <small>Without items, the guide shows its description.</small>}
           </fieldset>}
-          <label>Product link (optional)<input type="url" placeholder="https://" {...field("url")} maxLength={1000}/></label>
+          <label>Product link (optional)<input type="url" placeholder="https://" {...field("url")} onChange={e=>patch({url:e.target.value,affiliate:preview?.tagged ? false : form.affiliate})} maxLength={1000}/></label>
+          {preview && <div className="veNotice vePreview">
+            <strong>Amazon link preview</strong>
+            <p>{preview.message}</p>
+            <output>{preview.url}</output>
+          </div>}
           {!submitting && <label>Product photo URL (optional)
             <input type="url" placeholder="https://" {...field("photo")} maxLength={1000}/>
             <small>Use a direct HTTPS link to a photo you own or have permission to display.</small>
           </label>}
           <label>Connection to the seller (if any)<input {...field("disclosure")} placeholder="For example, a free sample or sponsorship" maxLength={200}/></label>
-          {!submitting && <label className="veCheck"><input type="checkbox" checked={!!form.affiliate} onChange={e=>patch({affiliate:e.target.checked})}/> Affiliate link · show commission disclosure</label>}
+          {!submitting && <label className="veCheck"><input type="checkbox" disabled={!!preview?.tagged} checked={!!preview?.tagged || !!form.affiliate} onChange={e=>patch({affiliate:e.target.checked})}/> Affiliate link · show commission disclosure</label>}
           {form.source==="Personally tested" && <label className="veCheck"><input required type="checkbox" checked={!!form.confirmed} onChange={e=>patch({confirmed:e.target.checked})}/> I have personally used this product.</label>}
         </>}
       </>}
