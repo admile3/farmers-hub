@@ -11,7 +11,7 @@ Implement the public homepage and one complete **For Bakers** page in a reviewab
 
 ## 1. Creative direction
 
-Aim for the feel of a working producer’s recipe book. Give one real product and one useful decision the most space. Use the physical product to draw people in and a legible screen to prove what the software does.
+Aim for the feel of a working producer’s recipe book. Give one real product and one useful decision the most space. Lead with a legible capture of the actual app showing that decision. Photography is optional and requires Adam’s approval.
 
 - Keep the sprout and full wordmark. Retain the site's warm paper (#FFFDF7) and forest ink (#183A2C). Use a deeper green for primary buttons, quiet rules and a restrained wheat accent for decorative details. Keep small text dark on light backgrounds.
 - Use a characterful serif for headlines and a simple sans for controls and body text. Prefer available project fonts, with Georgia and system sans fallbacks. Proposed desktop headline 56–72 px, phone 36–44 px. Body 17–19 px, line height around 1.55, copy width up to 65 characters.
@@ -21,17 +21,19 @@ Aim for the feel of a working producer’s recipe book. Give one real product an
 
 ### Asset plan
 
-| Placement | Image to obtain | Detail that must remain readable |
+Follow the marketing visuals rules in AGENTS.md. Do not generate imagery in Codex, even for review. Exclude the generated loaf and farmstand scenes. Capture the actual app using local fictional data. Report any desired photography separately with subject, placement, dimensions, aspect ratio and phone crop. Continue without it.
+
+| Placement | App capture or approved asset | Detail that must remain readable |
 |---|---|---|
-| Home lead | A small farmstand with bread prominent, preserve jars and seasoning tins sharing the shelf | Show all three product categories at phone width |
-| Home proof | Actual Baking Planner schedule cropped to a few tasks | Product, time and equipment |
-| Baker lead | Sesame loaves cooling beside paper pickup bags | The same loaf style appears throughout |
+| Home lead | Actual Friday schedule in Baking Planner | Task times and shared oven use |
+| Home proof | Actual Preserved Foods and Spice Kitchen previews linked from the farmstand story | Each tool and its purpose at phone width |
+| Baker lead | Actual Baking Planner recipe scaled for the 24-loaf example | Yield and ingredient quantities |
 | Planning | Pantry pull and allergen review, separate frames | Required vs available and the review control |
 | Friday | Production schedule and completion dialog | Task times and both completion choices |
 | Saturday | Order details, stand count or market packing row | Fulfillment type and correct quantities |
-| Beyond bread | A jar of dills or jam and a house seasoning | Distinct links to each tool |
+| Beyond bread | Real app captures of a preserve batch and a seasoning blend | Distinct links to each tool |
 
-Use owned or appropriately licensed photography and genuine screenshots with fictional data. Inspect existing assets before adding files. Use local, read-only fixture rendering for screenshots if supported. Never write sample records to shared Firebase or use personal data. If an image is unavailable, use a polished type-led section with a clearly labeled worked example and a link to the real tool preview. Do not fabricate app screenshots or leave blank placeholders. List missing assets for review. Supply image dimensions, responsive sizes, appropriate alt text and lazy loading below the fold. Keep the first image eager. Allow keyboard-accessible enlargement for detailed screenshots.
+Use genuine screenshots with fictional data. Only use photography supplied or approved by Adam with appropriate usage rights. Inspect existing assets before adding files. Use local, read-only fixture rendering for screenshots if supported. Never write sample records to shared Firebase or use personal data. If an image is unavailable, use a polished type-led section with a clearly labeled worked example and a link to the real tool preview. Do not fabricate app screenshots or leave blank placeholders. List missing assets for review. Supply image dimensions, responsive sizes, appropriate alt text and lazy loading below the fold. Keep the first image eager. Allow keyboard-accessible enlargement for detailed screenshots.
 
 ## 2. Milestone one | Public homepage and shared navigation
 
