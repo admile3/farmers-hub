@@ -84,6 +84,8 @@
 @media(prefers-reduced-motion:reduce){.bakeNext.due{animation:none;background:#a12b24}.bakeOptions>button svg{transition:none}}
 .bakeNext .button-row{margin-top:8px}
 .bakingPlanner .bakeNext .primaryButton{background:#ffd082;color:#172315;min-height:48px;padding-inline:26px}
+.bakingPlanner .bakeDay .bakeSaved{font-size:.88rem;color:#536350;margin-bottom:-8px}
+.bakingPlanner .bakeDay .notice a{color:#345934;font-weight:700}
 .bakeHeat{display:flex;gap:8px;align-items:center}
 .bakeRising>div{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:10px 0;border-bottom:1px solid #eceee6}
 .bakeRising small{display:block;color:#536350}

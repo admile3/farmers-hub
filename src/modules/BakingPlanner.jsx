@@ -317,6 +317,8 @@ export default function BakingPlanner({ preview = false }) {
   const [bakeProgress, setBakeProgress] = useState(null);
   const [bakeProgressError, setBakeProgressError] = useState("");
   const progressSave = React.useRef(Promise.resolve());
+  const progressCount = React.useRef(0);
+  const [progressStatus, setProgressStatus] = useState("");
   const [productionItems, setProductionItems] = useState(preview ? [
     {recipeId:"bread-0", quantity:12}, {recipeId:"bread-1", quantity:6}
   ] : []);
@@ -418,7 +420,11 @@ export default function BakingPlanner({ preview = false }) {
           if (data.settings) setSettings({ ...defaultSettings, ...data.settings });
           if (data.env) setEnv(data.env);
           setProductionDate(data.productionDate || "");
-          setBakeProgress(data.bakeDayProgress?.tasks?.length ? data.bakeDayProgress : null);
+          if (data.bakeDayProgress?.tasks?.length) {
+            // Come back to the bake after a refresh or on another device.
+            setBakeProgress(data.bakeDayProgress);
+            setActiveTab("day");
+          } else setBakeProgress(null);
           if (Array.isArray(data.productionItems)) {
             setProductionItems(data.productionItems);
           } else {
@@ -493,10 +499,15 @@ export default function BakingPlanner({ preview = false }) {
     setBakeProgressError("");
     if (preview || !user) return;
     const ref = doc(db, "users", user.uid, "bakingPlanner", "main");
+    const count = ++progressCount.current;
+    setProgressStatus("Saving…");
     progressSave.current = progressSave.current.then(() =>
       setDoc(ref, { bakeDayProgress: next ? JSON.parse(JSON.stringify(next)) : null }, { mergeFields: ["bakeDayProgress"] })
-    ).catch(error => {
+    ).then(() => {
+      if (count === progressCount.current) setProgressStatus("Progress saved");
+    }).catch(error => {
       console.error(error);
+      setProgressStatus("Not saved");
       setBakeProgressError("Your last step didn’t save. Check your connection. You can keep baking on this screen.");
     });
   }
@@ -1995,8 +2006,8 @@ export default function BakingPlanner({ preview = false }) {
           <StatCard icon={BookOpen} label="Recipes" value={recipes.length} sub="in library" accent="sourdough" />
           <StatCard icon={Package} label="Pantry" value={pantryItems.length} sub="ingredients" accent="market" />
           <StatCard icon={ChefHat} label="Bake Plan" value={totals.units} sub="units planned" accent="pricing" />
-          <StatCard icon={Clock} label="Start baking" value={bakeDay.start === null ? "Not planned" : minutesToClock(bakeDay.start)}
-            sub={bakeDay.start === null ? "add products to Bake Plan" : dayLabel(bakeDate, bakeDay.start)} accent="grant" />
+          <StatCard icon={Clock} label="Start baking" value={bakeDay.start === null ? "Not set" : minutesToClock(bakeDay.start).replace(" ", "\u00a0")}
+            sub={bakeDay.start === null ? "add to Bake Plan" : dayLabel(bakeDate, bakeDay.start).replace(/^(\w{3})\w*/, "$1")} accent="grant" />
         </section>
 
         <div className="bakeTools">
@@ -2239,6 +2250,7 @@ export default function BakingPlanner({ preview = false }) {
           onDate={value => { markBakingDirty(); setProductionDate(value); }}
           onSettings={next => { markBakingDirty(); setSettings(previous => ({ ...previous, bakeDay: next })); }}
           onEditItems={() => switchTab("planner")} progress={bakeProgress} onProgress={saveBakeProgress} saveError={bakeProgressError}
+          sample={preview} saveStatus={progressStatus}
           onFinish={() => { switchTab("sheet"); openProductionCompletionModal(); }} />}
 
         {activeTab === "recipes" && (

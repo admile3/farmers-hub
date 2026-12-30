@@ -174,7 +174,7 @@ function beginDueStep(progress) {
   return { ...progress, startedAt: { ...progress.startedAt, [next.id]: Date.now() } };
 }
 
-function LiveBake({ progress, onProgress, onFinish, onStartNow, saveError }) {
+function LiveBake({ progress, onProgress, onFinish, onStartNow, saveError, sample, saveStatus }) {
   const { date, tasks: planned } = progress;
   const [clock, setClock] = useState(Date.now);
   const [sound, setSound] = useState(false);
@@ -255,6 +255,9 @@ function LiveBake({ progress, onProgress, onFinish, onStartNow, saveError }) {
 
   return <div className="bakeLive">
     {saveError && <p role="alert" className="notice warning-box">{saveError}</p>}
+    {sample ? <p className="notice warning-box"><strong>This is a practice bake.</strong> Refreshing or leaving the page clears it.
+      To save your progress, sign in and <a href="/baking-planner">open your own planner</a>.</p>
+      : <p className="bakeSaved">{saveStatus || "Progress saved"}</p>}
     {early && <div className="bakeChoice">
       <h3>You don’t need to start yet</h3>
       <p>This bake begins {dayLabel(date, next.start)} at {at(next.start)}. You can leave this page and come back.</p>
@@ -356,7 +359,7 @@ function Options({ icon: Icon, title, value, defaultOpen, children }) {
   </section>;
 }
 
-export default function BakeDay({ plans, plan, settings, date, onDate, onSettings, onEditItems, progress, onProgress, onFinish, saveError }) {
+export default function BakeDay({ plans, plan, settings, date, onDate, onSettings, onEditItems, progress, onProgress, onFinish, saveError, sample, saveStatus }) {
   const opt = bakeDaySettings(settings);
   const change = patch => onSettings({ ...opt, ...patch });
   const chillable = plans.filter(canChill);
@@ -374,7 +377,7 @@ export default function BakeDay({ plans, plan, settings, date, onDate, onSetting
   if (progress) return <div className="card panel bakeDay"><div className="section-head"><div><h2>Bake day in progress</h2>
     <p>Check off each step. If you’re early or late, the rest of the day moves with you.</p></div></div>
     <LiveBake progress={progress} onProgress={onProgress} onFinish={onFinish}
-      onStartNow={plans.length ? () => begin(startNow(plans, settings)) : null} saveError={saveError} /></div>;
+      onStartNow={plans.length ? () => begin(startNow(plans, settings)) : null} saveError={saveError} sample={sample} saveStatus={saveStatus} /></div>;
 
   if (!plans.length) return <div className="card panel bakeDay"><h2>Plan your bake day</h2>
     <p>Choose what you’re baking first. Then we’ll work out when to start each dough.</p>
