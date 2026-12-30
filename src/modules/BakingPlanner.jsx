@@ -12,15 +12,17 @@ import {
   getInventoryStatus, formatSmartWeight, formatPullWeight, formatCompactPackagePull,
   buildIngredientPullRow, calculatePlanIngredientCost, round, formatNumber,
   formatGrams, formatWeight, getRecipeIngredientMode, formatIngredientCompanion,
-  minutesToLabel, minutesToClock, addMinutesToTime, getTodayISODate,
+  minutesToLabel, minutesToClock, getTodayISODate,
   formatDisplayDate, getBakingProductName, getBakingProductUnit, getBakingProductCategory,
-  getBakingProductId, resourceLabel, normalizeRecipe, calculateRecipePlan, convertIngredientMode,
-  buildProductionSchedule, buildPlanCostRows
+  getBakingProductId, normalizeRecipe, calculateRecipePlan, convertIngredientMode,
+  buildPlanCostRows
 } from "../lib/bakingCalculations.mjs";
+import BakeDay, {BakeSteps} from "../components/BakeDay.jsx";
+import {planBakeDay,dayLabel} from "../lib/bakeDay.mjs";
 import Walkthrough, { useWalkthrough } from "../components/Walkthrough.jsx";
 import { guideForMode, bakingStep } from "../lib/bakingWalkthrough.js";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Plus,
@@ -282,7 +284,7 @@ function sampleRecipes() {
     preBakeUnitWeight: [850, 750, 600][i], bakeLossPct: 12,
     flourTypes: i === 1 ? [{name:"Bread Flour", pct:70}, {name:"Whole Wheat Flour", pct:30}] : [{name:"Bread Flour", pct:100}],
     ingredientMode: "percentage", hydrationPct: [72, 76, 80][i], starterPct: 20,
-    saltPct: 2, starterHydrationPct: 100, ovenCapacityUnits: 6, batchMaxDoughG: 7000,
+    saltPct: 2, starterHydrationPct: 100, ovenCapacityUnits: 12, batchMaxDoughG: 12000,
     otherIngredients: [], process: { mixMin: 10, bulkMin: 240, foldCount: 3, foldIntervalMin: 30,
       foldDurationMin: 5, divideAndPreshapeMin: 10, benchRestMin: 20, finalShapeMin: 10,
       finalProofMin: 90, bakeTempF: 450, bakeMin: 35, coolMin: 60 }
@@ -307,9 +309,16 @@ export default function BakingPlanner({ preview = false }) {
   const [storedRecipes, setRecipes] = useState(preview ? sampleRecipes : []);
   const [settings, setSettings] = useState(preview ? { ...defaultSettings, bakingPlannerMode: "advanced" } : defaultSettings);
   const [env, setEnv] = useState({ tempF: 74, humidityPct: 52 });
-  const [productionDate, setProductionDate] = useState(preview ? getTodayISODate : "");
+  const [productionDate, setProductionDate] = useState(preview ? () => {
+    const next = new Date();
+    next.setDate(next.getDate() + 2);
+    return [next.getFullYear(), String(next.getMonth() + 1).padStart(2, "0"), String(next.getDate()).padStart(2, "0")].join("-");
+  } : "");
+  const [bakeProgress, setBakeProgress] = useState(null);
+  const [bakeProgressError, setBakeProgressError] = useState("");
+  const progressSave = React.useRef(Promise.resolve());
   const [productionItems, setProductionItems] = useState(preview ? [
-    {recipeId:"bread-0", quantity:18}, {recipeId:"bread-1", quantity:6}
+    {recipeId:"bread-0", quantity:12}, {recipeId:"bread-1", quantity:6}
   ] : []);
   const [pantryItems, setPantryItems] = useState(preview ?
     ["Bread Flour", "Whole Wheat Flour", "Salt"].map((name,i) => ({
@@ -409,6 +418,7 @@ export default function BakingPlanner({ preview = false }) {
           if (data.settings) setSettings({ ...defaultSettings, ...data.settings });
           if (data.env) setEnv(data.env);
           setProductionDate(data.productionDate || "");
+          setBakeProgress(data.bakeDayProgress?.tasks?.length ? data.bakeDayProgress : null);
           if (Array.isArray(data.productionItems)) {
             setProductionItems(data.productionItems);
           } else {
@@ -471,9 +481,25 @@ export default function BakingPlanner({ preview = false }) {
       .filter((plan) => plan.quantity > 0);
   }, [productionRecipes, env, settings]);
 
-  const productionSchedule = useMemo(() => {
-    return buildProductionSchedule(plans, settings);
-  }, [plans, settings]);
+  // Fitting several doughs together takes a moment, so let typing finish first.
+  const schedulePlans = useDeferredValue(plans);
+  const scheduleSettings = useDeferredValue(settings);
+  const bakeDay = useMemo(() => planBakeDay(schedulePlans, scheduleSettings), [schedulePlans, scheduleSettings]);
+  const bakeDate = productionDate || getTodayISODate();
+
+  // Checked-off steps save by themselves, apart from recipe and plan edits.
+  function saveBakeProgress(next) {
+    setBakeProgress(next);
+    setBakeProgressError("");
+    if (preview || !user) return;
+    const ref = doc(db, "users", user.uid, "bakingPlanner", "main");
+    progressSave.current = progressSave.current.then(() =>
+      setDoc(ref, { bakeDayProgress: next ? JSON.parse(JSON.stringify(next)) : null }, { mergeFields: ["bakeDayProgress"] })
+    ).catch(error => {
+      console.error(error);
+      setBakeProgressError("Your last step didn’t save. Check your connection. You can keep baking on this screen.");
+    });
+  }
 
   const totals = useMemo(() => {
     const flourMap = {};
@@ -483,7 +509,6 @@ export default function BakingPlanner({ preview = false }) {
     let waterG = 0;
     let saltG = 0;
     let units = 0;
-    let maxProcess = 0;
 
     plans.forEach((plan) => {
       doughWeight += plan.doughWeight;
@@ -491,7 +516,6 @@ export default function BakingPlanner({ preview = false }) {
       waterG += plan.waterG;
       saltG += plan.saltG;
       units += plan.quantity;
-      maxProcess = Math.max(maxProcess, plan.totalProcessMin);
 
       plan.flourBreakdown.forEach((f) => {
         flourMap[f.name] = (flourMap[f.name] || 0) + f.grams;
@@ -508,7 +532,6 @@ export default function BakingPlanner({ preview = false }) {
       waterG,
       saltG,
       units,
-      maxProcess,
       flourMap,
       bufferedStarterG: starterG * (1 + settings.levainBufferPct / 100),
       bufferedFlourMap: Object.fromEntries(
@@ -565,7 +588,6 @@ export default function BakingPlanner({ preview = false }) {
   const warnings = useMemo(() => {
     const list = [];
     const totalOvenLoads = plans.reduce((sum, p) => sum + p.ovenLoads, 0);
-    const maxUnitsAtOnce = plans.filter(p=>!p.tasks || p.finalProofMin>0).reduce((sum, p) => sum + p.quantity, 0);
     const maxBatch = plans.some((p) => p.batchesByMixer > 1);
 
     if (maxBatch) {
@@ -574,15 +596,11 @@ export default function BakingPlanner({ preview = false }) {
       );
     }
 
-    if (maxUnitsAtOnce > settings.proofingCapacityUnits) {
-      list.push(
-        "Planned unit count exceeds saved proofing capacity. Stagger production or add proofing space."
-      );
-    }
+    list.push(...bakeDay.warnings);
 
     if (totalOvenLoads > 6) {
       list.push(
-        "Oven schedule may be long. Consider staggering mix times or reducing same-day variety count."
+        "This bake needs " + totalOvenLoads + " oven loads. Check the start time in Bake Day."
       );
     }
 
@@ -595,7 +613,7 @@ export default function BakingPlanner({ preview = false }) {
     }
 
     return list;
-  }, [plans, settings, env]);
+  }, [plans, settings, env, bakeDay]);
 
   const selectedRecipe =
     recipes.find((r) => r.id === selectedRecipeId) || recipes[0] || null;
@@ -935,7 +953,11 @@ export default function BakingPlanner({ preview = false }) {
     });
 
 
-    return {recipes:normalizedRecipes,settings,env,productionDate,productionItems,pantryItems:normalizedPantryItems};
+    const live=planBakeDay(plans,settings);
+    const bakeStart=live.start===null || !productionDate ? null : {
+      date:new Date(Date.UTC(...productionDate.split("-").map((n,i)=>i===1?n-1:Number(n)))+Math.floor(live.start/1440)*864e5).toISOString().slice(0,10),
+      time:[Math.floor(live.start/60)-Math.floor(live.start/1440)*24,((live.start%60)+60)%60].map(n=>String(n).padStart(2,"0")).join(":")};
+    return {bakeStart,recipes:normalizedRecipes,settings,env,productionDate,productionItems,pantryItems:normalizedPantryItems};
   }
 
   async function persistBake(change) {
@@ -1963,7 +1985,8 @@ export default function BakingPlanner({ preview = false }) {
         />
         <ModuleShortcuts label="Baking planner sections" items={[
           ["pantry", "Pantry", Package], ["recipes", "Recipes", BookOpen],
-          ["starter", "Starter", FlaskConical], ["planner", "Bake Plan", ClipboardList]
+          ["starter", "Starter", FlaskConical], ["planner", "Bake Plan", ClipboardList],
+          ["day", "Bake Day", Clock]
         ].map(([id, label, icon]) => ({
           label, icon, pressed: activeTab === id, onClick: () => switchTab(id)
         }))} />
@@ -2135,7 +2158,7 @@ export default function BakingPlanner({ preview = false }) {
                     />
                     <ProgressBar
                       label="Proofing Capacity"
-                      value={totals.units}
+                      value={bakeDay.peak}
                       max={settings.proofingCapacityUnits}
                       suffix=" units"
                       warningAt={90}
@@ -2168,9 +2191,9 @@ export default function BakingPlanner({ preview = false }) {
               />
               <StatCard
                 icon={Clock}
-                label="Longest Product Window"
-                value={minutesToLabel(totals.maxProcess)}
-                sub={`starting near ${addMinutesToTime(settings.defaultStartTime, 0)}`}
+                label="Start baking"
+                value={bakeDay.start === null ? "Add products" : minutesToClock(bakeDay.start)}
+                sub={bakeDay.start === null ? "to plan your day" : dayLabel(bakeDate, bakeDay.start)}
                 accent="pricing"
               />
               <StatCard
@@ -2210,6 +2233,12 @@ export default function BakingPlanner({ preview = false }) {
             </aside>
           </div>
         )}
+
+        {activeTab === "day" && <BakeDay plans={plans} plan={bakeDay} settings={settings} date={bakeDate}
+          onDate={value => { markBakingDirty(); setProductionDate(value); }}
+          onSettings={next => { markBakingDirty(); setSettings(previous => ({ ...previous, bakeDay: next })); }}
+          onEditItems={() => switchTab("planner")} progress={bakeProgress} onProgress={saveBakeProgress} saveError={bakeProgressError}
+          onFinish={() => { switchTab("sheet"); openProductionCompletionModal(); }} />}
 
         {activeTab === "recipes" && (
           <div className="layout recipe-layout">
@@ -3848,48 +3877,16 @@ export default function BakingPlanner({ preview = false }) {
                   )}
                 </div>
 
-                <div data-walk="schedule" className="soft-panel">
-                  <h3>Resource-Aware Production Timeline</h3>
-                  <p className="muted small">
-                    This schedule prioritizes shared phases: all autolyse steps
-                    first, all mixing next, then folding, shaping, proofing, and
-                    baking while preventing mixer, oven, and hands-on baker
-                    conflicts.
-                  </p>
-                </div>
-
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Start</th>
-                        <th>End</th>
-                        <th>Product</th>
-                        <th>Task</th>
-                        <th>Resource</th>
-                        <th>Duration</th>
-                        <th>Note</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {productionSchedule.map((task, idx) => (
-                        <tr
-                          key={`${task.product}-${task.name}-${idx}`}
-                          className={idx % 2 ? "" : "alt"}
-                        >
-                          <td>{minutesToClock(task.start)}</td>
-                          <td>{minutesToClock(task.end)}</td>
-                          <td>
-                            <strong>{task.product}</strong>
-                          </td>
-                          <td>{task.name}</td>
-                          <td>{resourceLabel(task.resource)}</td>
-                          <td>{minutesToLabel(task.duration)}</td>
-                          <td className="tiny">{task.note}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="soft-panel">
+                  <div className="section-head"><div>
+                    <h3>Bake Day Steps</h3>
+                    {bakeDay.start !== null && <p className="muted small">
+                      Start {dayLabel(bakeDate,bakeDay.start)} at {minutesToClock(bakeDay.start)}. Ready {dayLabel(bakeDate,bakeDay.ready)} at {minutesToClock(bakeDay.ready)}.
+                    </p>}
+                  </div>
+                  <Button variant="outline" onClick={()=>switchTab("day")}><Clock size={16}/> Open Bake Day</Button></div>
+                  {bakeDay.warnings.map(text=><p key={text} className="notice warning-box">{text}</p>)}
+                  <BakeSteps tasks={bakeDay.tasks} preheats={bakeDay.preheats} date={bakeDate}/>
                 </div>
 
                 <div className="table-wrap">
@@ -4053,21 +4050,6 @@ export default function BakingPlanner({ preview = false }) {
                     }}
                     suffix="%"
                   />
-                  <label className="field">
-                    <span>Default Start Time</span>
-                    <input
-                      className="text-field"
-                      type="time"
-                      value={settings.defaultStartTime}
-                      onChange={(e) => {
-                        markBakingDirty();
-                        setSettings((p) => ({
-                          ...p,
-                          defaultStartTime: e.target.value
-                        }));
-                      }}
-                    />
-                  </label>
                 </div>
 
                 <div className="soft-panel">

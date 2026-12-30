@@ -15,7 +15,7 @@ export const bakingGuide = {
     ["Check the cost per loaf", "cost", "pantry"],
     ["Scale a bake", "scale", "save"],
     ["Calculate starter needs", "scale", "starter", "feed"],
-    ["Plan oven time", "scale", "schedule"],
+    ["Plan your bake day", "scale", "schedule", "save"],
     ["Print a production sheet", "sheet"],
     ["Move finished goods into inventory", "finish"]
   ],
@@ -81,8 +81,8 @@ export const bakingGuide = {
       text: "Set the bake date, then review the ingredient pull list and inventory alerts below. Choose the “Print” button when you’re ready for a paper copy or PDF."
     },
     schedule: {
-      view: "sheet", title: "Check your oven schedule",
-      text: "Follow the timeline through mixing, proofing, baking and cooling. If the last batch finishes too late, check the start time, oven capacity and recipe timing before changing quantities."
+      view: "day", title: "Plan your bake day",
+      text: "Set when everything must be ready and the hours you sleep. The planner works back to when each dough starts. On the day, choose the “Start bake day” button to check off steps as you go."
     },
     save: {
       view: "planner", title: "Save your work",

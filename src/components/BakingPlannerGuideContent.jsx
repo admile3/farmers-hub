@@ -268,7 +268,12 @@ export default function BakingPlannerGuideContent({ selectedMode, onSelectMode, 
           <h3>Review the Production Sheet.</h3>
           <p>
             Choose Production Sheet beside Guide to review ingredient pulls, pantry matches, package estimates,
-            inventory alerts, environmental adjustments, bake costs, and the production timeline.
+            inventory alerts, environmental adjustments, bake costs, and the steps for the day.
+          </p>
+          <h3>Plan your Bake Day.</h3>
+          <p>
+            Open Bake Day and set when everything must be ready and the hours you sleep. It works back to when each dough
+            starts, so nothing waits on the mixer or oven. Choose Start bake day to check off steps. If you run early or late, the later steps move too.
           </p>
         </div>
 

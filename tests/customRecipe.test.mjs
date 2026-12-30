@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {newCustom,newStep,cloneStep,moveStep,templateOf} from "../src/lib/customRecipe.mjs";
-import {normalizeRecipe,normalizePantryItem,calculateRecipePlan,calculatePlanIngredientCost,defaultSettings as settings,buildProductionSchedule} from "../src/lib/bakingCalculations.mjs";
+import {normalizeRecipe,normalizePantryItem,calculateRecipePlan,calculatePlanIngredientCost,defaultSettings as settings} from "../src/lib/bakingCalculations.mjs";
+import {planBakeDay} from "../src/lib/bakeDay.mjs";
 import {usageForBake} from "../src/lib/bakeStock.mjs";
 
 const env={humidityPct:70,tempF:80};
@@ -23,8 +24,9 @@ test("batch scales once and respects pantry pricing and inventory",()=>{
   assert.deepEqual(stock.skipped,[]);
 });
 test("ordered production schedule preserves repeats and rests without bread steps",()=>{
-  const schedule=buildProductionSchedule([plan],settings);
-  assert.deepEqual(schedule.map(t=>t.name),["Ingredients","Baking 1/2","Baking 2/2","Resting","Baking 1/2","Baking 2/2"]);
+  const {tasks}=planBakeDay([plan],settings);
+  const steps=tasks.filter(t=>!["Load oven","Take out of oven","Pack and label"].includes(t.name));
+  assert.deepEqual(steps.map(t=>t.name),["Ingredients","Baking 1/2","Baking 2/2","Resting","Baking 1/2","Baking 2/2"]);
   assert.equal(plan.totalProcessMin,85);
   assert.equal(plan.ovenLoads,4);
 });

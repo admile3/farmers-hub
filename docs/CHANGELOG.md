@@ -4,6 +4,12 @@
 
 This is a branch snapshot at the first documentation update. Confirm live deployments in Vercel.
 
+## Preview · Bake Day planner
+
+- Replaced the phase-by-phase production schedule with Bake Day in Baking Planner. It works back from a ready time (or forward from a start time), protects rise times, avoids double booking the baker, mixer and oven, and plans around sleep, fridge rises, oven warm-up and packing. See [Bake Day](bake-day.md).
+- Every mixer batch now gets its own time. Previously a dough split into several batches was scheduled for one.
+- Start bake day opens a live checklist that moves later steps when the baker is early or late. Calendar shows when to start and when the bake is ready.
+
 ## Preview · Support
 
 - Business Overview separates conversations that need your reply from those waiting on a user, in progress or resolved. Both inboxes prioritize replies owed by the viewer and distinguish unread messages. Existing thread data is unchanged.

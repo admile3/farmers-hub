@@ -1,0 +1,75 @@
+.bakingPlanner .bakeDay{display:grid;gap:18px;min-width:0;container-type:inline-size}
+.bakingPlanner .bakeDay .section-head{margin:0;flex-wrap:wrap}
+.bakingPlanner .bakeDay p{margin:0}
+.bakingPlanner .bakeDay>.primaryButton,.bakingPlanner .bakeLive>.secondaryButton{justify-self:start}
+.bakeSetup{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:end}
+.bakeMode{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.bakeMode legend{font-size:.82rem;font-weight:800;color:#344054;margin-bottom:8px;padding:0}
+.bakeMode label{cursor:pointer;display:flex;flex:1 1 auto}
+.bakeMode input{position:absolute;opacity:0;width:1px;height:1px}
+.bakeMode span{flex:1;text-align:center;padding:11px 14px;border:1px solid #cedaca;border-radius:12px;background:#fff;font-weight:700;font-size:.92rem}
+.bakeMode input:checked+span{background:#345934;border-color:#345934;color:#fff}
+.bakeMode input:focus-visible+span{outline:3px solid #d99a3b;outline-offset:2px}
+.bakeSleep,.bakeHours{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:end}
+.bakeSleep .field,.bakeHours .field{width:min(200px,100%)}
+.bakingPlanner .bakeCheck{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;cursor:pointer}
+.bakingPlanner .bakeCheck input{width:20px;height:20px;min-height:0;margin:0;flex:0 0 20px;accent-color:#345934}
+.bakeMore{border-top:1px solid #e3e6dc;padding-top:12px}
+.bakeMore summary,.bakeUpNext summary{cursor:pointer;font-weight:700;color:#345934}
+.bakeMore>*+*{margin-top:12px!important}
+.bakeChill{display:flex;flex-wrap:wrap;gap:0 24px}
+.bakeAnswer{display:flex;flex-wrap:wrap;gap:10px 48px;background:#edf4e7;border-radius:14px;padding:18px 20px}
+.bakingPlanner .bakeAnswer p{color:#345934;font-size:.95rem}
+.bakeAnswer strong{display:block;font-size:1.3rem;color:#172315;line-height:1.3}
+.bakeTimeline{margin:0;min-width:0}
+.bakeTimeline figcaption{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.82rem;color:#536350;margin-bottom:12px}
+.bakeTimeline figcaption i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.bakeTimeline .hands{background:#345934}
+.bakeTimeline .wait{background:#ecdcb8}
+.bakeTimeline .heat{background:#c4622d}
+.bakeRow{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center;min-height:34px}
+.bakeRow>span{font-size:.85rem;font-weight:700;overflow-wrap:anywhere;line-height:1.25}
+.bakeTrack{position:relative;height:22px}
+.bakeTrack>b{position:absolute;top:-6px;bottom:-6px;width:1px;background:#e3e6dc}
+.bakeTrack>i{position:absolute;top:0;bottom:0;border-radius:2px}
+.bakeTrack>i.past{opacity:.35}
+.bakeTrack>em{position:absolute;top:-6px;bottom:-6px;width:2px;background:#172315}
+.bakeAxis small{position:absolute;transform:translateX(-50%);font-size:.74rem;color:#536350;white-space:nowrap;text-align:center;line-height:1.3}
+.bakeAxis small.first{transform:none;text-align:left}
+.bakeAxis small.last{transform:translateX(-100%);text-align:right}
+.bakeAxis .bakeTrack{height:34px}
+.bakeDaySteps h4,.bakeRising h4{margin:8px 0 4px;font-size:1rem}
+.bakeDaySteps ol{list-style:none;margin:0;padding:0}
+.bakeDaySteps li{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:12px;padding:10px 0;border-bottom:1px solid #eceee6;align-items:baseline}
+.bakeDaySteps time{white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
+.bakeDaySteps li small{display:block;color:#536350;margin-top:2px;line-height:1.45}
+.bakeDaySteps li div span{color:#536350}
+.bakeDaySteps .stepLength{color:#536350;font-size:.85rem;white-space:nowrap}
+.bakeDaySteps .heatStep strong{color:#9a451b}
+.bakeLive{display:grid;gap:18px;min-width:0}
+.bakeNext{background:#345934;border-radius:16px;padding:clamp(18px,4cqw,28px);display:grid;gap:8px}
+.bakingPlanner .bakeDay .bakeNext :is(h3,p){color:#fff;margin:0}
+.bakingPlanner .bakeNext h3{font-size:clamp(1.5rem,5cqw,2.1rem);line-height:1.15}
+.bakingPlanner .bakeDay .bakeNext p.notice{color:#5c3408}
+.bakingPlanner .bakeDay .secondaryButton{border:1px solid #cedaca}
+.bakeNext .bakeWhen{font-weight:700}
+.bakeNext .button-row{margin-top:8px}
+.bakingPlanner .bakeNext .primaryButton{background:#ffd082;color:#172315;min-height:48px;padding-inline:26px}
+.bakeHeat{display:flex;gap:8px;align-items:center}
+.bakeRising>div{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:10px 0;border-bottom:1px solid #eceee6}
+.bakeRising small{display:block;color:#536350}
+.bakingPlanner .bakeRising button{border:1px solid #cedaca;background:#fff;color:#345934;border-radius:999px;min-height:44px;padding:0 14px;font-weight:700;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.bakingPlanner .bakeRising button:disabled{opacity:.4;cursor:default}
+@container (max-width:640px){
+ .bakeSetup{grid-template-columns:1fr 1fr}
+ .bakeMode{grid-column:1/-1}
+ .bakeRow{grid-template-columns:1fr;gap:4px;margin-bottom:12px}
+ .bakeAxis{margin-bottom:0}
+ .bakeAxis>span{display:none}
+ .bakeDaySteps li{grid-template-columns:78px minmax(0,1fr) auto;gap:8px}
+ .bakeNext .button-row>button{flex:1 1 auto}
+}
+@media print{
+ .bakeDaySteps li{break-inside:avoid;padding:5px 0}
+ .bakeDaySteps h4{break-after:avoid}
+}

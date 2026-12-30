@@ -70,6 +70,7 @@ export function customPlan(plan) {
     return Array.from({length:grouped?1:repeats},(_,i)=>({
       name:(step.title||step.kind)+(grouped?" × "+repeats:repeats>1?" "+(i+1)+"/"+repeats:""),
       duration:step.minutes*(grouped?repeats:1),resource:["note","list"].includes(step.resource)?"passive":step.resource,
+      ...(oven?{temp:step.temp}:{}),
       note:notes.filter(Boolean).join(" · ")
     }));
   });

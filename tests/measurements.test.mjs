@@ -1,7 +1,8 @@
 import test from "node:test";
+import {planBakeDay} from "../src/lib/bakeDay.mjs";
 import assert from "node:assert/strict";
 import {ingredientPercentDisplay,quantity,storedAmount,fieldValue,displayAmount,fieldAmount,gramsPer,volumes,counts,weights} from "../src/lib/measurements.mjs";
-import {convertIngredientMode,defaultSettings,normalizeRecipe,normalizePantryItem,calculateRecipePlan,calculatePlanIngredientCost,buildProductionSchedule,getInventoryStatus} from "../src/lib/bakingCalculations.mjs";
+import {convertIngredientMode,defaultSettings,normalizeRecipe,normalizePantryItem,calculateRecipePlan,calculatePlanIngredientCost,getInventoryStatus} from "../src/lib/bakingCalculations.mjs";
 
 test("fractional quantities and invalid drafts",()=>{
   for(const s of ["1½","1 1/2","1-1/2","3/2","1.5"]) assert.equal(quantity(s),1.5);
@@ -37,7 +38,7 @@ test("mixed measurements survive save and scaling, cost, pantry pulls and schedu
   assert.equal(plan.doughWeight,660);
   assert.equal(plan.batchesByMixer,2);
   assert.equal(plan.ovenLoads,2);
-  assert.ok(buildProductionSchedule([plan],defaultSettings).length);
+  assert.ok(planBakeDay([plan],defaultSettings).tasks.length);
   const pantry=[normalizePantryItem({name:"Flour",packageSize:1,packageUnit:"kg",packageCost:5,
     trackInventory:true,quantityOnHand:350,onHandUnit:"g"}),
     normalizePantryItem({name:"Egg",packageSize:600,packageUnit:"g",packageCost:6})];

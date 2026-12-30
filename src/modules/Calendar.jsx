@@ -1,3 +1,4 @@
+import { bakeDaySettings } from "../lib/bakeDay.mjs";
 import ModuleShortcuts from "../components/ModuleShortcuts.jsx";
 import { localDateKey } from "../lib/routines.js";
 import { daysUntil } from "../lib/inventory.js";
@@ -318,13 +319,15 @@ function getBakingPlanDetails(bakingData) {
   const mixerBatches = plans.reduce((sum, plan) => sum + plan.mixerBatches, 0);
   const ovenLoads = plans.reduce((sum, plan) => sum + plan.ovenLoads, 0);
 
+  const bakeDay = bakeDaySettings(settings);
   const productSummary = plans
     .map((plan) => `${plan.recipe.name}: ${plan.quantity} ${plan.recipe.unitsLabel || "units"}`)
     .join(", ");
 
   return {
     productionDate: bakingData.productionDate || "",
-    defaultStartTime: settings.defaultStartTime || "",
+    bakeMode: bakeDay.mode,
+    bakeTime: bakeDay.mode === "ready" ? bakeDay.readyAt : bakeDay.startAt,
     plannedProducts,
     plannedUnits,
     totalDoughG,
@@ -744,12 +747,30 @@ function normalizeImportedEvents({ marketPlans, permitItems, bakingData }) {
   if (bakingData?.productionDate) {
     const details = getBakingPlanDetails(bakingData);
 
+    const start = bakingData.bakeStart;
+    if (details.bakeMode === "ready" && start?.date && details.plannedProducts) {
+      events.push({
+        id: "baking-start",
+        title: "Start baking",
+        type: "Production",
+        date: start.date,
+        startTime: start.time || "",
+        endTime: "",
+        location: "",
+        notes: "From your Bake Day plan. Open Baking Planner for the steps.",
+        source: "bakingPlanner",
+        sourcePath: "/baking-planner",
+        accent: "sourdough",
+        details
+      });
+    }
+
     events.push({
       id: "baking-production-date",
-      title: "Baking production day",
+      title: details.bakeMode === "ready" ? "Baking ready" : "Baking production day",
       type: "Production",
       date: bakingData.productionDate,
-      startTime: details.defaultStartTime || "",
+      startTime: details.bakeTime || "",
       endTime: "",
       location: "",
       notes: "Generated from Baking Planner production date.",
@@ -1367,8 +1388,8 @@ export default function Calendar() {
                 {selectedEvent.source === "bakingPlanner" ? (
                   <>
                     <DetailCard
-                      label="Start Time"
-                      value={selectedEvent.details?.defaultStartTime}
+                      label={selectedEvent.details?.bakeMode === "ready" ? "Ready By" : "Start Time"}
+                      value={selectedEvent.details?.bakeTime}
                     />
                     <DetailCard
                       label="Products / Recipes"
