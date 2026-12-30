@@ -1,6 +1,14 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
+import { PracticeBake } from "./BakeDay.jsx";
+import { sampleRecipes } from "../modules/BakingPlanner.jsx";
+import { calculateRecipePlan, defaultSettings } from "../lib/bakingCalculations.mjs";
 import { Preview, Shelf } from "./LandingPage.jsx";
+
+const practiceSettings = { ...defaultSettings, bakeDay: {rest:false} };
+const practicePlans = sampleRecipes().map((recipe, index) =>
+  calculateRecipePlan(recipe, [12, 6, 4][index], {tempF:74, humidityPct:52}, practiceSettings)
+);
 
 function Step({number, day, title, children, proof}) {
   return <section className="lpSplit lpStep" id={"step-"+number} tabIndex={-1}>
@@ -110,8 +118,15 @@ export default function BakerStory({trial,terms,shot}) {
       <p>See Friday’s work in order, from the first task to the last batch.</p>
       <p>Start the mixer at 7:10 am. Preheat the deck oven to 450°F at 12:35 pm. It holds twelve loaves, so the first load goes in at 1:20 pm and the second at 2:05 pm.</p>
       <p>Allow time for cooling. Pack and label from 3:50 to 4 pm.</p>
-      <Preview id="baking">Try the sample Baking Planner →</Preview>
+      <div className="lpLinks"><Link className="lpStart" to="#bake-day">Try the countdown ↓</Link><Preview id="baking">Open Baking Planner →</Preview></div>
     </Step>
+    <section className="lpPractice" id="bake-day" tabIndex={-1}>
+      <b>Try Bake Day · Separate practice batch</b>
+      <h2>Three recipes. One oven.</h2>
+      <p>Try the live countdown with country sourdough, whole wheat and focaccia. Pause a step, add five minutes or mark it done to see how the schedule moves.</p>
+      <p>This example runs on your local clock and resets when you leave. Clover Lane’s 24 loaves stay on Friday’s plan.</p>
+      <PracticeBake plans={practicePlans} settings={practiceSettings}/>
+    </section>
     <Step number="05" day="Friday · Finished goods" title="Count what came out."
       proof={shot("finish",1320,1659,"Finish Bake Cycle · Enlarge to review actual usage and both pantry options.")}>
       <p>Confirm the 24 loaves you baked and update the pantry.</p>

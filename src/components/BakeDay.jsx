@@ -90,8 +90,9 @@ function countdown(ms) {
   return (days ? days + (days === 1 ? " day " : " days ") : "") + (days || hours ? hours + ":" : "") + rest;
 }
 
-function useKeepAwake() {
+function useKeepAwake(enabled) {
   useEffect(() => {
+    if (!enabled) return;
     let lock = null, closed = false;
     const ask = async () => {
       if (document.visibilityState !== "visible" || !navigator.wakeLock) return;
@@ -103,7 +104,7 @@ function useKeepAwake() {
     ask();
     document.addEventListener("visibilitychange", ask);
     return () => { closed = true; document.removeEventListener("visibilitychange", ask); lock?.release(); };
-  }, []);
+  }, [enabled]);
 }
 
 function useChime(ringing, on) {
@@ -174,11 +175,11 @@ function beginDueStep(progress) {
   return { ...progress, startedAt: { ...progress.startedAt, [next.id]: Date.now() } };
 }
 
-function LiveBake({ progress, onProgress, onFinish, onStartNow, saveError, sample, saveStatus }) {
+function LiveBake({ progress, onProgress, onFinish, onStartNow, saveError, sample, saveStatus, demo = false }) {
   const { date, tasks: planned } = progress;
   const [clock, setClock] = useState(Date.now);
   const [sound, setSound] = useState(false);
-  useKeepAwake();
+  useKeepAwake(!demo);
   useEffect(() => {
     const tick = () => setClock(Date.now());
     const timer = setInterval(tick, 1000);
@@ -255,7 +256,7 @@ function LiveBake({ progress, onProgress, onFinish, onStartNow, saveError, sampl
 
   return <div className="bakeLive">
     {saveError && <p role="alert" className="notice warning-box">{saveError}</p>}
-    {sample ? <p className="notice warning-box"><strong>This is a practice bake.</strong> Refreshing or leaving the page clears it.
+    {demo ? null : sample ? <p className="notice warning-box"><strong>This is a practice bake.</strong> Refreshing or leaving the page clears it.
       To save your progress, sign in and <a href="/baking-planner">open your own planner</a>.</p>
       : <p className="bakeSaved">{saveStatus || "Progress saved"}</p>}
     {early && <div className="bakeChoice">
@@ -289,7 +290,7 @@ function LiveBake({ progress, onProgress, onFinish, onStartNow, saveError, sampl
       </> : <>
         <h3>That’s everything. Nice bake!</h3>
         <div className="button-row">
-          <button type="button" className="primaryButton" onClick={onFinish}>Record what you baked</button>
+          <button type="button" className="primaryButton" onClick={onFinish}>{demo ? "Restart practice bake" : "Record what you baked"}</button>
           <button type="button" className="secondaryButton" onClick={undo}><Undo2 size={16} /> Undo last</button>
         </div>
       </>}
@@ -316,9 +317,9 @@ function LiveBake({ progress, onProgress, onFinish, onStartNow, saveError, sampl
       </div>)}
     </div>}
     <Timeline tasks={tasks} date={date} now={now} />
-    {left.length > 1 && <details open className="bakeUpNext"><summary>Still to do ({left.length - 1})</summary>
+    {left.length > 1 && <details open={!demo} className="bakeUpNext"><summary>Still to do ({left.length - 1})</summary>
       <BakeSteps tasks={tasks.filter(t => !t.done && t.id !== next.id)} preheats={[]} date={date} /></details>}
-    <button type="button" className="secondaryButton" onClick={end}>End bake day</button>
+    {!demo && <button type="button" className="secondaryButton" onClick={end}>End bake day</button>}
   </div>;
 }
 
@@ -329,6 +330,30 @@ function today() {
 function startNow(plans, settings) {
   const date = today(), plan = planFromNow(plans, settings, nowMinute(date));
   return { date, plan };
+}
+
+// The public tour uses the same clock and schedule as a bake in progress.
+// Keep all demo changes in memory and never acquire a screen wake lock.
+export function PracticeBake({ plans, settings }) {
+  function begin() {
+    const { date, plan } = startNow(plans, settings);
+    return newBake(date, plan, bakeDaySettings(settings).preheatMin, true);
+  }
+  const [progress, setProgress] = useState(begin);
+  const [session, setSession] = useState(0);
+  function restart() {
+    setProgress(begin());
+    setSession(value => value + 1);
+  }
+  return <div className="bakingPlanner bakingPlannerShared">
+    <div className="card panel bakeDay">
+      <div className="section-head">
+        <h3>Bake day in progress</h3>
+        <button type="button" className="secondaryButton" onClick={restart}>Restart practice bake</button>
+      </div>
+      <LiveBake key={session} demo progress={progress} onProgress={setProgress} onFinish={restart}/>
+    </div>
+  </div>;
 }
 
 function StartChoice({ plans, plan, settings, date, onKeep, onStart }) {

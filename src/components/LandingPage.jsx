@@ -97,7 +97,7 @@ export function Shelf({shot}) {
       <Preview id="preserved-foods">Explore Preserved Foods →</Preview>
     </article>
     <article><h3>Cinnamon sugar</h3><p>Scale the blend to 100 ounces for thirty 3-ounce jars and 10 ounces left in bulk.</p>
-      {shot("sugar",990,475,"Spice Kitchen · Saved recipe in the batch scaler")}
+      {shot("sugar",990,252,"Spice Kitchen · 100 oz of cinnamon sugar")}
       <Preview id="spice">Explore Spice Kitchen →</Preview>
     </article>
   </div>;
@@ -153,7 +153,7 @@ export default function LandingPage({ signedIn, tools, plans, AuthBox, Story = H
   const terms = <small>15 days free · All {tools.length} tools · No credit card required</small>;
   function shot(id,width,height,label,eager=false) {
     const phone = phoneCaptures[id];
-    return <figure><button className="lpShot" aria-label={"Enlarge "+label} onClick={()=>setPanel({id,label})}>
+    return <figure><button className="lpShot" aria-label={"Enlarge "+label} onClick={()=>setPanel({id:id==="sugar"?"sugar-full":id,label})}>
       <picture>{phone && <source media="(max-width:550px)" srcSet={"/story/"+id+"-phone.webp"} width={phone[0]} height={phone[1]}/>}
       <img src={"/story/"+id+".webp"} width={width} height={height} loading={eager?"eager":"lazy"} alt={label}/></picture><span><Maximize2 size={16}/> Enlarge</span>
     </button><figcaption>{label}</figcaption></figure>;

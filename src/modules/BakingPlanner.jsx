@@ -277,7 +277,7 @@ function TextInput({ label, value, onChange, placeholder = "" }) {
   );
 }
 
-function sampleRecipes() {
+export function sampleRecipes() {
   return ["Country sourdough", "Whole wheat boule", "Olive oil focaccia"].map((name, i) => normalizeRecipe({
     id: "bread-" + i, name, category: "Bread", unitsLabel: i === 2 ? "pans" : "loaves",
     vesselType: i === 2 ? "Tray / Pan" : "Dutch Oven",
