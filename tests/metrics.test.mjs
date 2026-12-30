@@ -63,3 +63,14 @@ test("withdrawal clears cookies and stops subsequent events",()=>{
   assert.equal(window["ga-disable-G-XZXM7P6566"],true);
   assert.equal(jar.has("_ga"),false);
 });
+
+test("the public baker tour is allowlisted and variants are excluded",()=>{
+  location.origin="https://marketvendortoolkit.com";
+  choose("yes");
+  const before=events().length;
+  page("/for-bakers",false);
+  page("/for-bakers",false);
+  page("/for-bakers/private",false);
+  assert.deepEqual(events().slice(before),["page_view"]);
+  assert.equal(window.dataLayer.at(-1)[2].page_location,location.origin+"/for-bakers");
+});

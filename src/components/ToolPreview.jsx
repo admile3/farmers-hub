@@ -1,3 +1,4 @@
+import { useLocation, useNavigate } from "react-router-dom";
 import { useRef, useState } from "react";
 import { ArrowLeft, Eye, Maximize2, X, RotateCcw } from "lucide-react";
 import SupplyManager from "../modules/SupplyManager.jsx";
@@ -35,10 +36,14 @@ function ScreenTour({ tool }) {
 }
 
 export default function ToolPreview({ tool, paid, signedIn, Link, available = false }) {
+  const navigate = useNavigate();
+  const { state } = useLocation();
   const [reset, setReset] = useState(0);
   return (
     <div className="modulePage toolPreview">
       <div className="tourHome">
+        {state?.fromBaker ? <button className="secondaryButton" onClick={()=>navigate(-1)}>Back to the bake</button> :
+          ["preserved-foods","spice","baking"].includes(tool.key) && <Link className="secondaryButton" to="/for-bakers">For Bakers</Link>}
         <Link className="secondaryButton" to="/welcome"><ArrowLeft size={17} aria-hidden="true"/> Return to Home</Link>
       </div>
       {tool.key === "supply-manager" ? <>

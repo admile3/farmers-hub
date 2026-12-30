@@ -5,27 +5,44 @@ import { crafts, selling, directory } from "./audiences.mjs";
 import catalog from "../catalog.mjs";
 import "./landing.css";
 
+const phoneCaptures = {
+  oven:[465,598], mix:[465,322], jam:[555,222], sugar:[555,501],
+  plan:[510,375], pull:[540,434], review:[555,635], steps:[465,1668],
+  finish:[537,475], stock:[513,458], stand:[555,641], porch:[555,641], market:[555,641],
+};
+
 const positions = new Map();
 function usePublicScroll() {
-  const { key, hash } = useLocation();
+  const { key, hash, state } = useLocation();
   const action = useNavigationType();
   useLayoutEffect(() => {
     const target = document.getElementById(hash.slice(1));
-    if (action === "POP" && positions.has(key)) window.scrollTo(0, positions.get(key));
-    else if (target) {
-      target.focus({preventScroll:true});
-      target.scrollIntoView();
-    } else window.scrollTo(0, 0);
+    if (action === "POP" && positions.has(key)) {
+      window.scrollTo({top:positions.get(key),behavior:"instant"});
+    } else if (!(action === "REPLACE" && state?.story)) {
+      if (target) {
+        target.focus({preventScroll:true});
+        target.scrollIntoView({behavior:"instant"});
+      } else window.scrollTo({top:0,behavior:"instant"});
+    }
+    // Unmounting a long story can clamp scrollY to the next page’s height.
+    // Remember the position while the original page still owns the viewport.
+    if (positions.size > 100) positions.clear();
+    const remember = () => positions.set(key, window.scrollY);
+    remember();
+    window.addEventListener("scroll", remember, {passive:true});
+    document.addEventListener("click", remember, true);
     return () => {
-      if (positions.size > 100) positions.clear();
-      positions.set(key, window.scrollY);
+      window.removeEventListener("scroll", remember);
+      document.removeEventListener("click", remember, true);
     };
-  }, [action, key, hash]);
+  }, [action, key, hash, state]);
 }
 
 export function Preview({ id, children }) {
+  const { pathname } = useLocation();
   const tool = catalog.find(t => t.key === id);
-  return <Link to={"/welcome" + tool.path}>{children || tool.title}</Link>;
+  return <Link state={{fromBaker:pathname==="/for-bakers"}} to={"/welcome" + tool.path}>{children || tool.title}</Link>;
 }
 
 function Header({ account, start }) {
@@ -35,13 +52,20 @@ function Header({ account, start }) {
   useEffect(() => {
     const close = event => { if (!nav.current.contains(event.target)) setOpen(false); };
     document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
+    document.addEventListener("focusin", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("focusin", close);
+    };
   }, []);
   return <header id="top" tabIndex={-1}>
     <nav aria-label="Main navigation" ref={nav}
-      onBlur={e=>{if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);}}
       onKeyDown={e=>{if (open && e.key==="Escape") {setOpen(false);toggle.current.focus();}}}
-      onClick={e=>{if (!toggle.current.contains(e.target)) setOpen(false);}}>
+      onClick={e=>{
+        if (toggle.current.contains(e.target)) return;
+        if (e.target.closest("#audiences button")) toggle.current.focus({preventScroll:true});
+        setOpen(false);
+      }}>
       <Link className="lpBrand" to="/welcome"><Sprout/> Market Vendor Toolkit</Link>
       <button ref={toggle} aria-expanded={open} aria-controls="audiences" aria-label="Who it’s for"
         onClick={()=>setOpen(!open)}><span className="wide">Who it’s for <ChevronDown size={16}/></span><Menu className="compact"/></button>
@@ -61,7 +85,7 @@ function Header({ account, start }) {
 function Index({ rows }) {
   return <div className="lpIndex">{rows.map(([id,title,copy,...keys]) =>
     <article id={id} key={id} tabIndex={-1}>
-      <h3><Link to={id==="for-bakers"?"/for-bakers":"/welcome"+catalog.find(t=>t.key===keys[0]).path}>{title} ↗</Link></h3>
+      <h3><Link to={id==="for-bakers"?"/for-bakers":"/welcome"+catalog.find(t=>t.key===keys[0]).path}>{title} →</Link></h3>
       <p>{copy}</p><div className="lpLinks">{keys.map(key=><Preview key={key} id={key}/>)}</div>
     </article>)}</div>;
 }
@@ -70,11 +94,11 @@ export function Shelf({shot}) {
   return <div className="lpShelf">
     <article><h3>Strawberry jam</h3><p>Find Wednesday’s 18 jars by lot number.</p>
       {shot("jam",990,224,"Preserved Foods · Lot SJ-0609")}
-      <Preview id="preserved-foods">Explore Preserved Foods ↗</Preview>
+      <Preview id="preserved-foods">Explore Preserved Foods →</Preview>
     </article>
-    <article><h3>Cinnamon sugar</h3><p>Scale the blend to 100 ounces for thirty jars and 10 ounces left in bulk.</p>
+    <article><h3>Cinnamon sugar</h3><p>Scale the blend to 100 ounces for thirty 3-ounce jars and 10 ounces left in bulk.</p>
       {shot("sugar",990,475,"Spice Kitchen · Saved recipe in the batch scaler")}
-      <Preview id="spice">Explore Spice Kitchen ↗</Preview>
+      <Preview id="spice">Explore Spice Kitchen →</Preview>
     </article>
   </div>;
 }
@@ -128,14 +152,14 @@ export default function LandingPage({ signedIn, tools, plans, AuthBox, Story = H
   const start = trial("Start free trial");
   const terms = <small>15 days free · All {tools.length} tools · No credit card required</small>;
   function shot(id,width,height,label,eager=false) {
-    const phone = {oven:[465,598],mix:[465,322],jam:[555,222],sugar:[555,501]}[id];
+    const phone = phoneCaptures[id];
     return <figure><button className="lpShot" aria-label={"Enlarge "+label} onClick={()=>setPanel({id,label})}>
       <picture>{phone && <source media="(max-width:550px)" srcSet={"/story/"+id+"-phone.webp"} width={phone[0]} height={phone[1]}/>}
       <img src={"/story/"+id+".webp"} width={width} height={height} loading={eager?"eager":"lazy"} alt={label}/></picture><span><Maximize2 size={16}/> Enlarge</span>
     </button><figcaption>{label}</figcaption></figure>;
   }
   return <main className="lp">
-    <Header account={account} start={start}/>
+    <Header account={account} start={!signedIn && start}/>
     <Story {...{trial,start,terms,shot}}/>
     <section id="tools" tabIndex={-1}><b>Inside the toolkit</b><h2>Explore all tools.</h2>
       <div className="lpDirectory">{directory(tools).map(([title,keys])=>

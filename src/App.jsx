@@ -9,6 +9,7 @@ import { PasswordReset, CheckoutReturn, ExpiredAccess } from "./components/Accou
 import { SupportCenter, NotificationBell, DashboardReminder } from "./components/AccountSupport.jsx";
 import { tasks as setupTasks } from "./lib/vendorSetup.js";
 import { choice, rememberCheckout } from "./metrics.mjs";
+import BakerStory from "./components/BakerStory.jsx";
 import LandingPage from "./components/LandingPage.jsx";
 import ToolPreview from "./components/ToolPreview.jsx";
 import { usePreferences } from "./WorkspacePreferences.jsx";
@@ -294,7 +295,13 @@ function ScrollToTop() {
   const location = useLocation();
 
   useEffect(() => {
-    if (!document.querySelector("main.lp")) window.scrollTo(0, 0);
+    const previous = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    return () => { history.scrollRestoration = previous; };
+  }, []);
+
+  useEffect(() => {
+    if (!document.querySelector("main.lp")) window.scrollTo({top:0,behavior:"instant"});
   }, [location.pathname]);
 
   return null;
@@ -1320,7 +1327,7 @@ function TrialPreview({ plans = false, upgrades = false, previewDays, reminders 
   return <AppShell>{plans ? <Subscribe preview previewDays={plans && [1,3,7].includes(sampleDays) ? sampleDays : previewDays} /> : <ExpiredAccess preview />}</AppShell>;
 }
 
-function DashboardRoute({ welcome = false }) {
+function DashboardRoute({ welcome = false, Story }) {
   const { search } = useLocation();
   const { user, authLoading, accountLoading, accountProfile, accessStatus } = useAuth();
 
@@ -1335,7 +1342,7 @@ function DashboardRoute({ welcome = false }) {
     );
   }
 
-  if (!user || welcome) return <LandingPage signedIn={!!user} tools={modules} plans={pricingPlans} AuthBox={TrialSignupBox} />;
+  if (!user || welcome) return <LandingPage Story={Story} signedIn={!!user} tools={modules} plans={pricingPlans} AuthBox={TrialSignupBox} />;
   if (new URLSearchParams(search).get("subscription") === "success" && !["admin","tester"].includes(accessStatus.status)) {
     const target = new URLSearchParams(search).get("upgrade");
     return <AppShell><CheckoutReturn key={user.uid + search} target={["growth","pro"].includes(target) ? target : null} /></AppShell>;
@@ -1408,6 +1415,7 @@ export default function App() {
         <Route path="/trial-preview/reminders" element={<TrialPreview reminders />} />
         <Route path="/trial-preview/active" element={<TrialPreview plans previewDays={3} />} />
         <Route path="/trial-preview/plans" element={<TrialPreview plans />} />
+        <Route path="/for-bakers" element={<DashboardRoute welcome Story={BakerStory} />} />
         <Route path="/welcome" element={<DashboardRoute welcome />} />
 
         <Route path="/onboarding/preview" element={<OnboardingRoute preview />} />

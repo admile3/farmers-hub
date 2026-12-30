@@ -56,7 +56,7 @@ function dispatch(event,params) {
 export function page(path, signedIn) {
   const tool = catalog.find(t => "/welcome"+t.path === path);
   const home = path === "/welcome" || (path === "/" && !signedIn);
-  const current = tool ? path : home ? "/" : null;
+  const current = tool || path === "/for-bakers" ? path : home ? "/" : null;
   if (!current || choice() !== "yes") { lastPage = undefined; return; }
   if (current === lastPage) return;
   lastPage = current;

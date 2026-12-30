@@ -12,6 +12,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/welcome",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/for-bakers",
+      "destination": "/for-bakers.html"
+    },
+    {
       "source": "/welcome/:tool",
       "destination": "/welcome/:tool.html"
     },
