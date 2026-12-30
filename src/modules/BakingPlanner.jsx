@@ -1995,7 +1995,8 @@ export default function BakingPlanner({ preview = false }) {
           <StatCard icon={BookOpen} label="Recipes" value={recipes.length} sub="in library" accent="sourdough" />
           <StatCard icon={Package} label="Pantry" value={pantryItems.length} sub="ingredients" accent="market" />
           <StatCard icon={ChefHat} label="Bake Plan" value={totals.units} sub="units planned" accent="pricing" />
-          <StatCard icon={Scale} label="Total dough" value={formatGrams(totals.doughWeight)} sub="before baking" accent="grant" />
+          <StatCard icon={Clock} label="Start baking" value={bakeDay.start === null ? "Not planned" : minutesToClock(bakeDay.start)}
+            sub={bakeDay.start === null ? "add products to Bake Plan" : dayLabel(bakeDate, bakeDay.start)} accent="grant" />
         </section>
 
         <div className="bakeTools">

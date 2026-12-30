@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, BellRing, CheckCircle2, ChevronDown, Flame, Minus, Package, Play, Plus, Snowflake, Undo2, Volume2, VolumeX } from "lucide-react";
+import { AlertTriangle, BellRing, CheckCircle2, ChevronDown, Flame, Minus, Package, Pause, Play, Plus, Snowflake, Undo2, Volume2, VolumeX } from "lucide-react";
 import { minutesToClock, minutesToLabel } from "../lib/bakingCalculations.mjs";
 import { bakeDaySettings, canChill, dayLabel, handsOn, liveTasks, minuteTime, nowMinute, planFromNow, preheatTimes, DAY } from "../lib/bakeDay.mjs";
 import "./bakeDay.css";
@@ -186,7 +186,14 @@ function LiveBake({ progress, onProgress, onFinish, onStartNow, saveError }) {
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
   }, []);
   const now = nowMinute(date, clock);
-  const tasks = useMemo(() => liveTasks(planned, liveState(progress), now), [planned, progress, now]);
+  // A pause freezes the baker's current step. Doughs that are rising or baking carry on.
+  const pausedAt = progress.paused?.at || null;
+  const pausedMinutes = pausedAt ? Math.max(0, Math.floor((clock - pausedAt) / 60000)) : 0;
+  const tasks = useMemo(() => {
+    const state = liveState(progress);
+    if (progress.paused) state.extra = { ...state.extra, [progress.paused.id]: (state.extra[progress.paused.id] || 0) + pausedMinutes };
+    return liveTasks(planned, state, now);
+  }, [planned, progress, now, pausedMinutes]);
   const steps = tasks.filter(t => handsOn(t) && t.dur > 0);
   const left = steps.filter(t => !t.done);
   const next = left.find(t => t.begun) || left[0];
@@ -198,7 +205,10 @@ function LiveBake({ progress, onProgress, onFinish, onStartNow, saveError }) {
   const plannedReady = Math.max(...planned.map(t => t.end));
 
   const begun = !!next?.begun;
-  const target = !next ? 0 : begun ? (progress.ringAt?.[next.id] ?? progress.startedAt[next.id] + next.dur * 60000) : minuteTime(date, next.start);
+  const paused = begun && progress.paused?.id === next.id;
+  const base = next && planned.find(t => t.id === next.id).dur;
+  const ringAt = task => progress.ringAt?.[task.id] ?? progress.startedAt[task.id] + (base + (progress.extra[task.id] || 0)) * 60000;
+  const target = !next ? 0 : begun ? ringAt(next) + (paused ? clock - pausedAt : 0) : minuteTime(date, next.start);
   // An unstarted step that is due stays at the current minute, so it always reads as due.
   const due = !!next && (begun ? clock >= target : next.start <= now);
   const over = next && (begun ? Math.floor((clock - target) / 60000) : Math.max(0, now - Math.max(next.ready, progress.hold ?? -Infinity)));
@@ -212,24 +222,31 @@ function LiveBake({ progress, onProgress, onFinish, onStartNow, saveError }) {
   }
   function finish(task) {
     const { [task.id]: _, ...others } = progress.startedAt || {};
-    onProgress(beginDueStep({ ...progress, hold: null, startedAt: task === next ? progress.startedAt : others,
+    onProgress(beginDueStep({ ...progress, hold: null, paused: task.id === progress.paused?.id ? null : progress.paused || null, startedAt: task === next ? progress.startedAt : others,
       done: { ...progress.done, [task.id]: nowMinute(date) }, order: [...progress.order, task.id] }));
   }
   function undo() {
     const last = progress.order.at(-1), done = { ...progress.done };
     delete done[last];
     const startedAt = Object.fromEntries(Object.entries(progress.startedAt || {}).filter(([id]) => id === last || Object.hasOwn(done, id)));
-    update({ done, startedAt, order: progress.order.slice(0, -1) });
+    update({ done, startedAt, paused: null, order: progress.order.slice(0, -1) });
   }
   function addTime(task, minutes) {
     update({ extra: { ...progress.extra, [task.id]: (progress.extra[task.id] || 0) + minutes } });
   }
+  // The countdown keeps exact seconds. The schedule rounds up to whole minutes.
+  function ringPatch(task, ring) {
+    return { ringAt: { ...progress.ringAt, [task.id]: ring },
+      extra: { ...progress.extra, [task.id]: Math.max(0, Math.ceil((ring - progress.startedAt[task.id]) / 60000) - base) } };
+  }
+  function togglePause() {
+    if (!paused) { update({ paused: { id: next.id, at: Date.now() } }); return; }
+    update({ paused: null, ...ringPatch(next, ringAt(next) + Date.now() - pausedAt) });
+  }
   function wait(minutes) {
     if (!begun) { update({ hold: Math.max(now, next.start) + minutes }); return; }
-    // Once time is up, count the extra minutes from now. The schedule rounds up to whole minutes.
-    const ring = (due ? Date.now() : target) + minutes * 60000;
-    const extra = Math.ceil((ring - target) / 60000);
-    update({ ringAt: { ...progress.ringAt, [next.id]: ring }, extra: { ...progress.extra, [next.id]: (progress.extra[next.id] || 0) + extra } });
+    // Once time is up, count the extra minutes from now.
+    update(ringPatch(next, (due ? Date.now() : ringAt(next)) + minutes * 60000));
   }
   function end() {
     if (left.length && !window.confirm("End this bake day? Your checked-off steps will be cleared. Your recipes and plan stay the same.")) return;
@@ -246,19 +263,22 @@ function LiveBake({ progress, onProgress, onFinish, onStartNow, saveError }) {
     <p className="bakeStatus" aria-live="assertive">{status}</p>
     <div className={"bakeNext" + (due ? " due" : "")}>
       {next ? <>
-        <p className="bakeWhen">{due && <BellRing size={18} />}{begun ? (due ? "Time’s up" : "Working on") : due ? "Time to start" : "Up next"}</p>
+        <p className="bakeWhen">{due && <BellRing size={18} />}{paused && <Pause size={18} />}{begun ? (paused ? "Paused" : due ? "Time’s up" : "Working on") : due ? "Time to start" : "Up next"}</p>
         <h3>{next.name}</h3>
         <p>{next.product} · {next.qty} {next.unit}{next.note ? " · " + next.note : ""}</p>
         {next.divide && <p className="bakeDivide">{next.divide}</p>}
         <div className="bakeTimer" role="timer" aria-label={begun ? "Time left on this step" : "Time until this step"}>
           <strong>{due ? (over > 0 ? `${minutesToLabel(over)} over` : begun ? "0:00" : "Now") : countdown(target - clock)}</strong>
-          <span>{begun ? `${minutesToLabel(next.dur)} step, began ${at(next.start)}` :
+          <span>{begun ? `Began at ${at(next.start)}, ${due ? "ended" : "ends"} at ${at(nowMinute(date, target))}` :
             due ? `Allow ${minutesToLabel(next.dur)}` :
-            `until ${next.start - now >= 720 ? dayLabel(date, next.start) + " at " : ""}${at(next.start)}`}</span>
+            `Starts ${next.start - now >= 720 ? dayLabel(date, next.start) + " " : ""}at ${at(next.start)}, ends at ${at(next.end)}`}</span>
+          {paused && <span>Doughs that are rising or baking keep going.</span>}
         </div>
         <div className="button-row">
           {!begun && <button type="button" className="primaryButton" onClick={() => start(next)}><Play size={18} /> {due ? "Start step" : "Start early"}</button>}
           {begun && <button type="button" className="primaryButton" onClick={() => finish(next)}><CheckCircle2 size={18} /> Done</button>}
+          {begun && !due && <button type="button" className="secondaryButton" onClick={togglePause}>
+            {paused ? <Play size={16} /> : <Pause size={16} />} {paused ? "Resume" : "Pause"}</button>}
           {!begun && due && <button type="button" className="secondaryButton" onClick={() => finish(next)}><CheckCircle2 size={16} /> Already done</button>}
           {!!progress.order.length && <button type="button" className="secondaryButton" onClick={undo}><Undo2 size={16} /> Undo last</button>}
         </div>

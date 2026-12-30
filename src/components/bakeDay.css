@@ -71,6 +71,7 @@
 .bakingPlanner .bakeDay .bakeNext .bakeDivide{font-size:1.15rem;font-weight:700;color:#ffd082}
 .bakeTimer{color:#fff;margin:6px 0}
 .bakeTimer strong{display:block;font-size:clamp(2.6rem,11cqw,4.6rem);line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.bakeTimer span{display:block;line-height:1.45}
 .bakeStatus{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .bakeMoreTime{display:grid;gap:4px;color:#fff;margin-top:6px}
 .bakeMoreTime form{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}
@@ -96,6 +97,13 @@
  .bakeAxis>span{display:none}
  .bakeDaySteps li{grid-template-columns:78px minmax(0,1fr) auto;gap:8px}
  .bakeNext .button-row>button{flex:1 1 auto}
+}
+/* Keep the five planner buttons together. On small screens the icon sits above the name. */
+.bakingPlanner .moduleShortcuts{grid-template-columns:repeat(5,minmax(0,1fr))}
+.bakingPlanner .moduleShortcuts button{min-width:0}
+@media(max-width:900px){
+ .bakingPlanner .moduleShortcuts{gap:6px}
+ .bakingPlanner .moduleShortcuts button{flex-direction:column;justify-content:center;gap:4px;padding:8px 2px;min-height:58px;font-size:clamp(.7rem,2.9vw,.875rem);line-height:1.15;text-align:center}
 }
 @media print{
  .bakeDaySteps li{break-inside:avoid;padding:5px 0}
