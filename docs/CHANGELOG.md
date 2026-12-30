@@ -7,6 +7,7 @@ This is a branch snapshot at the first documentation update. Confirm live deploy
 ## Preview · Bake Day planner
 
 - Replaced the phase-by-phase production schedule with Bake Day in Baking Planner. It works back from a ready time (or forward from a start time), protects rise times, avoids double booking the baker, mixer and oven, and plans around sleep, fridge rises, oven warm-up and packing. See [Bake Day](bake-day.md).
+- Added a countdown for each step, with a slow red and green pulse at zero, extra time buttons and optional sound. Dividing steps show the count and weight per piece. Starting well before (or after) the planned time asks whether to start now or keep the plan.
 - Every mixer batch now gets its own time. Previously a dough split into several batches was scheduled for one.
 - Start bake day opens a live checklist that moves later steps when the baker is early or late. Calendar shows when to start and when the bake is ready.
 

@@ -56,7 +56,11 @@ export function customPlan(plan) {
   const loads=Math.ceil(quantity/capacity);
   const batches=steps.some(s=>s.resource==="mixer")?Math.max(1,plan.batchesByMixer):0;
   const duration=kind=>steps.reduce((n,s)=>n+(s.kind===kind?s.minutes:0),0);
-  const tasks=steps.flatMap(step=>{
+  // At the first shaping step, only what has gone into the dough so far gets divided.
+  const shaping=steps.findIndex(s=>s.kind==="Shaping");
+  const before=steps.slice(0,Math.max(0,shaping)).flatMap(s=>s.rows||[]);
+  const each=before.some(r=>r.measure?.amount!=null)?0:before.reduce((n,r)=>n+(Number(r.grams)||0),0)/Math.max(1,Number(recipe.yieldCount)||1);
+  const tasks=steps.flatMap((step,index)=>{
     const oven=step.resource==="oven";
     const repeats=oven?loads:step.resource==="mixer"?batches:1;
     const notes=[step.instructions];
@@ -71,6 +75,7 @@ export function customPlan(plan) {
       name:(step.title||step.kind)+(grouped?" × "+repeats:repeats>1?" "+(i+1)+"/"+repeats:""),
       duration:step.minutes*(grouped?repeats:1),resource:["note","list"].includes(step.resource)?"passive":step.resource,
       ...(oven?{temp:step.temp}:{}),
+      ...(index===shaping?{divide:{each}}:{}),
       note:notes.filter(Boolean).join(" · ")
     }));
   });

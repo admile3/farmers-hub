@@ -14,9 +14,21 @@
 .bakeSleep .field,.bakeHours .field{width:min(200px,100%)}
 .bakingPlanner .bakeCheck{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;cursor:pointer}
 .bakingPlanner .bakeCheck input{width:20px;height:20px;min-height:0;margin:0;flex:0 0 20px;accent-color:#345934}
-.bakeMore{border-top:1px solid #e3e6dc;padding-top:12px}
-.bakeMore summary,.bakeUpNext summary{cursor:pointer;font-weight:700;color:#345934}
-.bakeMore>*+*{margin-top:12px!important}
+.bakeOptions{border:1px solid #cedaca;border-radius:14px;background:#fbfaf5}
+.bakingPlanner .bakeOptions>button{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;text-align:left;padding:14px 16px;background:none;color:#345934;border-radius:14px;cursor:pointer}
+.bakingPlanner .bakeOptions>button:hover{background:#edf4e7}
+.bakeOptions>button strong{display:block;color:#172315}
+.bakeOptions>button small{display:block;color:#536350;font-size:.88rem;line-height:1.4;margin-top:2px}
+.bakeOptions>button b{display:inline-flex;align-items:center;gap:4px;border:1px solid #345934;border-radius:999px;background:#fff;padding:7px 12px;font-size:.88rem}
+.bakeOptions>button svg{transition:transform .2s}
+.bakeOptions>button[aria-expanded=true] b svg{transform:rotate(180deg)}
+.bakeOptions>div{padding:4px 16px 16px;display:grid;gap:12px}
+.bakeUpNext summary{cursor:pointer;font-weight:700;color:#345934}
+.bakingPlanner .bakeChoice{border:2px solid #d99a3b;border-radius:16px;background:#fff8ea;padding:18px 20px;display:grid;gap:12px;justify-items:start}
+.bakeChoice h3{margin:0;font-size:1.25rem}
+.bakeChoices{display:flex;flex-wrap:wrap;gap:12px}
+.bakingPlanner .bakeChoices button{display:grid;gap:2px;text-align:left;justify-items:start;padding:12px 20px;border-radius:14px;height:auto}
+.bakeChoices span{font-weight:400;font-size:.9rem}
 .bakeChill{display:flex;flex-wrap:wrap;gap:0 24px}
 .bakeAnswer{display:flex;flex-wrap:wrap;gap:10px 48px;background:#edf4e7;border-radius:14px;padding:18px 20px}
 .bakingPlanner .bakeAnswer p{color:#345934;font-size:.95rem}
@@ -44,6 +56,7 @@
 .bakeDaySteps time{white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
 .bakeDaySteps li small{display:block;color:#536350;margin-top:2px;line-height:1.45}
 .bakeDaySteps li div span{color:#536350}
+.bakeDaySteps li em{display:block;font-style:normal;font-weight:700;color:#345934;margin-top:2px}
 .bakeDaySteps .stepLength{color:#536350;font-size:.85rem;white-space:nowrap}
 .bakeDaySteps .heatStep strong{color:#9a451b}
 .bakeLive{display:grid;gap:18px;min-width:0}
@@ -52,7 +65,22 @@
 .bakingPlanner .bakeNext h3{font-size:clamp(1.5rem,5cqw,2.1rem);line-height:1.15}
 .bakingPlanner .bakeDay .bakeNext p.notice{color:#5c3408}
 .bakingPlanner .bakeDay .secondaryButton{border:1px solid #cedaca}
-.bakeNext .bakeWhen{font-weight:700}
+.bakeNext .bakeWhen{font-weight:700;display:flex;align-items:center;gap:8px}
+.bakeNext.due{animation:bakeDue 3.6s ease-in-out infinite}
+@keyframes bakeDue{0%,100%{background:#345934}50%{background:#a12b24}}
+.bakingPlanner .bakeDay .bakeNext .bakeDivide{font-size:1.15rem;font-weight:700;color:#ffd082}
+.bakeTimer{color:#fff;margin:6px 0}
+.bakeTimer strong{display:block;font-size:clamp(2.6rem,11cqw,4.6rem);line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.bakeStatus{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.bakeMoreTime{display:grid;gap:4px;color:#fff;margin-top:6px}
+.bakeMoreTime form{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}
+.bakingPlanner .bakeMoreTime input{width:90px;min-height:44px;border:0;border-radius:10px;padding:8px 12px;margin-left:6px;color:#172315;background:#fff}
+.bakeMoreTime small{flex-basis:100%;color:#ffd082}
+.bakingPlanner .bakeAlso{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;border:2px solid #a12b24;border-radius:14px;background:#fdf1ef;color:#7d1f19;padding:12px 16px}
+.bakingPlanner .bakeDay .bakeAlso p{color:#7d1f19}
+.bakeReady{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.bakeSmallTimer{font-size:1.25rem;font-variant-numeric:tabular-nums;color:#345934;margin-left:auto}
+@media(prefers-reduced-motion:reduce){.bakeNext.due{animation:none;background:#a12b24}.bakeOptions>button svg{transition:none}}
 .bakeNext .button-row{margin-top:8px}
 .bakingPlanner .bakeNext .primaryButton{background:#ffd082;color:#172315;min-height:48px;padding-inline:26px}
 .bakeHeat{display:flex;gap:8px;align-items:center}

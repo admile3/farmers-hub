@@ -11,6 +11,12 @@ The schedule logic is in `src/lib/bakeDay.mjs` and the screen is `src/components
 - Different oven temperatures (25°F or more apart) get 15 minutes between products. A cold oven needs its warm-up time, and that cannot begin during sleep hours.
 - If a bake cannot fit around sleep or proofing space, the planner still shows a schedule with a warning.
 
+## Countdown
+
+- `startedAt` holds when each step began and `ringAt` holds a changed finish time, both in milliseconds. `extra` keeps the schedule in step in whole minutes. Finishing one step starts the next when it is already due.
+- The timer and optional chime need the page open. The app asks the phone to keep the screen awake, which some phones refuse. There are no alerts once the page is closed.
+- Weight per piece is total dough divided by quantity, before baking. A recipe without a divide step shows it on shaping. In Custom recipes it uses ingredients listed before the first Shaping step, and leaves the weight out if any of them has no weight.
+
 ## Known limits
 
 - One baker, one mixer and one oven. Products do not share an oven load.

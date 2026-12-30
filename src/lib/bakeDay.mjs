@@ -21,6 +21,14 @@ export function bakeDaySettings(settings={}) {
   next.fridgeMax=Math.min(72,Math.max(next.fridgeMin,Number(next.fridgeMax)||next.fridgeMin));
   return next;
 }
+const number=n=>Number(n).toLocaleString("en-US",{maximumFractionDigits:0});
+export function divideNote(count,unit,grams) {
+  if(!(count>0)) return "";
+  const name=count===1?unit.replace(/ves$/,"f").replace(/([^s])s$/,"$1"):unit;
+  const weight=grams>0?`about ${number(grams)} g (${(grams/28.3495).toFixed(1)} oz)`:"";
+  if(count===1) return `Makes 1 ${name}${weight?", "+weight:""}`;
+  return `Divide into ${number(count)} ${name}${weight?", "+weight+" each":""}`;
+}
 export const canChill=plan=>!plan.tasks && plan.recipe.process.finalProofMin>0;
 
 // kind: hands (baker), mix (baker + mixer), oven (baker + oven, door open), bake (oven), wait
@@ -49,7 +57,8 @@ function buildChain(plan,opt) {
       const minutes=Math.round(Number(step.duration)||0);
       if(step.resource==="oven") bake(step.name,minutes,Number(step.temp)||plan.bakeTempF||350,(step.note||"").replace(/^\d+°F( · )?/,""));
       else add(step.name,step.resource==="mixer"?"mix":step.resource==="baker"?"hands":"wait",
-        step.resource==="passive"?near5(minutes):up5(minutes),{note:step.note||""});
+        step.resource==="passive"?near5(minutes):up5(minutes),
+        {note:step.note||"",...(step.divide?{divide:divideNote(plan.quantity,recipe.unitsLabel||"pieces",step.divide.each)}:{})});
     }
   } else {
     const rest=recipe.mixingMethod==="straight"?0:near5(p.autolyseMin);
@@ -69,9 +78,11 @@ function buildChain(plan,opt) {
     const gap=Math.min(Number(p.foldIntervalMin)||30,Math.floor((bulk-foldMin)/(folds+1)/5)*5);
     if(gap>=foldMin) for(let i=1;i<=folds;i++)
       add("Fold "+i,"hands",foldMin,{at:start+i*gap,after:mixed,lag:i*gap,flex:10,side:true});
-    if(p.divideAndPreshapeMin>0) add("Divide and pre-shape","hands",up5(p.divideAndPreshapeMin));
+    const divide=divideNote(plan.quantity,recipe.unitsLabel||"units",plan.doughWeight/plan.quantity);
+    if(p.divideAndPreshapeMin>0) add("Divide and pre-shape","hands",up5(p.divideAndPreshapeMin),{divide});
     if(p.benchRestMin>0) add("Bench rest","wait",near5(p.benchRestMin));
-    if(p.finalShapeMin>0) add("Final shape","hands",up5(p.finalShapeMin));
+    if(p.finalShapeMin>0) add(p.divideAndPreshapeMin>0?"Final shape":"Divide and shape","hands",up5(p.finalShapeMin),
+      p.divideAndPreshapeMin>0?{}:{divide});
     const chill=canChill(plan) && opt.fridge[recipe.id];
     const proof=chill?opt.fridgeMin*60:near5(plan.finalProofMin);
     if(proof) add(chill?"Rise in the fridge":"Final rise","wait",proof,
@@ -256,6 +267,14 @@ export function planBakeDay(plans,settings) {
     preheats:preheatTimes(tasks,opt.preheatMin)};
 }
 
+// Start a bake right away. If it can't fit around sleep from here, say so and use the sleep hours.
+export function planFromNow(plans,settings,minute) {
+  const bakeDay={...bakeDaySettings(settings),mode:"start",startAt:Math.floor(minute/60)+":"+minute%60};
+  const rested=planBakeDay(plans,{...settings,bakeDay});
+  if(rested.start!==null && rested.start<=minute+15 && !(bakeDay.rest && rested.warnings.some(w=>w.includes("sleep hours")))) return {...rested,late:false};
+  return {...planBakeDay(plans,{...settings,bakeDay:{...bakeDay,rest:false}}),late:bakeDay.rest};
+}
+
 export function preheatTimes(tasks,minutes) {
   const out=[], ovens=tasks.filter(t=>t.kind==="oven").sort((a,b)=>a.start-b.start);
   let previous=null;
@@ -270,8 +289,14 @@ export function preheatTimes(tasks,minutes) {
 }
 
 // During the bake: keep the order, start each step when the one before it really finished.
-// done: {taskId: minute finished}. extra: {taskId: minutes added to a rise}. hold: nothing new starts before this minute.
-export function liveTasks(planned,{done={},extra={},hold=null}={},now) {
+// done: {taskId: minute finished}. started: {taskId: minute the baker began it}. extra: {taskId: minutes added to a rise}. hold: nothing new starts before this minute.
+export function liveTasks(planned,{done={},started={},extra={},hold=null}={},now) {
+  // Starting the next step ends the rise or bake before it, even if the timer had time left.
+  const closed=new Map();
+  for(const t of planned) if(t.after && !t.lag) {
+    const when=started[t.id] ?? done[t.id];
+    if(when!==undefined) closed.set(t.after,when);
+  }
   const free={baker:-Infinity,mixer:-Infinity,oven:-Infinity}, byId=new Map();
   const original=new Map(planned.map(t=>[t.id,t]));
   const result=[];
@@ -289,20 +314,23 @@ export function liveTasks(planned,{done={},extra={},hold=null}={},now) {
     if(finished) {
       const end=done[task.id];
       start=Math.min(Math.max(start,before && !task.lag?before.end:-Infinity),end-Math.min(task.dur,1));
-      const row={...task,start,end,done:true,late:0};
+      const row={...task,start,end,done:true,ready,late:0};
       byId.set(task.id,row); result.push(row);
       for(const r of needs) free[r]=Math.max(free[r],end);
       continue;
     }
     for(const r of needs) start=Math.max(start,free[r]);
-    if(active) start=Math.max(start,now-task.dur,hold??-Infinity);
+    const begun=active && Object.hasOwn(started,task.id);
+    if(begun) start=started[task.id];
+    else if(active) start=Math.max(start,now,hold??-Infinity);
     let dur=task.dur+(extra[task.id]||0);
     // A fridge rise can absorb a late start, down to its shortest time.
     if(task.least) dur=Math.max(task.least,task.end-start)+(extra[task.id]||0);
-    const end=active?Math.max(start+dur,now):start+dur;
+    let end=active?Math.max(start+dur,now):start+dur;
+    if(!active && closed.has(task.id)) end=Math.max(start,Math.min(end,closed.get(task.id)));
     // Rises, rests and baking pass by themselves once the step before them is ticked off.
-    const passed=!active && (!before || before.done) && end<=now;
-    const row={...task,start,end,dur,done:passed,late:before && active?Math.round(start-ready):0};
+    const passed=!active && (!before || before.done) && (end<=now || closed.has(task.id));
+    const row={...task,start,end,dur,done:passed,begun,ready,late:before && active?Math.round(start-ready):0};
     byId.set(task.id,row); result.push(row);
     for(const r of needs) free[r]=Math.max(free[r],end);
   }
@@ -313,6 +341,10 @@ export function nowMinute(date,time=Date.now()) {
   const at=new Date(time);
   const [y,m,d]=String(date).split("-").map(Number);
   return Math.round((Date.UTC(at.getFullYear(),at.getMonth(),at.getDate())-Date.UTC(y,m-1,d))/60000)+at.getHours()*60+at.getMinutes();
+}
+export function minuteTime(date,minute) {
+  const [y,m,d]=String(date).split("-").map(Number);
+  return new Date(y,m-1,d,0,minute).getTime();
 }
 export function dayLabel(date,minute) {
   const [y,m,d]=String(date).split("-").map(Number);

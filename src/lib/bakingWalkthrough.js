@@ -82,7 +82,7 @@ export const bakingGuide = {
     },
     schedule: {
       view: "day", title: "Plan your bake day",
-      text: "Set when everything must be ready and the hours you sleep. The planner works back to when each dough starts. On the day, choose the “Start bake day” button to check off steps as you go."
+      text: "Set when everything must be ready and the hours you sleep. The planner works back to when each dough starts. On the day, choose the “Start bake day” button for a countdown on each step."
     },
     save: {
       view: "planner", title: "Save your work",

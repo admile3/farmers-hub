@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Clock, Flame, Minus, Play, Plus, Undo2 } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, BellRing, CheckCircle2, ChevronDown, Flame, Minus, Package, Play, Plus, Snowflake, Undo2, Volume2, VolumeX } from "lucide-react";
 import { minutesToClock, minutesToLabel } from "../lib/bakingCalculations.mjs";
-import { bakeDaySettings, canChill, dayLabel, handsOn, liveTasks, nowMinute, preheatTimes, DAY } from "../lib/bakeDay.mjs";
+import { bakeDaySettings, canChill, dayLabel, handsOn, liveTasks, minuteTime, nowMinute, planFromNow, preheatTimes, DAY } from "../lib/bakeDay.mjs";
 import "./bakeDay.css";
 
 const at = minute => minutesToClock(minute);
@@ -31,6 +31,7 @@ export function BakeSteps({ tasks, preheats, date }) {
           <div>{heat
             ? <strong>{heat.cold ? `Turn the oven on to ${Math.round(heat.temp)}°F` : `Set the oven to ${Math.round(heat.temp)}°F`}</strong>
             : <><strong>{task.name}</strong> <span>{task.product}</span>
+              {task.divide && <em>{task.divide}</em>}
               {(task.note || thenText(task, tasks)) &&
                 <small>{[task.note, thenText(task, tasks)].filter(Boolean).join(" · ")}</small>}</>}
           </div>
@@ -80,44 +81,155 @@ function Timeline({ tasks, date, now }) {
   </figure>;
 }
 
-function until(minutes) {
-  if (minutes < 1) return "now";
-  return "in " + minutesToLabel(minutes);
+// 1:04:09, with days in front when a step is a long way off.
+function countdown(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const days = Math.floor(total / 86400), hours = Math.floor(total % 86400 / 3600);
+  const two = n => String(n).padStart(2, "0");
+  const rest = two(Math.floor(total % 3600 / 60)) + ":" + two(total % 60);
+  return (days ? days + (days === 1 ? " day " : " days ") : "") + (days || hours ? hours + ":" : "") + rest;
 }
 
-function LiveBake({ progress, onProgress, onFinish, saveError }) {
-  const { date, tasks: planned } = progress;
-  const [now, setNow] = useState(() => nowMinute(date));
+function useKeepAwake() {
   useEffect(() => {
-    const tick = () => setNow(nowMinute(date));
-    tick();
-    const timer = setInterval(tick, 15000);
+    let lock = null, closed = false;
+    const ask = async () => {
+      if (document.visibilityState !== "visible" || !navigator.wakeLock) return;
+      try {
+        const next = await navigator.wakeLock.request("screen");
+        if (closed) next.release(); else lock = next;
+      } catch { /* Low battery mode can refuse. The timer still works. */ }
+    };
+    ask();
+    document.addEventListener("visibilitychange", ask);
+    return () => { closed = true; document.removeEventListener("visibilitychange", ask); lock?.release(); };
+  }, []);
+}
+
+function useChime(ringing, on) {
+  const audio = useRef(null);
+  const play = () => {
+    try {
+      audio.current ||= new (window.AudioContext || window.webkitAudioContext)();
+      audio.current.resume();
+      [0, .35, .7].forEach((delay, i) => {
+        const tone = audio.current.createOscillator(), volume = audio.current.createGain();
+        const start = audio.current.currentTime + delay;
+        tone.frequency.value = [660, 660, 880][i];
+        volume.gain.setValueAtTime(.0001, start);
+        volume.gain.exponentialRampToValueAtTime(.3, start + .03);
+        volume.gain.exponentialRampToValueAtTime(.0001, start + .3);
+        tone.connect(volume).connect(audio.current.destination);
+        tone.start(start); tone.stop(start + .32);
+      });
+    } catch { /* No sound available. The card still changes. */ }
+  };
+  useEffect(() => {
+    if (!ringing || !on) return;
+    play();
+    const again = setInterval(play, 30000);
+    return () => clearInterval(again);
+  }, [ringing, on]);
+  useEffect(() => () => { audio.current?.close(); }, []);
+  return play;
+}
+
+function MoreTime({ label, onAdd }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  function add(event) {
+    event.preventDefault();
+    const minutes = Number(text);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 720) { setError("Enter 1 to 720 minutes."); return; }
+    onAdd(minutes); setOpen(false); setText(""); setError("");
+  }
+  return <div className="bakeMoreTime">
+    <span>{label}</span>
+    <div className="button-row">
+      <button type="button" className="secondaryButton" onClick={() => onAdd(5)}>+5 min</button>
+      <button type="button" className="secondaryButton" onClick={() => onAdd(15)}>+15 min</button>
+      <button type="button" className="secondaryButton" aria-expanded={open} onClick={() => setOpen(!open)}>Other</button>
+    </div>
+    {open && <form onSubmit={add} noValidate>
+      <label>Minutes to add <input autoFocus type="number" inputMode="numeric" min="1" max="720" value={text}
+        aria-describedby="bakeTimeError" onChange={e => { setText(e.target.value); setError(""); }} /></label>
+      <button type="submit" className="secondaryButton">Add time</button>
+      <small id="bakeTimeError" aria-live="polite">{error}</small>
+    </form>}
+  </div>;
+}
+
+function newBake(date, plan, preheatMin, beginNow) {
+  const next = { date, preheatMin, tasks: plan.tasks, done: {}, startedAt: {}, extra: {}, hold: null, order: [] };
+  return beginNow ? beginDueStep(next) : next;
+}
+const liveState = progress => ({ ...progress,
+  started: Object.fromEntries(Object.entries(progress.startedAt || {}).map(([id, time]) => [id, nowMinute(progress.date, time)])) });
+// Moving straight from one step to the next starts its timer without another tap.
+function beginDueStep(progress) {
+  const now = nowMinute(progress.date);
+  const next = liveTasks(progress.tasks, liveState(progress), now).find(t => handsOn(t) && t.dur > 0 && !t.done);
+  if (!next || next.begun || next.start > now) return progress;
+  return { ...progress, startedAt: { ...progress.startedAt, [next.id]: Date.now() } };
+}
+
+function LiveBake({ progress, onProgress, onFinish, onStartNow, saveError }) {
+  const { date, tasks: planned } = progress;
+  const [clock, setClock] = useState(Date.now);
+  const [sound, setSound] = useState(false);
+  useKeepAwake();
+  useEffect(() => {
+    const tick = () => setClock(Date.now());
+    const timer = setInterval(tick, 1000);
     document.addEventListener("visibilitychange", tick);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
-  }, [date]);
-  const tasks = useMemo(() => liveTasks(planned, progress, now), [planned, progress, now]);
+  }, []);
+  const now = nowMinute(date, clock);
+  const tasks = useMemo(() => liveTasks(planned, liveState(progress), now), [planned, progress, now]);
   const steps = tasks.filter(t => handsOn(t) && t.dur > 0);
   const left = steps.filter(t => !t.done);
-  const next = left[0];
-  const rising = tasks.filter(t => !handsOn(t) && t.dur > 0 && !t.done && t.start <= now &&
-    (!t.after || tasks.find(x => x.id === t.after)?.done));
+  const next = left.find(t => t.begun) || left[0];
+  const byId = id => tasks.find(t => t.id === id);
+  const going = tasks.filter(t => !handsOn(t) && t.dur > 0 && !t.done && t.start <= now && (!t.after || byId(t.after)?.done));
+  const alsoDue = left.filter(t => t !== next && t.ready <= now && byId(t.after)?.done && !handsOn(byId(t.after)));
   const heats = preheatTimes(tasks, progress.preheatMin).filter(p => p.at > now - 20);
   const ready = Math.max(...tasks.map(t => t.end));
   const plannedReady = Math.max(...planned.map(t => t.end));
-  const over = next && tasks.find(t => t.id === next.after);
-  const waiting = over?.rise ? Math.round(Math.max(now, next.start) - over.end) : 0;
 
+  const begun = !!next?.begun;
+  const target = !next ? 0 : begun ? (progress.ringAt?.[next.id] ?? progress.startedAt[next.id] + next.dur * 60000) : minuteTime(date, next.start);
+  // An unstarted step that is due stays at the current minute, so it always reads as due.
+  const due = !!next && (begun ? clock >= target : next.start <= now);
+  const over = next && (begun ? Math.floor((clock - target) / 60000) : Math.max(0, now - Math.max(next.ready, progress.hold ?? -Infinity)));
+  const early = next && !begun && !progress.order.length && next.start - now > 60;
+  const play = useChime(due || alsoDue.length > 0, sound);
+  const status = !next ? "" : due ? (begun ? `Time’s up: ${next.name}, ${next.product}` : `Time to start: ${next.name}, ${next.product}`) : "";
+
+  const update = patch => onProgress({ ...progress, ...patch });
+  function start(task) {
+    update({ hold: null, startedAt: { ...progress.startedAt, [task.id]: Date.now() } });
+  }
   function finish(task) {
-    onProgress({ ...progress, hold: null, done: { ...progress.done, [task.id]: nowMinute(date) }, order: [...progress.order, task.id] });
+    const { [task.id]: _, ...others } = progress.startedAt || {};
+    onProgress(beginDueStep({ ...progress, hold: null, startedAt: task === next ? progress.startedAt : others,
+      done: { ...progress.done, [task.id]: nowMinute(date) }, order: [...progress.order, task.id] }));
   }
   function undo() {
-    const order = progress.order.slice(0, -1), done = { ...progress.done };
-    delete done[progress.order.at(-1)];
-    onProgress({ ...progress, done, order });
+    const last = progress.order.at(-1), done = { ...progress.done };
+    delete done[last];
+    const startedAt = Object.fromEntries(Object.entries(progress.startedAt || {}).filter(([id]) => id === last || Object.hasOwn(done, id)));
+    update({ done, startedAt, order: progress.order.slice(0, -1) });
   }
   function addTime(task, minutes) {
-    const total = (progress.extra[task.id] || 0) + minutes;
-    onProgress({ ...progress, extra: { ...progress.extra, [task.id]: total } });
+    update({ extra: { ...progress.extra, [task.id]: (progress.extra[task.id] || 0) + minutes } });
+  }
+  function wait(minutes) {
+    if (!begun) { update({ hold: Math.max(now, next.start) + minutes }); return; }
+    // Once time is up, count the extra minutes from now. The schedule rounds up to whole minutes.
+    const ring = (due ? Date.now() : target) + minutes * 60000;
+    const extra = Math.ceil((ring - target) / 60000);
+    update({ ringAt: { ...progress.ringAt, [next.id]: ring }, extra: { ...progress.extra, [next.id]: (progress.extra[next.id] || 0) + extra } });
   }
   function end() {
     if (left.length && !window.confirm("End this bake day? Your checked-off steps will be cleared. Your recipes and plan stay the same.")) return;
@@ -126,19 +238,31 @@ function LiveBake({ progress, onProgress, onFinish, saveError }) {
 
   return <div className="bakeLive">
     {saveError && <p role="alert" className="notice warning-box">{saveError}</p>}
-    <div className="bakeNext" aria-live="polite">
+    {early && <div className="bakeChoice">
+      <h3>You don’t need to start yet</h3>
+      <p>This bake begins {dayLabel(date, next.start)} at {at(next.start)}. You can leave this page and come back.</p>
+      {onStartNow && <button type="button" className="secondaryButton" onClick={onStartNow}>Start baking now instead</button>}
+    </div>}
+    <p className="bakeStatus" aria-live="assertive">{status}</p>
+    <div className={"bakeNext" + (due ? " due" : "")}>
       {next ? <>
-        <p className="bakeWhen">{next.start <= now ? "Do this now" : `Next, ${until(next.start - now)}`}</p>
+        <p className="bakeWhen">{due && <BellRing size={18} />}{begun ? (due ? "Time’s up" : "Working on") : due ? "Time to start" : "Up next"}</p>
         <h3>{next.name}</h3>
         <p>{next.product} · {next.qty} {next.unit}{next.note ? " · " + next.note : ""}</p>
-        <p className="bakeClock">{at(next.start)} · {minutesToLabel(next.dur)}</p>
-        {waiting >= 10 && <p className="notice warning-box">This dough is {waiting} minutes past its rise. Do it next, or chill it.</p>}
+        {next.divide && <p className="bakeDivide">{next.divide}</p>}
+        <div className="bakeTimer" role="timer" aria-label={begun ? "Time left on this step" : "Time until this step"}>
+          <strong>{due ? (over > 0 ? `${minutesToLabel(over)} over` : begun ? "0:00" : "Now") : countdown(target - clock)}</strong>
+          <span>{begun ? `${minutesToLabel(next.dur)} step, began ${at(next.start)}` :
+            due ? `Allow ${minutesToLabel(next.dur)}` :
+            `until ${next.start - now >= 720 ? dayLabel(date, next.start) + " at " : ""}${at(next.start)}`}</span>
+        </div>
         <div className="button-row">
-          <button type="button" className="primaryButton" onClick={() => finish(next)}><CheckCircle2 size={18} /> Done</button>
-          <button type="button" className="secondaryButton"
-            onClick={() => onProgress({ ...progress, hold: Math.max(now, next.start) + 15 })}><Clock size={16} /> I need 15 more minutes</button>
+          {!begun && <button type="button" className="primaryButton" onClick={() => start(next)}><Play size={18} /> {due ? "Start step" : "Start early"}</button>}
+          {begun && <button type="button" className="primaryButton" onClick={() => finish(next)}><CheckCircle2 size={18} /> Done</button>}
+          {!begun && due && <button type="button" className="secondaryButton" onClick={() => finish(next)}><CheckCircle2 size={16} /> Already done</button>}
           {!!progress.order.length && <button type="button" className="secondaryButton" onClick={undo}><Undo2 size={16} /> Undo last</button>}
         </div>
+        {!early && <MoreTime key={next.id} label={begun ? "Need longer?" : "Not ready yet?"} onAdd={wait} />}
       </> : <>
         <h3>That’s everything. Nice bake!</h3>
         <div className="button-row">
@@ -147,14 +271,21 @@ function LiveBake({ progress, onProgress, onFinish, saveError }) {
         </div>
       </>}
     </div>
-    <p className="bakeReady"><strong>Ready {dayLabel(date, ready)} at {at(ready)}</strong>
+    {alsoDue.map(t => <div className="bakeAlso" key={t.id}>
+      <BellRing size={18} /><p><strong>{t.name}: {t.product}</strong> is ready too{t.divide ? ". " + t.divide : ""}.</p>
+      <button type="button" className="secondaryButton" onClick={() => finish(t)}>Done</button>
+    </div>)}
+    <div className="bakeReady"><p><strong>Ready {dayLabel(date, ready)} at {at(ready)}</strong>
       {ready - plannedReady >= 5 && ` · ${minutesToLabel(ready - plannedReady)} later than planned`}</p>
+      <button type="button" className="secondaryButton" aria-pressed={sound} onClick={() => { if (!sound) play(); setSound(!sound); }}>
+        {sound ? <Volume2 size={16} /> : <VolumeX size={16} />} {sound ? "Sound on" : "Sound off"}</button></div>
     {heats[0] && next && heats[0].at - now < 60 && <p className="notice bakeHeat"><Flame size={16} />
       {heats[0].cold ? "Turn the oven on" : "Change the oven"} to {Math.round(heats[0].temp)}°F {heats[0].at <= now ? "now" : "at " + at(heats[0].at)}.</p>}
-    {!!rising.length && <div className="bakeRising">
+    {!!going.length && <div className="bakeRising">
       <h4>Going now</h4>
-      {rising.map(t => <div key={t.id}>
-        <span><strong>{t.product}</strong><small>{t.name} · until {at(t.end)}{t.end > now ? `, ${minutesToLabel(t.end - now)} left` : ""}</small></span>
+      {going.map(t => <div key={t.id}>
+        <span><strong>{t.product}</strong><small>{t.name} · until {at(t.end)}</small></span>
+        <b className="bakeSmallTimer">{countdown(minuteTime(date, t.end) - clock)}</b>
         {t.kind === "wait" && <span className="button-row">
           <button type="button" aria-label={`Move ${t.product} ${t.name} along 15 minutes sooner`} disabled={t.end - now < 15} onClick={() => addTime(t, -15)}><Minus size={14} /> 15 min</button>
           <button type="button" aria-label={`Give ${t.product} ${t.name} 15 more minutes`} onClick={() => addTime(t, 15)}><Plus size={14} /> 15 min</button>
@@ -168,17 +299,62 @@ function LiveBake({ progress, onProgress, onFinish, saveError }) {
   </div>;
 }
 
+function today() {
+  const d = new Date();
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+}
+function startNow(plans, settings) {
+  const date = today(), plan = planFromNow(plans, settings, nowMinute(date));
+  return { date, plan };
+}
+
+function StartChoice({ plans, plan, settings, date, onKeep, onStart }) {
+  const [instead] = useState(() => startNow(plans, settings));
+  const box = useRef(null);
+  useEffect(() => { box.current.focus(); }, []);
+  const wait = plan.start - nowMinute(date);
+  return <div className="bakeChoice" ref={box} tabIndex={-1} role="group" aria-labelledby="bakeChoiceTitle">
+    <h3 id="bakeChoiceTitle">{wait > 0 ? `It’s ${minutesToLabel(wait)} too early for this plan` : "This plan’s start time has passed"}</h3>
+    <p>To be ready {dayLabel(date, plan.ready)} at {at(plan.ready)}, you {wait > 0 ? "start" : "needed to start"} {dayLabel(date, plan.start)} at {at(plan.start)}.</p>
+    <div className="bakeChoices">
+      <button type="button" className="primaryButton" onClick={() => onStart(instead)}>
+        <strong>Start baking now</strong><span>Ready {dayLabel(instead.date, instead.plan.ready)} at {at(instead.plan.ready)}</span></button>
+      <button type="button" className="secondaryButton" onClick={onKeep}>
+        <strong>{wait > 0 ? "Keep my plan" : "Choose another time"}</strong><span>{wait > 0 ? `Come back ${dayLabel(date, plan.start)}` : "Go back to the planner"}</span></button>
+    </div>
+    {instead.plan.late && <p>Starting now means some steps fall during your sleep hours.</p>}
+  </div>;
+}
+
+function Options({ icon: Icon, title, value, defaultOpen, children }) {
+  const [open, setOpen] = useState(!!defaultOpen);
+  return <section className="bakeOptions">
+    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Icon size={20} /><span><strong>{title}</strong><small>{value}</small></span>
+      <b>{open ? "Close" : "Change"} <ChevronDown size={16} /></b></button>
+    {open && <div>{children}</div>}
+  </section>;
+}
+
 export default function BakeDay({ plans, plan, settings, date, onDate, onSettings, onEditItems, progress, onProgress, onFinish, saveError }) {
   const opt = bakeDaySettings(settings);
   const change = patch => onSettings({ ...opt, ...patch });
   const chillable = plans.filter(canChill);
   const chilled = chillable.some(p => opt.fridge[p.recipe.id]);
   const now = nowMinute(date);
+  const [choosing, setChoosing] = useState(false);
+  const begin = ({ date: day, plan: from }) => { setChoosing(false); onProgress(newBake(day, from, opt.preheatMin, true)); };
+  function startDay() {
+    // Close to the planned time, go straight in. Otherwise ask what they meant.
+    if (plan.start - now > 60 || now - plan.start > 5) setChoosing(true);
+    else onProgress(newBake(date, plan, opt.preheatMin, true));
+  }
   const missed = plan.start !== null && now - plan.start > 5;
 
   if (progress) return <div className="card panel bakeDay"><div className="section-head"><div><h2>Bake day in progress</h2>
     <p>Check off each step. If you’re early or late, the rest of the day moves with you.</p></div></div>
-    <LiveBake progress={progress} onProgress={onProgress} onFinish={onFinish} saveError={saveError} /></div>;
+    <LiveBake progress={progress} onProgress={onProgress} onFinish={onFinish}
+      onStartNow={plans.length ? () => begin(startNow(plans, settings)) : null} saveError={saveError} /></div>;
 
   if (!plans.length) return <div className="card panel bakeDay"><h2>Plan your bake day</h2>
     <p>Choose what you’re baking first. Then we’ll work out when to start each dough.</p>
@@ -207,17 +383,18 @@ export default function BakeDay({ plans, plan, settings, date, onDate, onSetting
         <label className="field"><span>Up at</span><input className="text-field" type="time" value={opt.restTo} onChange={e => e.target.value && change({ restTo: e.target.value })} /></label></>}
     </div>
 
-    {!!chillable.length && <details className="bakeMore" open={chilled || undefined}><summary>Let a dough rise overnight in the fridge</summary>
+    {!!chillable.length && <Options icon={Snowflake} title="Overnight fridge rise" defaultOpen={chilled}
+      value={chilled ? chillable.filter(p => opt.fridge[p.recipe.id]).map(p => p.recipe.name).join(", ") + ` · ${opt.fridgeMin} to ${opt.fridgeMax} hours` : "None. Choose a dough to chill and bake in the morning."}>
       <p className="muted small">Pick doughs whose recipe allows a cold final rise. They bake straight from the fridge.</p>
       <div className="bakeChill">{chillable.map(p => <label className="bakeCheck" key={p.recipe.id}>
         <input type="checkbox" checked={!!opt.fridge[p.recipe.id]} onChange={e => change({ fridge: { ...opt.fridge, [p.recipe.id]: e.target.checked } })} /><span>{p.recipe.name}</span></label>)}</div>
       {chilled && <div className="bakeHours"><NumberField label="Shortest fridge rise (hours)" value={opt.fridgeMin} min={1} max={72} onChange={fridgeMin => change({ fridgeMin, fridgeMax: Math.max(fridgeMin, opt.fridgeMax) })} />
         <NumberField label="Longest fridge rise (hours)" value={opt.fridgeMax} min={opt.fridgeMin} max={72} onChange={fridgeMax => change({ fridgeMax })} /></div>}
-    </details>}
-    <details className="bakeMore"><summary>Packing and oven time</summary>
+    </Options>}
+    <Options icon={Package} title="Packing and oven warm-up" value={`${opt.packMin} min to pack each product · ${opt.preheatMin} min to heat the oven`}>
       <div className="bakeHours"><NumberField label="Packing, minutes per product" value={opt.packMin} min={0} max={240} onChange={packMin => change({ packMin })} />
         <NumberField label="Oven warm-up, minutes" value={opt.preheatMin} min={0} max={180} onChange={preheatMin => change({ preheatMin })} /></div>
-      <p className="muted small">Set oven space in each recipe, and mixer size and proofing space in Settings.</p></details>
+      <p className="muted small">Set oven space in each recipe, and mixer size and proofing space in Settings.</p></Options>
 
     {plan.start !== null && <div className="bakeAnswer" aria-live="polite">
       <p>Start <strong>{dayLabel(date, plan.start)} at {at(plan.start)}</strong></p>
@@ -230,9 +407,9 @@ export default function BakeDay({ plans, plan, settings, date, onDate, onSetting
 
     {!!plan.tasks.length && <>
       <div data-walk="schedule"><Timeline tasks={plan.tasks} date={date} now={now} /></div>
-      <button type="button" className="primaryButton bakeStart" onClick={() => onProgress({ date, preheatMin: opt.preheatMin, tasks: plan.tasks, done: {}, extra: {}, hold: null, order: [] })}>
-        <Play size={17} /> Start bake day</button>
-      <p className="muted small">Starting lets you check off steps and adjusts the times as you go.</p>
+      {choosing ? <StartChoice key={date + plan.start} plans={plans} plan={plan} settings={settings} date={date} onKeep={() => setChoosing(false)} onStart={begin} />
+        : <button type="button" className="primaryButton bakeStart" onClick={startDay}><Play size={17} /> Start bake day</button>}
+      <p className="muted small">You’ll get a countdown for each step, and the times move with you if you run early or late.</p>
       <BakeSteps tasks={plan.tasks} preheats={plan.preheats} date={date} />
       <p className="muted small">Times are estimates from your recipes and room temperature. Go by how the dough looks and feels.</p>
     </>}

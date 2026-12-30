@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {normalizeRecipe,calculateRecipePlan,defaultSettings} from "../src/lib/bakingCalculations.mjs";
-import {planBakeDay,liveTasks,bakeDaySettings,nowMinute,dayLabel,handsOn} from "../src/lib/bakeDay.mjs";
+import {planBakeDay,planFromNow,divideNote,liveTasks,bakeDaySettings,nowMinute,dayLabel,handsOn} from "../src/lib/bakeDay.mjs";
 
 const bread=(id,process={},rest={})=>normalizeRecipe({id,name:id,unitsLabel:"loaves",preBakeUnitWeight:800,hydrationPct:75,starterPct:20,saltPct:2,
   ovenCapacityUnits:8,batchMaxDoughG:7000,...rest,process:{autolyseMin:30,mixMin:12,bulkMin:300,foldCount:4,foldIntervalMin:30,foldDurationMin:5,
@@ -82,7 +82,7 @@ test("live day follows late, early and slow-dough changes",()=>{
   const slow=liveTasks(tasks,{done:{[mix.id]:mix.end},extra:{[bulk.id]:30}},mix.end);
   assert.equal(find(slow,"Final rise").start,find(tasks,"Final rise").start+30);
   const forgotten=liveTasks(tasks,{},mix.end+90);
-  assert.equal(find(forgotten,"Mix dough").end,mix.end+90);
+  assert.equal(find(forgotten,"Mix dough").start,mix.end+90);
   const held=liveTasks(tasks,{hold:mix.start+15},mix.start);
   assert.equal(find(held,"Mix dough").start,mix.start+15);
 });
@@ -99,4 +99,31 @@ test("dates and older settings work",()=>{
   assert.equal(nowMinute("2027-01-02",new Date(2027,0,1,23,30).getTime()),-30);
   assert.equal(dayLabel("2027-01-01",-30),"Thursday, Dec 31");
   assert.deepEqual(day([]).tasks,[]);
+});
+test("dividing shows how many and how heavy each piece is",()=>{
+  assert.equal(divideNote(6,"loaves",850),"Divide into 6 loaves, about 850 g (30.0 oz) each");
+  assert.equal(divideNote(1,"loaves",850),"Makes 1 loaf, about 850 g (30.0 oz)");
+  const {tasks}=day([[pan,6]],{rest:false});
+  assert.match(tasks.find(t=>t.name==="Divide and pre-shape").divide,/^Divide into 6 loaves, about 800 g/);
+  const noDivide=day([[ciabatta,12]],{rest:false}).tasks;
+  assert.match(noDivide.find(t=>t.name==="Divide and shape").divide,/12 loaves, about 320 g/);
+});
+test("a started step keeps its start and an early start ends the rise",()=>{
+  const {tasks}=day([[pan,6]],{rest:false}), find=(list,name)=>list.find(t=>t.name===name);
+  const mix=find(tasks,"Mix dough"), bulk=find(tasks,"Bulk rise"), divide=find(tasks,"Divide and pre-shape");
+  const running=liveTasks(tasks,{started:{[mix.id]:mix.start+3}},mix.start+5);
+  assert.equal(find(running,"Mix dough").end,mix.end+3);
+  const folds=Object.fromEntries(tasks.filter(t=>t.name.startsWith("Fold")).map(t=>[t.id,t.end]));
+  const early=liveTasks(tasks,{done:{[mix.id]:mix.end,...folds},started:{[divide.id]:divide.start-30}},divide.start-30);
+  assert.equal(find(early,"Bulk rise").end,bulk.end-30);
+  assert.ok(find(early,"Bulk rise").done);
+  assert.equal(find(early,"Bake").start,find(tasks,"Bake").start-30);
+});
+test("starting now begins now, and says when that runs into sleep",()=>{
+  const settings={...defaultSettings,bakeDay:{readyAt:"07:00"}};
+  const plans=[calculateRecipePlan(pan,6,{tempF:72,humidityPct:55},settings)];
+  const morning=planFromNow(plans,settings,367);
+  assert.equal(morning.start,367); assert.equal(morning.late,false);
+  const evening=planFromNow(plans,settings,20*60);
+  assert.equal(evening.start,20*60); assert.equal(evening.late,true);
 });
