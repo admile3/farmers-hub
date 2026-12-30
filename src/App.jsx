@@ -294,9 +294,7 @@ function ScrollToTop() {
   const location = useLocation();
 
   useEffect(() => {
-    if (location.hash === "#tools" && document.getElementById("tools")) {
-      document.getElementById("tools").scrollIntoView({ behavior: "instant" });
-    } else window.scrollTo(0, 0);
+    if (!document.querySelector("main.lp")) window.scrollTo(0, 0);
   }, [location.pathname]);
 
   return null;

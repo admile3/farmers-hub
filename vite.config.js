@@ -9,10 +9,10 @@ function metadata(tool) {
   const url = base + (tool ? "/welcome" + tool.path : "/");
   const title = tool
     ? escape(tool.title) + " | Market Vendor Toolkit"
-    : escape("Tools for Makers, Bakers & Growers | Market Vendor Toolkit");
+    : escape("Market Vendor Toolkit | Tools for Bakers, Farmers & Makers");
   const description = tool
     ? escape(tool.description)
-    : "Plan what to make, price it for profit, and track orders, supplies and sales. 20 tools for makers, bakers and growers. Free for 15 days, no card needed.";
+    : "Plan bake days, harvests and production batches. Manage pickup orders, farmstand stock and sales in one workspace.";
   return `<title>${title}</title>
     <meta name="description" content="${description}">
     <link rel="canonical" href="${url}">
