@@ -124,6 +124,11 @@ test("starting now begins now, and says when that runs into sleep",()=>{
   const plans=[calculateRecipePlan(pan,6,{tempF:72,humidityPct:55},settings)];
   const morning=planFromNow(plans,settings,367);
   assert.equal(morning.start,367); assert.equal(morning.late,false);
+  for(let minute=300;minute<1440;minute+=7) {
+    const plan=planFromNow(plans,settings,minute);
+    assert.equal(plan.start,minute);
+    sound(plan.tasks);
+  }
   const evening=planFromNow(plans,settings,20*60);
   assert.equal(evening.start,20*60); assert.equal(evening.late,true);
 });

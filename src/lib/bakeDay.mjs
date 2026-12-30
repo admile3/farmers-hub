@@ -271,7 +271,12 @@ export function planBakeDay(plans,settings) {
 export function planFromNow(plans,settings,minute) {
   const bakeDay={...bakeDaySettings(settings),mode:"start",startAt:Math.floor(minute/60)+":"+minute%60};
   const rested=planBakeDay(plans,{...settings,bakeDay});
-  if(rested.start!==null && rested.start<=minute+15 && !(bakeDay.rest && rested.warnings.some(w=>w.includes("sleep hours")))) return {...rested,late:false};
+  if(rested.start!==null && rested.start<=minute+15 && !(bakeDay.rest && rested.warnings.some(w=>w.includes("sleep hours")))) {
+    // Begin this minute, even if that nudges a step a few minutes into the sleep hours.
+    const by=rested.start-minute, tasks=rested.tasks.map(t=>({...t,start:t.start-by,end:t.end-by}));
+    const late=tasks.some(t=>handsOn(t) && t.dur && restWindows(bakeDay).some(([a,b])=>overlaps(t.start,t.end,a,b)));
+    return {...rested,tasks,start:minute,ready:rested.ready-by,preheats:preheatTimes(tasks,bakeDay.preheatMin),late};
+  }
   return {...planBakeDay(plans,{...settings,bakeDay:{...bakeDay,rest:false}}),late:bakeDay.rest};
 }
 
