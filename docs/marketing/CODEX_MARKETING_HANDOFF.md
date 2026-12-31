@@ -1,9 +1,11 @@
 # Market Vendor Toolkit | Public website implementation brief
 
-**Pilot release for review · 30 December 2026**  
+**Revision 2 · Brand Studio E · 31 December 2026**  
 Repository [admile3/farmers-hub](https://github.com/admile3/farmers-hub) · Base branch `market-vendor-toolkit-ui` · React, React Router, Vite, Vercel
 
 ## Assignment for Codex
+
+Continue the existing local pilot through 9495bad1, preserving 5981db35 and 450e5c0c. Confirm the implementation exists before editing. These are local references and may be absent from GitHub. Do not reset or discard work. The approved Brand Studio homepage supersedes the original long homepage. Keep changes local for review.
 
 Implement the public homepage and one complete **For Bakers** page in a reviewable preview. Start from the latest development branch above, follow repository instructions and respect existing work. Check the current source before editing. Work on an isolated task branch based on that branch if the environment requires one. Keep the two milestones in separate commits. Complete both in the same task, then stop for owner review before expanding to other audiences or promoting to main. No production deployment, merge, billing changes or public announcements.
 
@@ -13,9 +15,8 @@ Implement the public homepage and one complete **For Bakers** page in a reviewab
 
 Aim for the feel of a working producer’s recipe book. Give one real product and one useful decision the most space. Lead with a legible capture of the actual app showing that decision. Photography is optional and requires Adam’s approval.
 
-- Keep the sprout and full wordmark. Retain the site's warm paper (#FFFDF7) and forest ink (#183A2C). Use a deeper green for primary buttons, quiet rules and a restrained wheat accent for decorative details. Keep small text dark on light backgrounds.
-- Use a characterful serif for headlines and a simple sans for controls and body text. Prefer available project fonts, with Georgia and system sans fallbacks. Proposed desktop headline 56–72 px, phone 36–44 px. Body 17–19 px, line height around 1.55, copy width up to 65 characters.
-- Use a centered 1200 px maximum content width with flexible gutters. Start with a 5:7 text-to-image split. Space major sections by 72–96 px on desktop and 40–56 px on phones. Let photos, captions, section numbers and thin rules establish hierarchy. Save bordered boxes for controls and comparisons.
+- Follow [New England Market](../BRAND_GUIDELINES.md) exactly. Preserve the sprout and wordmark. Use Georgia bold headings, DM Sans body and controls. Keep product captures unaltered. Desktop headline 64px, phone 39px, line height 1.09, tracking -0.04em. Body 18px desktop and 16px phone. Secondary headings 43px and 32px.
+- Use 86% desktop width capped at 1200px and 90% on phones. Desktop header 82px, hero 43fr 54fr with 5% gap and 62px top / 68px bottom padding. Panel 10px radius and 28px 30px padding. Buttons 7px radius. Use thin rules and open columns. On phone use natural single-column reflow, 36px hero padding, 18px panel padding and 65px header as guides. Do not copy studio zoom or fixed simulation widths.
 - No floating metric badges, repeated pill headings, decorative gradients, auto-rotating slides or generic icon tiles. Use a single quiet transition on disclosure and image enlargement. Honor reduced motion. Never require scroll animation to reveal copy.
 - At small widths use a single column, short headline, primary action and a meaningful image crop. Keep the route to all tools visible outside the collapsed menu, labeled “All tools” if needed. Use an unobtrusive compact header. Keep focused elements and anchor targets clear of it.
 
@@ -25,9 +26,9 @@ Follow the marketing visuals rules in AGENTS.md. Do not generate imagery in Code
 
 | Placement | App capture or approved asset | Detail that must remain readable |
 |---|---|---|
-| Home lead | Actual Friday schedule in Baking Planner | Task times and shared oven use |
-| Home proof | Actual Preserved Foods and Spice Kitchen previews linked from the farmstand story | Each tool and its purpose at phone width |
-| Baker lead | Actual Baking Planner recipe scaled for the 24-loaf example | Yield and ingredient quantities |
+| Home lead | Six selectable examples described below | Readable decisions and results |
+| Mixed farmstand | Preserved Foods and Spice Kitchen in the baker story | Batch details and actual calculated results |
+| Baker lead | Actual 24-loaf production schedule | Oven times and batches |
 | Planning | Pantry pull and allergen review, separate frames | Required vs available and the review control |
 | Friday | Production schedule and completion dialog | Task times and both completion choices |
 | Saturday | Order details, stand count or market packing row | Fulfillment type and correct quantities |
@@ -61,15 +62,27 @@ Use genuine screenshots with fictional data. Only use photography supplied or ap
 
 ### Homepage copy and sequence
 
-1. **Headline** “Built for what you make.”  
-   **Body** “Plan a bake day, grow for a harvest date or turn a batch of seasoning into jars ready for the shelf. Market Vendor Toolkit brings that work together with orders, stock and sales, wherever you sell.”  
-   **Actions** “Explore by business” links to the audience index. “Start free trial” reuses the signup flow. Keep current verified trial terms nearby.
-2. **“What are you making this week?”** Show all seven craft choices above in a compact editorial index. Feature bread, jam and seasoning together. Use visible text links with short explanations. Permit simultaneous exploration. No questionnaire or required selection.
-3. **“Six promised. Eighteen for the shelf.”** Show a timed baking schedule. “See how one baker plans Friday’s work for a Saturday farmstand.” Link “Follow the bake” to /for-bakers. Keep a direct route beside it to another example, such as “Plan a harvest.”
-4. **“Where do your customers find you?”** Use the five selling situations above. Include front-door pickup and a roadside stand prominently. Retain the useful parts of the existing supply, inventory, orders and sales tour here or in the directory. Avoid a second long sequence of unrelated screenshots.
-5. **“Explore all tools.”** Show the entire live catalog, grouped by work. Use four compact lists, with links visible by default. Preserve #tools, #tour and #pricing for existing links. Include Permit & Grant Tracker as a visible item. Keep visitors one click away from any tool preview.
-6. **“Choose the tools you’ll use.”** “A farmstand might use Baking Planner, Preserved Foods, Spice Kitchen and Inventory. A livestock farm might start with Herd Tracker and Butcher Board. Pick the combination that suits your business.” Render actual plan names, prices and limits from current data. Label these examples as choices. Reuse verified trial copy and the existing signup action.
-7. **Footer** · Discover other businesses, all tools, pricing, privacy and cookies, back to top. Preserve existing account and privacy behavior.
+Use Toolkit-Brand-Studio.html with E and Georgia if available. Implement only the preview content. Keep functional navigation, trial, privacy and account flows. No studio controls, simulated signups or additional homepage story sections.
+
+1. Forest header with the marigold “Start free trial” at the far right for signed-out desktop visitors. Keep a visible mobile trial action in the hero. Left hero eyebrow “For bakers, growers & makers”. Headline “From what you make to what you sell.” Set “to what you sell.” in marigold. Body “Plan production, manage inventory, organize orders and track sales in one place. Whether you sell from your front porch, a farmstand or a weekend market, choose the tools that fit your business.” Actions “Explore the toolkit” scrolls to the six examples and “Start free trial” opens the real signup. Keep verified trial terms underneath.
+2. Right hero panel with six text selectors immediately above the white example window. Show Baking initially. Keep selections manual, keyboard accessible and underlined. At phone width use two rows of three. Switch module label, headline, capture, caption and accessible enlargement together. Reserve stable space, avoid distorted crops and defer noninitial captures. Browsing never changes the account.
+3. Powder blue “Inside the toolkit” section headed “What are you making this week?” Use two rows of three open columns with blue top rules, short benefit statements and underlined module links. Stack on phones. Keep these headings in order “Plan your bake”, “Plan your harvest”, “Look up a batch”, “Build a bouquet”, “Track your herd”, “Organize a batch”. Make /for-bakers easy to reach. Keep spices, all seven crafts and five selling situations accessible via existing navigation and functional deep links. Put secondary content in accessible disclosures or the directory, preserving #tools, #tour and #pricing. Keep the full directory one action away.
+4. Immediately follow with white “Monthly plans” headed “Start with the tools you actually need.” Three equal open columns, thin heritage blue rules, Georgia plan titles, bold 38px DM Sans prices with small / month labels. Basic $5 “Choose any two tools. A home baker might pair Baking Planner with Orders.” Growth $10 “Choose any four. Try Baking Planner, Preserved Foods, Spice Kitchen and Inventory.” Pro $15 “Use all 20 tools, including the full bakery and farmstand workflow.” Single shared forest trial button below, then verified reassurance. No recommended tier, badges or boxed cards. Use live plan data and flag discrepancies. Finish with compact forest footer and existing privacy links.
+
+### New captures for all six selectors
+
+The existing studio screenshots are examples only. Select new real states and provide readable desktop and phone crops from the actual UI with local fictional data.
+
+| Selector | Decision to show |
+| --- | --- |
+| Baking | Baking Planner schedule showing two loads sharing an oven and the next time to act |
+| Growing | Planting Scheduler showing when to sow for a named crop and intended harvest |
+| Preserving | Preserved Foods batch detail showing product, lot, yield and useful batch notes |
+| Flowers | Flower Studio populated bouquet with stem quantities and actual calculated cost if available |
+| Livestock | Herd Tracker individual record showing parentage or dated care history |
+| Making | Farm Apothecary batch with a real curing or readiness date if supported |
+
+Inspect implemented capabilities first. Never invent data fields, generated scenes or mock UI. If a proposed result is unavailable, select the closest real outcome and report the difference. Provide all six pairs for review. Keep instructional details optional. Show the actual Spice Kitchen output in the baker story where supported.
 
 **Directory grouping** · Production includes the seven specialized production tools. Planning includes Planting Scheduler, Permit & Grant Tracker, Calendar and Lists. Products & supplies includes Products & Pricing, Supply Manager, Inventory and Thermal Printer. Orders & daily work includes Orders, Sales, Customers, Market Prep Planner and Daily Operations. Render from the catalog. Test that each key appears once in the directory. Keep future unmapped tools visible.
 
@@ -77,9 +90,12 @@ Use genuine screenshots with fictional data. Only use photography supplied or ap
 
 ## 3. Milestone two | /for-bakers
 
-**Opening image and headline** “Friday’s bake starts with one loaf.”  
-**Body** “Six sesame loaves are spoken for. You’d like eighteen more for Saturday. Do you have enough flour, and when does the first batch need the oven?”  
-**Actions** “See the bake plan” scrolls to the first step. “Explore all tools” opens the full directory.  
+**Opening** “Baking Planner” and “Your recipes. Your oven. Your bake day, planned.” Body “Six loaves are already promised. You want eighteen more for Saturday. Find out what ingredients you need, when to start mixing and how to get everything through one oven.” Actions “Try a live bake” and “See how it works” plus trial reassurance.
+
+Move the existing three-recipe practice session directly below the opening. Start only on deliberate action. Prompt “What happens when your dough needs another five minutes?” Let visitors adjust the step and inspect the timeline. Verify behavior before promising schedule adjustments. Tighten desktop timer whitespace. Retain pause, resume, add time, complete, undo and restart. Keep this session isolated from the 24-loaf story, saves and authenticated behavior. Follow with a trial invitation.
+
+Keep the storyboard and all three endings. Lead with outcomes and collapse secondary pantry, allergen, inventory, customer and paperwork detail. Preserve anchor and state restoration. Measure default 390px height before and after, aiming for 35 to 45 percent less scrolling on For Bakers where practical. Keep prices and all primary actions visible. Use the shared plan layout.
+
 **Visible companion links above the first story step** “Also stocking your stand with jam or seasonings?” Link Preserved Foods and Spice Kitchen directly to their public previews. Repeat these options naturally at the shelf scene.
 
 ### The storyboard
@@ -129,7 +145,7 @@ Follow the final story with **“Build your own combination.”** Illustrate Bak
 
 ## 5. Verification and handback
 
-Run the repository’s documented checks and production build. Inspect emitted files and deployed preview responses. Record any test that cannot run and why. Use the existing test framework or lightweight checks for coverage of catalog keys, public metadata and route destinations. No live payments, emails or real customer records.
+Run the repository’s documented checks and production build. Inspect emitted files and any already available preview responses. Record any test that cannot run and why. Use the existing test framework or lightweight checks for coverage of catalog keys, public metadata and route destinations. No live payments, emails or real customer records.
 
 | Test | Passing result |
 |---|---|
@@ -142,3 +158,5 @@ Run the repository’s documented checks and production build. Inspect emitted f
 | Truth in demonstration | Quantities reconcile, each action is explicit and the grant status is manually maintained. No claim of guaranteed compliance, automatic reservation or an agency connection. |
 
 **Return to Adam** with the preview URLs for both pages, branch and commit IDs, summary of changes, phone and desktop screenshots for both pages, verification results, any missing assets and outstanding decisions. Include a screenshot of the bread, jam and seasoning discovery section. Stop at preview. Future audience pages should follow the approved pilot only after review.
+
+Include refreshed offline HTML files, new opening and full-page screenshots, all six selector states, pricing, before and after practice start, mobile disclosures, height measurements, test gaps and an independent ChatGPT review handoff. No push or deployment. No new photography.
