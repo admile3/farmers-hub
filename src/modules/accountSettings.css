@@ -79,7 +79,8 @@
 .accountCenter .acPanel .acSupport .secondaryButton:hover { background: #d3e4c6; }
 @container (max-width: 640px) { .accountCenter .acSupport { grid-template-columns: 1fr; } }
 .acContact { width: min(570px,94vw); max-height: 88dvh; border:1px solid #dde2d6; border-radius:20px; padding:20px; color:#1a2b19; scrollbar-width:thin; scrollbar-color:#8aa080 transparent; overflow-wrap:anywhere; }
-.acContact::backdrop {background:#1c281c80;backdrop-filter:blur(3px)}
+/* Keep support thread scrolling cheap over a full dashboard. */
+.acContact::backdrop {background:#1c281c80}
 .acContact :is(form,label,.acMessages,[role=status]) { display:grid; gap:14px; margin-top:16px; }
 .acContact label { margin:0; gap:6px; font-weight:700; }
 .acContact :is(input,textarea,select) { min-width:0; width:100%; padding:11px; font:400 16px system-ui; border-radius:12px; border:1px solid #cdd5ca; background:white; color:#1a2b19; }
