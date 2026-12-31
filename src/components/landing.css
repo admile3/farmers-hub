@@ -1,127 +1,108 @@
-main.lp{background:#fffdf7;color:#183a2c;width:100%;padding:0;margin:0;font:17px/1.55 system-ui,sans-serif;--line:#c9cdbc;--green:#164433}
+@font-face{font-family:"DM Sans";src:url('/fonts/dm-400.woff') format('woff');font-display:swap}
+@font-face{font-family:"DM Sans";src:url('/fonts/dm-700.woff') format('woff');font-weight:700;font-display:swap}
+html:has(main.lp){scroll-behavior:auto}
+main.lp{
+  --forest:#183a2c;--blue:#365f82;--gold:#f3b84b;--powder:#e8f0f6;
+  --edge:max(7%,(100% - 1200px)/2);
+  background:white;color:var(--forest);width:100%;padding:0;margin:0;
+  font:17px/1.55 "DM Sans",Arial,sans-serif;overflow-wrap:break-word
+}
+.lp [hidden]{display:none!important}
 .lp :is(section,article)[id]{scroll-margin-top:20px}
-.lp :focus-visible{outline:3px solid #b46621;outline-offset:4px}
-.lp a,.lp button:where(:not(.trialSignupBox *, .bakeDay *)){color:inherit;font:inherit;font-weight:650;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ad874d;background:none;padding:0;border:none;cursor:pointer}
-.lp a:hover,.lp button:where(:not(.bakeDay *)):hover{color:#854917}
-.lp header,.lp>section.lead{background:#173f31;color:#fffdf7}
-.lp header{border-bottom:1px solid #ffffff26}
-.lp header .lpBrand svg,.lp .lead h1 em,.lp .lead b{color:#ffda98}
-.lp>section.lead{width:100%;padding-inline:max(5%,(100% - 1200px)/2)}
-.lp .lead p,.lp .lead small{color:#f0f4e9}
-.lp .lead .lpProof,.lp #audiences{color:#183a2c}
-.lp .lead .lpProof{background:#fffdf7;border-radius:12px;border-top:none}
-.lp .lead .lpProof b{color:#88521f}
-.lp .lead .lpCompanions{border-color:#ffffff42;margin-top:24px;padding-top:18px}
-.lp .lead a,.lp header a{text-decoration-color:#edbe73}
-.lp .lead a:hover,.lp header nav :is(a,button):hover{color:#ffda98}
-.lp header #audiences :is(a,button):hover{color:#854917}
-.lp header nav .lpStart,.lp .lead a.lpStart{background:#ffc570;color:#173529;border-radius:30px}
-.lp header nav .lpStart:hover,.lp .lead a.lpStart:hover{background:#ffda98;color:#173529}
-.lp :is(.lead,header) :focus-visible{outline-color:#ffc570}
-.lp :is(.lpProof,#audiences) :focus-visible{outline-color:#855315}
-.lp .lead button.lpStart{background:none;color:inherit;text-decoration:underline;text-decoration-color:#edbe73;padding:10px 0}
-.lp .lead button.lpStart:hover{color:#ffda98}
-.lp nav,.lp>section{width:min(90%,1200px);margin:auto}
-.lp nav,.lp nav .wide,.lp .lpBrand,.lp .lpStart,.lpLinks,.lp footer,.lp b:where(:not(.bakeDay *)){display:flex;align-items:center;gap:12px}
-.lp nav,.lp nav .wide,.lp footer{gap:clamp(16px,2vw,34px);font-size:15px}
-.lp nav{position:relative;padding:20px 0}
-.lp nav a,.lp nav button,.lp footer a,.lp a.lpStart,.lp .lpShot{text-decoration:none}
-.lp nav .lpBrand{font:bold 23px/1 Georgia,serif;letter-spacing:-.04em;margin-right:auto;gap:7px}
-.lpBrand svg,.lp footer svg{width:32px;height:32px;flex:none}
-.lp nav span.wide{gap:6px}
+.lp :focus-visible{outline:3px solid var(--blue);outline-offset:4px}
+.lp :is(.lead,header,footer) :focus-visible{outline-color:var(--gold)}
+.lp :is(.lpProof,#audiences) :focus-visible{outline-color:var(--blue)}
+.lp button:where(:not(.trialSignupBox *, .bakeDay *)),.lp a{
+  color:inherit;font:inherit;font-weight:700;background:none;padding:0;border:0;cursor:pointer;
+  text-decoration:none;text-underline-offset:4px
+}
+.lp a:hover,.lp button:where(:not(.trialSignupBox *, .bakeDay *)):hover{text-decoration:underline}
+.lp>section:not(.lead) a:not(.lpStart){color:var(--blue);text-decoration:underline}
+.lp :is(h1,h2,h3):where(:not(.trialSignupBox *, .bakeDay *)),.lp .lpBrand{
+  font:700 26px/1.09 Georgia,"Times New Roman",serif;margin:0;letter-spacing:-.04em;color:var(--forest)
+}
+.lp h1{font-size:64px;color:white;margin:20px 0 25px}
+.lp h1 em{color:var(--gold);font-style:normal}
+.lp h2{font-size:43px}
+.lp p:where(:not(.trialSignupBox *, .bakeDay *)){margin:14px 0 22px}
+.lp b:where(:not(.trialSignupBox *, .bakeDay *)){font-size:12px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;display:block;color:var(--blue);margin-bottom:14px}
+.lp>section{width:min(86%,1200px);margin:auto;padding:64px 0}
+.lp>section:is(.lead,#tour,.lpMixed,.lpPractice),.lp>footer{width:100%;padding-inline:var(--edge)}
+.lp header,.lp .lead,.lp>footer{background:var(--forest);color:white}
+.lp header{border-bottom:1px solid #ffffff30}
+.lp nav,.lp .lpBrand,.lp .wide,.lpLinks,.lpExamples,.lp>footer,.lpCaption{display:flex;align-items:center;gap:24px}
+.lp nav{width:min(86%,1200px);margin:auto;min-height:82px;font-size:15px;position:relative}
+.lp .lpBrand{color:white;font-size:22px;gap:9px;margin-right:auto;text-align:left}
+.lp .lpBrand svg{width:30px;height:30px;flex:none;color:var(--gold)}
+.lp span.wide{gap:5px}
 .lp .compact{display:none}
-.lp #audiences{position:absolute;z-index:10;top:90%;right:15%;background:#fffdf7;border:1px solid var(--line);box-shadow:0 20px 42px #183a2c21;padding:24px;max-height:75dvh;overflow:auto}
-.lp #audiences:not([hidden]){display:flex;gap:24px}
-.lp #audiences a,.lp #audiences button,.lpDirectory a{display:block;padding:8px 0}
-.lp #audiences a:hover,.lp nav a:hover,.lp footer a:hover{text-decoration:underline}
-.lp .lpStart{display:inline-flex;justify-content:center;gap:10px;background:var(--green);color:white;text-decoration:none;padding:13px 20px;font-size:16px;border-radius:6px;width:fit-content}
-.lp .lpStart:hover{background:#296246;color:white}
-.lp nav .lpStart{font-size:15px;padding:11px 17px}
-.lp>section{padding:80px 0}
-.lp>section+section{border-top:1px solid var(--line)}
-.lp .lpSplit{display:grid;grid-template-columns:5fr 7fr;align-items:center;gap:5%}
-.lp .lpSplit>*{min-width:0}
-.lp :is(h1,h2,h3){font:bold 26px/1.12 Georgia,serif;color:inherit;letter-spacing:-.035em;margin:0;text-wrap:balance}
-.lp h1{font-size:clamp(54px,5.4vw,72px);line-height:1;margin:24px 0}
-.lp h2{font-size:clamp(36px,3.6vw,52px);margin:16px 0 24px}
-.lp b:where(:not(.bakeDay *)){color:#88521f;font:700 13px/1.45 system-ui;letter-spacing:.13em;text-transform:uppercase}
-.lp p{color:#394e40;margin:14px 0 22px;font-size:18px;line-height:1.56;max-width:65ch}
-.lp small,.lp figcaption{display:block;margin-top:14px;color:#425748;font:15px/1.45 system-ui}
-.lp .lpLinks{gap:14px 22px;flex-wrap:wrap;font-size:16px}
-.lp .lpProof{padding:clamp(20px,3vw,42px)}
-.lpProof h3{margin:18px 0 0;font-size:clamp(29px,3vw,42px)}
-.lp figure{margin:0}
-.lp .lpShot{display:block;width:100%;text-align:left;cursor:zoom-in}
-.lpShot img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:5px}
-.lpIndex,.lpPlans,.lpDirectory{display:grid;grid-template-columns:repeat(3,1fr);gap:32px;margin:36px 0}
-.lpIndex article,.lpPlans article,.lpDirectory>div{border-top:1px solid var(--line);padding-top:20px}
-.lpIndex h3 a{font:inherit;text-decoration:none}
-.lpIndex p,.lpPlans p{font-size:17px;margin:10px 0 14px}
-.lpIndex .lpLinks{gap:6px 16px;font-size:15px}
-.lpDirectory{grid-template-columns:repeat(4,1fr);font-size:16px;margin-bottom:0}
-.lpDirectory h3{margin-bottom:15px;font-size:23px}
-.lpDirectory a{text-decoration:none;font-weight:550}
-.lpDirectory a:hover{text-decoration:underline}
-.lp #tools{background:#edf1e6;width:100%;padding-inline:max(5%,(100% - 1200px)/2)}
-.lp footer{padding:28px 5%;justify-content:center;flex-wrap:wrap;background:#183a2c;color:white}
-.lp footer a:hover,.lp footer button:hover{color:#ffe2aa}
-@media(max-width:1000px){
-.lp nav .wide{display:none}
-.lp .compact{display:block}
-.lp #audiences:not([hidden]){right:0;display:grid;grid-template-columns:repeat(2,1fr)}
-.lp #audiences .compact{grid-column:1/-1;display:flex;gap:14px;flex-wrap:wrap}
-.lpIndex,.lpDirectory{grid-template-columns:repeat(2,1fr)}
+.lp #audiences{
+  position:absolute;z-index:5;top:95%;right:0;color:var(--forest);background:white;
+  display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:24px;width:min(100%,520px);
+  max-height:78dvh;overflow:auto;border-radius:10px;box-shadow:0 5px 24px #10271e30
 }
-@media(max-width:850px){
-.lp .lpSplit,.lpPlans{grid-template-columns:1fr;gap:32px}
-.lp>section{padding:48px 0}
-.lp h1{font-size:clamp(38px,9vw,54px)}
+.lp #audiences a{display:block;padding-block:9px}
+.lp :is(a,button).lpStart{
+  font-size:15px;background:var(--forest);color:white;padding:13px 21px;border-radius:7px;
+  display:inline-flex;align-items:center;justify-content:center;gap:20px;text-decoration:none
 }
-@media(max-width:600px){
-.lpIndex,.lpDirectory{grid-template-columns:1fr;gap:24px}
-.lp nav{gap:12px;font-size:14px;padding:12px 0}
-.lp nav .lpBrand{font-size:17px;max-width:155px}
-.lp nav .lpBrand svg{width:26px}
-.lp nav>button{padding:10px 0}
-.lp #audiences:not([hidden]){width:100%;grid-template-columns:1fr;padding:16px;gap:16px}
-.lp #audiences .compact{display:grid}
-.lp #audiences .compact .lpStart{padding:10px}
-.lp h2{font-size:34px}
-.lp p{font-size:17px}
-.lp .lpLinks{gap:10px 16px;font-size:15px}
-.lp .lpStart{padding:12px 14px;font-size:15px}
-.lp small,.lp figcaption{font-size:14px}
-.lp footer{justify-content:flex-start}
-}
+.lp .lpStart:hover{background:var(--blue)}
+.lp :is(.lead,nav) .lpStart{background:var(--gold);color:#10271e}
+.lp :is(.lead,nav) .lpStart:hover{background:white}
+.lpSplit{display:grid;grid-template-columns:minmax(0,43fr) minmax(0,54fr);gap:5%;align-items:center}
+.lp>section.lead{padding-block:62px 68px}
+.lp .lead>div:first-child>b{color:var(--gold)}
+.lp .lead p{font-size:18px;max-width:485px;color:#f1f6f4}
+.lpLinks{font-size:15px;flex-wrap:wrap;gap:20px}
+.lp>section small:where(:not(.bakeDay *)){display:block;font-size:14px;margin-top:15px}
+.lpExamples{gap:0;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.lp .lpExamples button{color:#e2ede8;font-size:14px;padding:7px 2px;border-bottom:3px solid transparent}
+.lp .lpExamples button[aria-pressed=true]{color:var(--gold);border-color:currentColor}
+.lpProof{background:white;color:var(--forest);padding:28px 30px;border-radius:10px}
+.lp .lpProof h2{font-size:32px;margin-bottom:19px}
+.lp figure:where(:not(.bakeDay *)){margin:0}
+.lp button.lpShot{display:block;width:100%;text-align:left;cursor:zoom-in;font-weight:400}
+.lpShot picture{display:block;border:1px solid #0002;border-radius:5px;overflow:hidden}
+.lpShot img{display:block;width:100%;height:auto;object-fit:contain}
+.lpProof img{height:310px}
+.lpCaption{justify-content:space-between;font-size:13px;margin-top:14px;gap:12px}
+.lpCaption strong{white-space:nowrap}
+.lp #tour,.lp .lpMixed,.lp .lpPractice{background:var(--powder)}
+.lpGrid,.lpDirectory,.lpIndex{display:grid;grid-template-columns:repeat(3,1fr);gap:34px;margin-top:32px}
+.lpGrid article,.lpDirectory>div,.lpIndex article{border-top:2px solid var(--blue);padding-top:22px}
+.lp .lpGrid a{font-size:16px;display:inline-block;margin-right:16px}
+.lpPrice{font-size:38px;font-weight:700;letter-spacing:-.05em}
+.lp #pricing .lpPrice small{display:inline;font:15px "DM Sans",Arial,sans-serif;letter-spacing:0}
+.lp #pricing .lpLinks small{margin:0}
+.lpDirectory a{display:block;margin-top:12px}
+.lpSelected .lpIndex{grid-template-columns:minmax(0,640px)}
+.lp>footer{padding-block:30px;font-size:14px;flex-wrap:wrap}
+.toolPreview .tourHome{display:flex;gap:10px;flex-wrap:wrap}
 @media(prefers-reduced-motion:no-preference){
 .lp #audiences:not([hidden]),.lp dialog[open],.lp details[open]>div{animation:lpReveal .18s ease-out}
 @keyframes lpReveal{from{opacity:0}to{opacity:1}}
 }
 .lp dialog{border:0;border-radius:22px;width:min(94%,560px);padding:54px 14px 16px;max-height:90dvh;scrollbar-width:thin;margin:auto}
-.lp dialog::backdrop{background:#102f26a8;backdrop-filter:blur(5px)}
+.lp dialog::backdrop{background:#102f26a8}
 .lp .lpClose{position:absolute;right:14px;top:10px;display:grid;place-items:center;width:38px;height:38px;border:1px solid #ccd7c8;border-radius:50%}
 .lp dialog:not(.lpZoom){width:min(94%,480px);padding:24px}
 .lp dialog:not(.lpZoom) .lpClose{top:16px;right:16px}
 .lp .trialSignupBox{margin:0;padding:0;text-align:left;box-shadow:none;border:0}
 .lp .trialSignupBox h3{margin:0 42px 0 0;line-height:1.2}
-.lp .trialSignupBox .authSwitchButton{padding:0;margin:6px 0 18px;color:#34562c}
+.lp .trialSignupBox .authSwitchButton{padding:0;margin:6px 0 18px;color:#183a2c}
 .lp .trialSignupBox .trialEmailForm{grid-template-columns:1fr;gap:12px;margin-top:16px}
-.lp .trialSignupBox .trialEmailForm::before{content:"or use email";text-align:center;font-size:13px;color:#52634c;background:linear-gradient(#dde3da,#dde3da) left center/ calc(50% - 52px) 1px no-repeat,linear-gradient(#dde3da,#dde3da) right center/ calc(50% - 52px) 1px no-repeat}
+.lp .trialSignupBox .trialEmailForm::before{content:"or use email";text-align:center;font-size:13px;color:#52634c}
 .lp .trialSignupBox .fullButton{min-height:42px}
 @media(max-width:480px){.lp dialog:not(.lpZoom){padding:20px}.lp .trialSignupBox input{font-size:16px}}
-.lp .trialSignupBox .primaryButton{background:#34562c;color:white}
+.lp .trialSignupBox .primaryButton{background:#183a2c;color:white}
 .lp .trialSignupBox .secondaryButton{border:1px solid #ccd7c8}
 .lpZoom div{overflow:auto;max-height:76dvh}
 .lpZoom img{display:block;width:100%;min-width:900px}
 body:has(.lp dialog[open]){overflow:hidden}
 .lp dialog.lpZoom{width:min(96vw,1450px)}
 .lp .lpClose{background:white;text-decoration:none}
-.lpShot span{display:flex;align-items:center;gap:6px;justify-content:flex-end;margin-top:10px;font-size:14px}
-.lp figure{display:flow-root}
-.lp figcaption{margin-top:10px}
-.lpProof h3{margin-bottom:22px}
 .lpShelf{display:grid;grid-template-columns:1fr 1fr;gap:5%;margin-top:36px}
-.lpShelf article{border-top:2px solid #cba56a;padding-top:24px}
+.lpShelf article{border-top:2px solid var(--blue);padding-top:24px}
 .lpShelf figure{margin-bottom:14px}
 @media(min-width:701px){
 .lpShelf{column-gap:5%;row-gap:0}
@@ -129,35 +110,16 @@ body:has(.lp dialog[open]){overflow:hidden}
 .lpShelf article figure{width:100%}
 }
 @media(max-width:700px){.lpShelf{grid-template-columns:1fr;gap:36px}}
-.lp .lpShot:focus-visible img{outline:3px solid #b46621;outline-offset:4px}
-.lpCompanions{border-top:1px solid}
 .lp .lpTabs{display:flex;gap:6px;flex-wrap:wrap;margin:24px 0 32px}
 .lp .lpTabs button{padding:12px 16px;font-size:16px;border-bottom:2px solid #aaad93;text-decoration:none}
 .lp .lpTabs button:is([aria-selected=true],[aria-pressed=true]){background:#183a2c;color:white;border-color:#183a2c}
-.lpScale{background:#f7f3e7;padding:clamp(20px,4vw,48px)}
+.lpScale{background:var(--powder);padding:clamp(20px,4vw,48px)}
 .lpScale dl{margin:0}
-.lpScale dl div{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #d5ccb9}
+.lpScale dl div{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--blue)}
 .lpScale dd{font-weight:650;font-variant-numeric:tabular-nums}
 .lpStep figure+figure{margin-top:26px}
-.lpStep:nth-of-type(even){grid-template-columns:7fr 5fr}
-.lpStep:nth-of-type(even)>div:first-child{order:1}
-.lp .lpMixed{width:100%;padding-inline:max(5%,(100% - 1200px)/2);background:#f6f0df}
 .lpMixed>a{display:inline-block;margin-top:18px}
 .lp summary:not(.bakeUpNext summary){cursor:pointer;font:bold clamp(28px,3vw,44px)/1.15 Georgia,serif;margin:14px 0;letter-spacing:-.035em}
-.lp details .lpShelf{max-width:880px}
-.lp #step-07 figure,.lp #pickup>div figure{max-width:430px}
-.lp #step-07>div:last-child{justify-self:center}
-.toolPreview .tourHome{display:flex;gap:10px;flex-wrap:wrap}
-@media(max-width:850px){
-.lp .lpStep:nth-of-type(even){grid-template-columns:1fr}
-.lp .lpStep:nth-of-type(even)>div:first-child{order:0}
-}
-@media(max-width:550px){
-.lp .lpTabs button{font-size:14px;padding:12px 7px}
-.lp .lpTabs{gap:3px}
-}
-html:has(main.lp){scroll-behavior:auto}
-.lp .lpPractice{width:100%;padding-inline:max(5%,(100% - 1200px)/2);background:#eef1e5}
 .lp .lpPractice .bakingPlanner{font:16px/1.45 system-ui,sans-serif;margin-top:28px;overflow:visible}
 .lpPractice .bakeDay{padding:clamp(12px,2vw,28px)}
 .lpPractice .bakeDay :is(h3,p,small,figcaption){font-family:inherit;letter-spacing:normal;text-wrap:wrap;margin:0}
@@ -174,4 +136,53 @@ html:has(main.lp){scroll-behavior:auto}
 .lpPractice .bakeDaySteps li{grid-template-columns:1fr;gap:3px}
 .lpPractice .bakeDay .button-row{gap:8px}
 .lpPractice .bakeDay .button-row button{padding:10px 12px}
+}
+@media(max-width:1150px){
+  .lp nav,.lp .wide{gap:14px}
+  .lp h1{font-size:clamp(44px,5.2vw,60px)}
+  .lp .lpExamples button{font-size:13px}
+}
+@media(max-width:1050px){
+  .lp .wide{display:none}
+  .lp .compact{display:block}
+  .lp nav>button{order:1;padding:8px}
+  .lp #audiences .compact{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:16px}
+  .lpExamples{display:grid;grid-template-columns:repeat(3,1fr)}
+  .lpExamples+.lpProof h2{min-height:2.18em}
+}
+@media(max-width:850px){
+  main.lp{--edge:5%;font-size:16px}
+  .lp nav,.lp>section{width:90%}
+  .lp nav{min-height:65px;gap:12px;font-size:13px}
+  .lp .lpBrand{font-size:16px;max-width:154px}
+  .lp #audiences{padding:15px;gap:12px}
+  .lp #audiences a{min-height:42px}
+  .lp>section{padding-block:39px}
+  .lp>section.lead{padding-block:36px}
+  .lpSplit,.lpGrid,.lpIndex,.lpDirectory{grid-template-columns:minmax(0,1fr);gap:26px}
+  .lp .lead{gap:24px}
+  .lp h1{font-size:39px;margin:13px 0 16px}
+  .lp h2{font-size:32px}
+  .lp .lead p{font-size:16px}
+  .lp b:where(:not(.bakeDay *)){font-size:11px}
+  .lpLinks{gap:14px;font-size:14px}
+  .lp :is(a,button).lpStart{font-size:14px;padding:12px;gap:8px}
+  .lp>section small:where(:not(.bakeDay *)){font-size:12px}
+  .lp .lpExamples button{font-size:14px;padding:10px 0}
+  .lpProof{padding:18px}
+  .lp .lpProof h2{font-size:25px}
+  .lpProof img{height:min(390px,100vw)}
+  .lpCaption{min-height:3.1em}
+  .lp>footer{gap:16px}
+  .lp .lpTabs button{font-size:14px;padding:12px 7px}
+}
+
+@media(min-width:851px) and (max-width:1150px){
+  .lpExamples+.lpProof h2{min-height:2.18em}
+  .lpExamples+.lpProof .lpCaption{min-height:3.1em}
+}
+@media(max-width:365px){
+  .lp .lead .lpLinks{gap:10px;font-size:13px}
+  .lp .lead .lpStart{font-size:13px;padding-inline:9px}
+  .lpExamples+.lpProof .lpCaption{min-height:4.65em}
 }
