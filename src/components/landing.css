@@ -104,6 +104,7 @@ body:has(.lp dialog[open]){overflow:hidden}
 .lpShelf{display:grid;grid-template-columns:1fr 1fr;gap:5%;margin-top:36px}
 .lpShelf article{border-top:2px solid var(--blue);padding-top:24px}
 .lpShelf figure{margin-bottom:14px}
+.lpShelf article:last-child figure{max-width:365px}
 @media(min-width:701px){
 .lpShelf{column-gap:5%;row-gap:0}
 .lpShelf article{display:grid;grid-template-rows:subgrid;grid-row:span 4;justify-items:start}
@@ -111,7 +112,7 @@ body:has(.lp dialog[open]){overflow:hidden}
 }
 @media(max-width:700px){.lpShelf{grid-template-columns:1fr;gap:36px}}
 .lp .lpTabs{display:flex;gap:6px;flex-wrap:wrap;margin:24px 0 32px}
-.lp .lpTabs button{padding:12px 16px;font-size:16px;border-bottom:2px solid #aaad93;text-decoration:none}
+.lp .lpTabs button{padding:12px 16px;font-size:16px;border-bottom:2px solid var(--blue);text-decoration:none}
 .lp .lpTabs button:is([aria-selected=true],[aria-pressed=true]){background:#183a2c;color:white;border-color:#183a2c}
 .lpScale{background:var(--powder);padding:clamp(20px,4vw,48px)}
 .lpScale dl{margin:0}
@@ -119,7 +120,7 @@ body:has(.lp dialog[open]){overflow:hidden}
 .lpScale dd{font-weight:650;font-variant-numeric:tabular-nums}
 .lpStep figure+figure{margin-top:26px}
 .lpMixed>a{display:inline-block;margin-top:18px}
-.lp summary:not(.bakeUpNext summary){cursor:pointer;font:bold clamp(28px,3vw,44px)/1.15 Georgia,serif;margin:14px 0;letter-spacing:-.035em}
+.lp #paperwork summary{cursor:pointer;font:bold clamp(28px,3vw,44px)/1.15 Georgia,serif;margin:14px 0;letter-spacing:-.035em}
 .lp .lpPractice .bakingPlanner{font:16px/1.45 system-ui,sans-serif;margin-top:28px;overflow:visible}
 .lpPractice .bakeDay{padding:clamp(12px,2vw,28px)}
 .lpPractice .bakeDay :is(h3,p,small,figcaption){font-family:inherit;letter-spacing:normal;text-wrap:wrap;margin:0}
@@ -185,4 +186,36 @@ body:has(.lp dialog[open]){overflow:hidden}
   .lp .lead .lpLinks{gap:10px;font-size:13px}
   .lp .lead .lpStart{font-size:13px;padding-inline:9px}
   .lpExamples+.lpProof .lpCaption{min-height:4.65em}
+}
+
+/* Clover Lane story and the local practice session */
+.lpCompanions{border-top:1px solid #ffffff50;margin-top:24px;padding-top:16px;font-size:15px}
+.lpCompanions .lpLinks{margin-top:6px}
+.lp .lpCompanions a,.lp .lpPractice .lpSecondary{text-decoration:underline}
+.lp .lpPractice .lpSecondary{color:var(--blue)}
+.lp .lpPractice .lpLinks{margin-top:20px}
+.lp .lpPractice h2{max-width:870px;text-wrap:balance}
+.lp>section:not(.lead)>p{max-width:68ch}
+.lp>section:is(.lpStep,#saturday,#paperwork,#pricing){border-top:1px solid var(--powder)}
+.lp .lpStep summary{cursor:pointer;font:700 16px/1.5 "DM Sans",Arial,sans-serif;letter-spacing:0;color:var(--blue);margin:0}
+.lp .lpStep details[open]>div{margin-top:22px}
+.lp .lpStep details figure+figure{margin-top:20px}
+.lp #step-07 figure,.lp #pickup>div figure{max-width:460px}
+.lp #step-07 details .lpSplit>div:last-child{justify-self:center}
+.lp #paperwork .lpShelf{max-width:900px}
+.lp #paperwork p{max-width:68ch}
+.lp .lpMixed>a{margin-top:28px}
+.lp .lpScale dd{margin:0}
+.lp .lpPractice .bakeDay{container-type:inline-size}
+@media(min-width:1000px){
+  .lpPractice .bakeDay .bakeNext:has(.bakeTimer){
+    display:grid;grid-template-columns:1fr 1fr;column-gap:30px;align-items:center
+  }
+  .lpPractice .bakeNext>*{grid-column:1}
+  .lpPractice .bakeNext .bakeTimer{grid-column:2;grid-row:1/5;margin:0}
+}
+@media(max-width:850px){
+  .lp .lpStep:has(details){padding-block:28px}
+  .lp .lpTabs{gap:4px;margin:18px 0}
+  .lp .lpTabs button{border-bottom-color:var(--blue)}
 }

@@ -7,7 +7,7 @@ import "./landing.css";
 
 const sizes = { bake:[1128, 674], grow:[1288, 358], preserve:[1948, 874], flower:[1906, 582], herd:[1288, 500], make:[1152, 510], blend:[1948, 290] };
 const phoneCaptures = {
-  bake:[644, 960], grow:[708, 358], preserve:[708, 1534], flower:[708, 924], herd:[708, 500], make:[652, 510], blend:[708, 290],
+  bake:[644, 960], grow:[708, 358], preserve:[708, 886], flower:[708, 924], herd:[708, 500], make:[652, 510], blend:[708, 290],
   oven:[465,598], mix:[465,322], jam:[555,222], sugar:[555,501],
   plan:[510,375], pull:[540,434], review:[555,635], steps:[465,1668],
   finish:[537,475], stock:[513,458], stand:[555,641], porch:[555,641], market:[555,641],
@@ -20,7 +20,10 @@ function usePublicScroll() {
   useLayoutEffect(() => {
     const target = document.getElementById(hash.slice(1));
     if (action === "POP" && positions.has(key)) {
-      window.scrollTo({top:positions.get(key),behavior:"instant"});
+      const {top,section,offset} = positions.get(key);
+      // Leaving ends the practice session, so the story may now start higher up.
+      const anchor = section && document.getElementById(section);
+      window.scrollTo({top:anchor ? window.scrollY + anchor.getBoundingClientRect().top - offset : top,behavior:"instant"});
     } else if (!(action === "REPLACE" && state?.story)) {
       if (target) {
         target.focus({preventScroll:true});
@@ -30,7 +33,10 @@ function usePublicScroll() {
     // Unmounting a long story can clamp scrollY to the next page’s height.
     // Remember the position while the original page still owns the viewport.
     if (positions.size > 100) positions.clear();
-    const remember = () => positions.set(key, window.scrollY);
+    const remember = event => {
+      const section = event?.target.closest?.(".lp>section[id]");
+      positions.set(key, {top:window.scrollY, section:section?.id, offset:section?.getBoundingClientRect().top});
+    };
     remember();
     window.addEventListener("scroll", remember, {passive:true});
     document.addEventListener("click", remember, true);
@@ -48,6 +54,7 @@ export function Preview({ id, children }) {
 }
 
 function Header({ account, start }) {
+  const {state} = useLocation();
   const [open,setOpen] = useState(false);
   const toggle = useRef(null);
   const nav = useRef(null);
@@ -76,10 +83,10 @@ function Header({ account, start }) {
           <b>{i ? "How you sell" : "What you make"}</b>
           {rows.map(([id,title])=><Link key={id} to={id==="for-bakers"?"/for-bakers":"/welcome#"+id}>{title}</Link>)}
         </div>)}
-        <div className="compact"><Link to="#pricing">Pricing</Link>{account}{start}</div>
+        <div className="compact"><Link state={state} to="#pricing">Pricing</Link>{account}{start}</div>
       </div>
-      <Link to="#tools"><span className="wide">Explore all tools</span><span className="compact">All tools</span></Link>
-      <div className="wide"><Link to="#pricing">Pricing</Link>{account}{start}</div>
+      <Link state={state} to="#tools"><span className="wide">Explore all tools</span><span className="compact">All tools</span></Link>
+      <div className="wide"><Link state={state} to="#pricing">Pricing</Link>{account}{start}</div>
     </nav>
   </header>;
 }
@@ -183,6 +190,7 @@ function Directory({tools}) {
 
 export default function LandingPage({ signedIn, tools, plans, AuthBox, Story = Home }) {
   usePublicScroll();
+  const {state} = useLocation();
   const [panel,setPanel] = useState(null);
   const dialog = useRef(null);
   useEffect(()=>{if (panel) dialog.current.showModal();},[panel]);
@@ -196,7 +204,7 @@ export default function LandingPage({ signedIn, tools, plans, AuthBox, Story = H
   function shot(id,width,height,label,eager=false) {
     const phone = phoneCaptures[id];
     return <figure key={id}><button className="lpShot" aria-label={"Enlarge "+label} onClick={()=>setPanel({id,label})}>
-      <picture>{phone && <source media="(max-width:550px)" srcSet={"/story/"+id+"-phone.webp"} width={phone[0]} height={phone[1]}/>}
+      <picture>{phone && <source media={id==="blend"?"all":"(max-width:550px)"} srcSet={"/story/"+id+"-phone.webp"} width={phone[0]} height={phone[1]}/>}
       <img src={"/story/"+id+".webp"} width={width} height={height} loading={eager?"eager":"lazy"} alt={label}/></picture>
       <span className="lpCaption"><span>{label}</span><strong>Enlarge ↗</strong></span>
     </button></figure>;
@@ -204,10 +212,10 @@ export default function LandingPage({ signedIn, tools, plans, AuthBox, Story = H
   return <main className="lp">
     <Header account={account} start={!signedIn && start}/>
     <Story {...{trial,terms,shot}}/>
-    <Pricing plans={plans} trial={trial} count={tools.length}/>
     <Directory tools={tools}/>
-    <footer><Link className="lpBrand" to="/welcome"><Sprout/> Market Vendor Toolkit</Link><Link to="#tools">All tools</Link>
-      <button className="mvtPrivacyLink" onClick={()=>window.dispatchEvent(new Event("mvt-privacy"))}>Privacy &amp; cookies</button><Link to="#top">Back to top ↑</Link></footer>
+    <Pricing plans={plans} trial={trial} count={tools.length}/>
+    <footer><Link className="lpBrand" to="/welcome"><Sprout/> Market Vendor Toolkit</Link><Link state={state} to="#tools">All tools</Link>
+      <button className="mvtPrivacyLink" onClick={()=>window.dispatchEvent(new Event("mvt-privacy"))}>Privacy &amp; cookies</button><Link state={state} to="#top">Back to top ↑</Link></footer>
     <dialog ref={dialog} aria-label={panel?.label || "Account access"} className={panel?.id ? "lpZoom" : ""} onClose={()=>setPanel(null)}>
       <button className="lpClose" aria-label="Close" onClick={()=>dialog.current.close()}><X size={20}/></button>
       {panel?.id ? <div tabIndex={0}><img alt={panel.label} src={"/story/"+panel.id+".webp"}/></div> :
