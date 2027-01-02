@@ -332,6 +332,7 @@ export default function BakingPlanner({ preview = false }) {
 
   const [pantryDraft, setPantryDraft] = useState(blankPantryItem);
   const [quickRecipeIngredient, setQuickRecipeIngredient] = useState(blankPantryItem);
+  const [showRecipeChoices, setShowRecipeChoices] = useState(false);
   const [showQuickRecipeIngredient, setShowQuickRecipeIngredient] = useState(false);
   const [activePantryEditId, setActivePantryEditId] = useState("");
   const [selectedRecipeId, setSelectedRecipeId] = useState(
@@ -2264,18 +2265,25 @@ export default function BakingPlanner({ preview = false }) {
           <div className="layout recipe-layout">
             <Card>
               <CardContent walk="library" className="panel">
-                <div className="section-head bakeLibraryHeading">
+                <div className="recipeLibraryBar">
                   <h2>Recipe Library</h2>
-                  <Button onClick={addRecipe}>
-                    <Plus size={16} /> New formula recipe
-                  </Button>
+                  <button type="button" className="recipeCreateToggle" aria-expanded={showRecipeChoices}
+                    onClick={() => setShowRecipeChoices(open => !open)}>
+                    <Plus size={16} aria-hidden="true" /> New recipe
+                  </button>
                 </div>
-
                 <div className="customStart">
-                  <Button onClick={()=>addCustom()}><Plus size={16}/> Custom recipe</Button>
-                  <small>Use your own amounts and steps. No percentages required.</small>
-                  <Button variant="outline" onClick={()=>addCustom(spongeTemplate())}>Sponge &amp; Dough</Button>
-                  <small>Start a custom recipe with separate sponge and dough ingredients. Edit the example times and add your own remaining steps.</small>
+                  {showRecipeChoices && <div className="recipeChoices" role="group" aria-label="Choose a recipe type">
+                    <button type="button" onClick={() => { setShowRecipeChoices(false); addCustom(); }}>
+                      Custom recipe<small>Use your own amounts and steps. No percentages required.</small>
+                    </button>
+                    <button type="button" onClick={() => { setShowRecipeChoices(false); addRecipe(); }}>
+                      Formula recipe<small>Use fixed weights or baker’s percentages.</small>
+                    </button>
+                    <button type="button" onClick={() => { setShowRecipeChoices(false); addCustom(spongeTemplate()); }}>
+                      Sponge &amp; Dough<small>Start with separate sponge and dough ingredients and editable times.</small>
+                    </button>
+                  </div>}
                   {templates.length>0 && <details><summary>My templates ({templates.length})</summary>
                     {templates.map(t=><div key={t.id}>
                       <button className="secondaryButton" onClick={()=>addCustom(t)}>Use {t.name}</button>
