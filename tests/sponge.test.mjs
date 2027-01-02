@@ -43,12 +43,12 @@ test("custom step measures can scale without invented gram conversions",()=>{
 test("sponge and final additions reconcile without changing dough, stock or cost",()=>{
   const r=fixture(), p=plan(r,2), straight=plan({...r,mixingMethod:"straight"},2);
   assert.equal(p.doughWeight,1728);
-  assert.equal(p.sponge.weight,1006);
+  assert.equal(p.preferment.weight,1006);
   assert.equal(p.doughWeight,straight.doughWeight);
-  assert.deepEqual(p.sponge.rows.map(row=>row.remaining),[400,300,2,20]);
+  assert.deepEqual(p.preferment.rows.map(row=>row.remaining),[400,300,2,20]);
   assert.deepEqual(calculatePlanIngredientCost(p,pantry,"Starter"),calculatePlanIngredientCost(straight,pantry,"Starter"));
   assert.equal(usageForBake([{recipeId:r.id,actualUnits:2}],[r],pantry,env,settings).lines[0].grams,1000);
-  assert.equal(straight.sponge,undefined);
+  assert.equal(straight.preferment,undefined);
 });
 test("overnight fermentation replaces method rest and splits across final mixer loads",()=>{
   const r=fixture();r.process.spongeFermentMin=600;r.batchMaxDoughG=900;
@@ -65,12 +65,88 @@ test("overnight fermentation replaces method rest and splits across final mixer 
 test("percentage conversion, starter and held-back water preserve the split",()=>{
   const r={...fixture(),useBassinage:true,initialHydrationWeightG:310,bassinageWeightG:40,starterWeightG:50,spongeStarterG:25};
   const p=plan(convertIngredientMode(r,"percentage",plan(r)));
-  assert.equal(p.sponge.weight,528);
-  assert.equal(p.sponge.rows.find(x=>x.name.startsWith("Bassinage")).sponge,0);
-  assert.ok(Math.abs(p.sponge.rows[1].remaining-110)<1e-6);
+  assert.equal(p.preferment.weight,528);
+  assert.equal(p.preferment.rows.find(x=>x.name.startsWith("Bassinage")).sponge,0);
+  assert.ok(Math.abs(p.preferment.rows[1].remaining-110)<1e-6);
 });
 test("limits stale allocations and surfaces a schedule warning",()=>{
   const p=plan({...fixture(),spongeWaterG:500});
-  assert.equal(p.sponge.rows[1].remaining,0);
+  assert.equal(p.preferment.rows[1].remaining,0);
   assert.ok(planBakeDay([p],settings).warnings.some(w=>w.includes("Water")));
+});
+
+import {customMethod,customPreferment} from "../src/lib/customRecipe.mjs";
+import {methods,preferments} from "../src/lib/preferments.mjs";
+test("legacy drafts normalize the former method without activating an old rest",()=>{
+  const r=normalizeRecipe(fixture());
+  assert.equal(r.prefermentType,"sponge");
+  assert.equal(r.mixingMethod,"straight");
+  const old=spongeTemplate();
+  delete old.prefermentType;
+  old.steps.forEach(s=>delete s.prefermentRole);
+  const restored=normalizeRecipe(old);
+  assert.equal(restored.prefermentType,"sponge");
+  assert.equal(restored.steps.length,5);
+});
+test("poolish plus autolyse schedules each ingredient in its own stage",()=>{
+  const r={...fixture(),mixingMethod:"autolyse",prefermentType:"poolish",spongeWaterG:300};
+  const p=plan(r);
+  assert.deepEqual(p.preferment.warnings,[]);
+  const steps=planBakeDay([p],settings).tasks;
+  assert.deepEqual(steps.slice(0,5).map(t=>t.name),["Mix poolish by hand","Ferment poolish","Prepare autolyse","Autolyse rest","Mix final dough"]);
+  assert.equal(steps[2].note,"Flour 200 g, Water 50 g");
+  assert.equal(steps[4].note,"Rested dough, 603 g poolish, Yeast 1 g, Salt 10 g");
+  assert.equal(steps[3].dur,60);
+  assert.equal(steps[4].start,steps[3].end);
+  assert.ok(plan({...r,spongeWaterG:200}).preferment.warnings.some(t=>t.includes("equal weights")));
+});
+test("fermentolyse adds the preferment early, saltolyse holds it back",()=>{
+  const r={...fixture(),prefermentType:"biga"};
+  const early=plan({...r,mixingMethod:"fermentolyse"}).preferment;
+  assert.match(early.restNote,/503 g biga/);
+  assert.doesNotMatch(early.finalNote,/biga/);
+  const salted=plan({...r,mixingMethod:"saltolyse"}).preferment;
+  assert.match(salted.restNote,/Salt 10 g/);
+  assert.doesNotMatch(salted.finalNote,/Salt/);
+  assert.match(salted.finalNote,/503 g biga/);
+});
+test("all combinations stay independent in both builders and survive templates",()=>{
+  for(const type of Object.keys(preferments)) for(const method of Object.keys(methods)) {
+    const r={...fixture(),mixingMethod:method,prefermentType:type};
+    const p=plan(r);
+    assert.equal(!!p.preferment,type!=="none");
+    assert.equal(p.doughWeight,864);
+    for(const first of [true,false]) {
+      const c=newCustom();
+      const choose=()=>Object.assign(c,customPreferment(c,type));
+      const mix=()=>Object.assign(c,customMethod(c,method));
+      if(first){choose();mix()}else{mix();choose()}
+      const copy=newCustom(templateOf(normalizeRecipe(c),"Test"));
+      assert.equal(copy.prefermentType,type);
+      assert.equal(copy.mixingMethod,method);
+      assert.equal(copy.steps.filter(x=>x.prefermentRole).length,type==="none"?0:3);
+      assert.equal(copy.steps.filter(x=>x.methodRole).length,method==="straight"?0:2);
+      if(type!=="none" && method!=="straight") {
+        const steps=plan(copy).tasks;
+        assert.equal(steps[2].name,"Ferment "+preferments[type].toLowerCase());
+        assert.equal(steps[5].name,methods[method]+" rest");
+        assert.equal(steps[6].name,"Mix final dough");
+      }
+    }
+  }
+});
+test("changing and disabling preferments preserves measured rows and hand-written steps",()=>{
+  const r=newCustom();r.steps.push({...newStep("Baking"),minutes:43});
+  Object.assign(r,customPreferment(r,"poolish"));
+  r.steps[0].rows[0].grams=200;
+  r.steps[2].minutes=640;
+  Object.assign(r,customPreferment(r,"levain"));
+  assert.equal(r.steps[2].minutes,640);
+  assert.equal(r.steps[0].rows[0].grams,200);
+  Object.assign(r,customPreferment(r,"none"));
+  assert.equal(plan(r).doughWeight,200);
+  Object.assign(r,customPreferment(r,"poolish"));
+  assert.equal(plan(r).doughWeight,200);
+  assert.equal(r.steps.length,4);
+  assert.equal(r.steps.at(-1).minutes,43);
 });

@@ -1,7 +1,8 @@
+import {preferments,methods,guidance} from "../lib/preferments.mjs";
 import React,{useState,useRef} from "react";
 import {GripVertical,ArrowUp,ArrowDown,Copy,Trash2,Plus} from "lucide-react";
 import BakingMeasure from "./BakingMeasure";
-import {blocks,newStep,ingredient,cloneStep,moveStep,spongeTemplate} from "../lib/customRecipe.mjs";
+import {blocks,newStep,ingredient,cloneStep,moveStep,customPreferment,customMethod,methodGuide} from "../lib/customRecipe.mjs";
 import {formatMoney,formatNumber} from "../lib/bakingCalculations.mjs";
 import "./customRecipe.css";
 
@@ -83,11 +84,33 @@ export default function CustomRecipe({recipe,change,pantry,plan,cost,duplicate,r
       {recipe.listInProductDirectory && <label>Product category<input value={recipe.category} onChange={e=>change({category:e.target.value})}/></label>}
     </div>
     {steps.some(s=>s.resource==="mixer") && <small>Mixing batches use the mixer capacity in Baking Planner settings and the known ingredient weight.</small>}
+    <div className="customStepFields">
+      <label>Mixing Method
+        <select value={recipe.mixingMethod||"straight"} onChange={e=>{
+          const next=e.target.value;
+          if(next==="straight" && steps.some(s=>s.methodRole) &&
+            !window.confirm("Remove the method preparation and rest, including their notes? Other steps will stay.")) return;
+          change(customMethod(recipe,next));
+        }}>
+          {Object.entries(methods).map(([key,name])=><option key={key} value={key}>{name}</option>)}
+        </select>
+      </label>
+      <label>Preferment Type
+        <select value={recipe.prefermentType||"none"} onChange={e=>{
+          const next=e.target.value;
+          if(next==="none" && !window.confirm("Remove the preferment mix and fermentation steps, including their notes? Ingredients will stay as regular recipe ingredients."))return;
+          change(customPreferment(recipe,next));
+        }}>
+          {Object.entries(preferments).map(([key,name])=><option key={key} value={key}>{name}</option>)}
+        </select>
+      </label>
+    </div>
+    {guidance[recipe.prefermentType] && <p>{guidance[recipe.prefermentType]} Enter each amount only once. Subtract anything moved into the preferment from the final additions. Review ingredients and times when switching types.</p>}
+    {methodGuide(recipe) && <p>{methodGuide(recipe)}</p>}
+    <small>Optional for bread recipes. Adjust the suggested steps and times below to match your process.</small>
     <header><h3>Recipe steps</h3><Insert label="Add step" add={s=>insert(steps.length,s)}/></header>
     {!!steps.length && <Insert label="Insert before step 1" add={s=>insert(0,s)}/>}
-    {!steps.length && <div className="customEmpty">Add only the ingredients and steps you use, in your own units.
-      <p>Making a sponge first? Use these editable starting steps. Check all times and add the rest of your process.</p>
-      <button type="button" className="secondaryButton" onClick={()=>change({steps:spongeTemplate().steps})}>Add Sponge &amp; Dough steps</button></div>}
+    {!steps.length && <div className="customEmpty">Choose Add step to enter only the ingredients and steps you use, in your own units.</div>}
     <div className="customLive" role="status">{notice}</div>
     {steps.map((step,i)=>{
       const patch=changes=>change({steps:steps.map(s=>s===step?{...s,...changes}:s)});
@@ -101,8 +124,18 @@ export default function CustomRecipe({recipe,change,pantry,plan,cost,duplicate,r
           <div className="customTools">
             <Action title={"Move step "+(i+1)+" up"} disabled={!i} onClick={()=>move(i,i-1)}><ArrowUp size={16}/></Action>
             <Action title={"Move step "+(i+1)+" down"} disabled={i===steps.length-1} onClick={()=>move(i,i+1)}><ArrowDown size={16}/></Action>
-            <Action title={"Duplicate step "+(i+1)} onClick={()=>insert(i+1,cloneStep(step))}><Copy size={16}/></Action>
+            <Action title={"Duplicate step "+(i+1)} onClick={()=>{
+              const copy=cloneStep(step);
+              delete copy.prefermentRole;
+              delete copy.methodRole;
+              delete copy.retainedPreferment;
+              insert(i+1,copy);
+            }}><Copy size={16}/></Action>
             <Action title={"Remove step "+(i+1)} onClick={()=>{
+              if(step.prefermentRole || step.methodRole) {
+                announce(step.methodRole?"Choose Straight Mix to remove the method steps.":"Choose None under Preferment Type to remove the preferment steps.");
+                return;
+              }
               if(window.confirm("Remove "+step.title+" and its contents?")) change({steps:steps.filter(s=>s!==step)});
             }}><Trash2 size={16}/></Action>
           </div>

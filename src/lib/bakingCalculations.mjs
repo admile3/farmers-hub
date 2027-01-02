@@ -1,4 +1,4 @@
-import {spongePlan} from "./sponge.mjs";
+import {preferments,normalizeMethod,prefermentPlan} from "./preferments.mjs";
 import {customInputs,customPlan} from "./customRecipe.mjs";
 import { weights, displayAmount } from "./measurements.mjs";
 
@@ -555,6 +555,7 @@ function altitudeBakeAdjustment(altitudeFt) {
 }
 
 export function normalizeRecipe(recipe) {
+  recipe=normalizeMethod(recipe);
   if(recipe.builder==="custom") recipe=customInputs(recipe);
   const bakeLossPct = Number(recipe.bakeLossPct) || 0;
   const preBakeUnitWeight =
@@ -858,9 +859,10 @@ export function calculateRecipePlan(rawRecipe, quantity, env, settings) {
     totalProcessMin
   };
   if (recipe.builder === "custom") return customPlan(plan);
-  if (recipe.mixingMethod === "sponge") {
-    plan.sponge = spongePlan(plan);
-    plan.totalProcessMin = plan.sponge.mix + plan.sponge.ferment +
+  if (recipe.prefermentType !== "none" && Object.hasOwn(preferments,recipe.prefermentType)) {
+    plan.preferment = prefermentPlan(plan);
+    plan.totalProcessMin = plan.preferment.mix + plan.preferment.ferment +
+      (recipe.mixingMethod !== "straight" && recipe.process.autolyseMin > 0 ? 5 + Number(recipe.process.autolyseMin) : 0) +
       Math.max(1,batchesByMixer) * Number(recipe.process.mixMin) +
       bulkMin + recipe.process.divideAndPreshapeMin + recipe.process.benchRestMin +
       recipe.process.finalShapeMin + finalProofMin + bakeMin * ovenLoads + recipe.process.coolMin;

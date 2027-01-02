@@ -1,3 +1,4 @@
+import {preferments,guidance,methods} from "../lib/preferments.mjs";
 import {linkedRecipes,reconnectBaking} from "../lib/pantryLinks.mjs";
 import {editPantryField,recipeSources,identity} from "../lib/allergens.mjs";
 import AllergenReview, {PantryAllergens,NoticePills} from "../components/AllergenReview.jsx";
@@ -1056,6 +1057,9 @@ export default function BakingPlanner({ preview = false }) {
         if (r.id !== selectedRecipe.id) return r;
 
         const next = { ...r, [field]: value };
+        if (field === "mixingMethod" && value !== "straight" && !Number(r.process?.autolyseMin)) {
+          next.process = {...r.process, autolyseMin:30};
+        }
         if (field.endsWith("WeightG")) next.explicitAmounts = {...r.explicitAmounts,[field]:true};
 
         if (field === "preBakeUnitWeight" || field === "bakeLossPct") {
@@ -2510,11 +2514,14 @@ export default function BakingPlanner({ preview = false }) {
                             updateRecipeField("mixingMethod", e.target.value)
                           }
                         >
-                          <option value="straight">Straight Mix</option>
-                          <option value="autolyse">Autolyse</option>
-                          <option value="fermentolyse">Fermentolyse</option>
-                          <option value="saltolyse">Saltolyse</option>
-                          <option value="sponge">Sponge &amp; Dough</option>
+                          {Object.entries(methods).map(([key,name])=><option key={key} value={key}>{name}</option>)}
+                        </select>
+                      </label>
+                      <label className="field">
+                        <span>Preferment Type</span>
+                        <select className="text-field" value={selectedRecipe.prefermentType||"none"}
+                          onChange={e=>updateRecipeField("prefermentType",e.target.value)}>
+                          {Object.entries(preferments).map(([key,name])=><option key={key} value={key}>{name}</option>)}
                         </select>
                       </label>
 
@@ -3001,13 +3008,13 @@ export default function BakingPlanner({ preview = false }) {
                   </div>
                 </div>
 
-                {selectedRecipePreviewPlan?.sponge && (
+                {selectedRecipePreviewPlan?.preferment && (
                   <div className="soft-panel">
-                    <h3>Sponge &amp; Dough</h3>
-                    <p>Enter the full recipe above. Below, set aside grams for the sponge per finished unit. Everything left goes into the final dough. Keep any bassinage water for later.</p>
-                    <p>Include your yeast or starter in the sponge. For yeast, use Added Ingredients. Check the suggested times against your recipe.</p>
+                    <h3>{preferments[selectedRecipe.prefermentType]} ingredients</h3>
+                    <p>Enter the full recipe above. Below, set aside grams for the preferment per finished unit. Everything left goes into the final dough. Keep any bassinage water for later.</p>
+                    <p>{guidance[selectedRecipe.prefermentType]} Use Added Ingredients for yeast. Check the amounts and times when changing type.</p>
                     <div className="grid two">
-                      {selectedRecipePreviewPlan.sponge.rows.map((row,i)=>{
+                      {selectedRecipePreviewPlan.preferment.rows.map((row,i)=>{
                         const item=row.field==="flour"?selectedRecipe.flourTypes[row.index]:
                           row.field==="other"?selectedRecipe.otherIngredients[row.index]:null;
                         const setAmount=value=>{
@@ -3017,29 +3024,29 @@ export default function BakingPlanner({ preview = false }) {
                           else updateRecipeField(row.field,grams);
                         };
                         return <div key={i}>
-                          {row.field ? <NumberInput label={row.name+" in sponge"} suffix="g"
+                          {row.field ? <NumberInput label={row.name+" in "+selectedRecipePreviewPlan.preferment.label} suffix="g"
                             value={(item?item.spongeG:selectedRecipe[row.field])??0} onChange={setAmount}/>
                             : <strong>{row.name}</strong>}
                           <small>{formatNumber(row.total,4)} g total · {formatNumber(row.remaining,4)} g added later</small>
                         </div>;
                       })}
                     </div>
-                    <p>Sponge per unit: {formatNumber(selectedRecipePreviewPlan.sponge.weight,4)} g. Mix one sponge by hand, then divide evenly across final mixer batches.</p>
-                    {selectedRecipePreviewPlan.sponge.warnings.map((w,i)=><p key={i} role="alert" className="notice warning-box">{w}</p>)}
+                    <p>Preferment per unit: {formatNumber(selectedRecipePreviewPlan.preferment.weight,4)} g. Mix one preferment by hand, then divide evenly across final mixer batches.</p>
+                    {selectedRecipePreviewPlan.preferment.warnings.map((w,i)=><p key={i} role="alert" className="notice warning-box">{w}</p>)}
                   </div>
                 )}
                 <div data-walk="timing">
                   <h3>Process Timing</h3>
                   <div className="grid four">
-                    {selectedRecipePreviewPlan?.sponge ? <>
-                      <NumberInput label="Mix sponge by hand" min={1} suffix="min"
-                        value={selectedRecipePreviewPlan.sponge.mix}
+                    {selectedRecipePreviewPlan?.preferment && <>
+                      <NumberInput label={"Mix "+selectedRecipePreviewPlan.preferment.label+" by hand"} min={1} suffix="min"
+                        value={selectedRecipePreviewPlan.preferment.mix}
                         onChange={v=>updateRecipeProcess("spongeMixMin",Math.max(1,Math.ceil(Number(v)||1)))}/>
-                      <NumberInput label="Ferment sponge" min={1} suffix="min"
-                        value={selectedRecipePreviewPlan.sponge.ferment}
+                      <NumberInput label={"Ferment "+selectedRecipePreviewPlan.preferment.label} min={1} suffix="min"
+                        value={selectedRecipePreviewPlan.preferment.ferment}
                         onChange={v=>updateRecipeProcess("spongeFermentMin",Math.max(1,Math.ceil(Number(v)||1)))}/>
-                    </> :
-                    <NumberInput
+                    </>}
+                    {(!selectedRecipePreviewPlan?.preferment || selectedRecipe.mixingMethod !== "straight") && <NumberInput
                       label={
                         isAdvancedMode && selectedRecipe.mixingMethod !== "straight"
                           ? "Method Rest"
@@ -3050,7 +3057,7 @@ export default function BakingPlanner({ preview = false }) {
                       measure={recipeMeasure("autolyseMin","min")}
                     />}
                     <NumberInput
-                      label={selectedRecipePreviewPlan?.sponge ? "Mix final dough" : "Mix"}
+                      label={selectedRecipePreviewPlan?.preferment ? "Mix final dough" : "Mix"}
                       value={selectedRecipe.process.mixMin}
                       onChange={(v) => updateRecipeProcess("mixMin", v)}
                       measure={recipeMeasure("mixMin","min")}

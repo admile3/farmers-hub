@@ -62,19 +62,21 @@ function buildChain(plan,opt) {
     }
   } else {
     const rest=recipe.mixingMethod==="straight"?0:near5(p.autolyseMin);
-    if(plan.sponge) {
-      add("Mix sponge by hand","hands",plan.sponge.mix,{note:plan.sponge.mixNote});
-      add("Ferment sponge","wait",plan.sponge.ferment);
-    } else if(rest) {
+    if(plan.preferment) {
+      add("Mix "+plan.preferment.label+" by hand","hands",plan.preferment.mix,{note:plan.preferment.mixNote});
+      add("Ferment "+plan.preferment.label,"wait",plan.preferment.ferment);
+    }
+    if(rest) {
       const names={fermentolyse:"Fermentolyse",saltolyse:"Saltolyse"};
       const label=names[recipe.mixingMethod] || "Autolyse";
-      add("Mix flour and water","mix",5,{note:"Starts the "+label.toLowerCase()});
+      add(plan.preferment?"Prepare "+label.toLowerCase():"Mix flour and water","mix",5,
+        {note:plan.preferment?.restNote || "Starts the "+label.toLowerCase()});
       add(label+" rest","wait",rest);
     }
     const batches=Math.max(1,plan.batchesByMixer);
-    const mixName=plan.sponge?"Mix final dough":"Mix dough";
+    const mixName=plan.preferment?"Mix final dough":"Mix dough";
     for(let i=1;i<=batches;i++) add(batches>1?mixName+", batch "+i+" of "+batches:mixName,"mix",up5(p.mixMin),
-      plan.sponge?{note:plan.sponge.finalNote}:
+      plan.preferment?{note:plan.preferment.finalNote}:
       {note:Math.round(plan.doughWeight/batches)+" g dough"});
     const mixed=last, start=at, bulk=near5(plan.bulkMin);
     if(bulk) add("Bulk rise","wait",bulk,{rise:true});
@@ -219,7 +221,7 @@ export function planBakeDay(plans,settings) {
   if(!active.length) return {tasks:[],warnings:[],tip:"",start:null,ready:null,peak:0,preheats:[]};
   const chains=active.map(plan=>buildChain(plan,opt));
   const longest=Math.max(...chains.map(c=>c.length+(c.tasks.find(t=>t.stretch!==undefined)?.stretch||0)));
-  const warnings=active.flatMap(p=>(p.sponge?.warnings || []).map(w=>p.recipe.name+": "+w));
+  const warnings=active.flatMap(p=>(p.preferment?.warnings || []).map(w=>p.recipe.name+": "+w));
   const cap=Math.max(0,Number(settings.proofingCapacityUnits)||0);
   const full={rest:restWindows(opt),preheat:opt.preheatMin,packMin:up5(opt.packMin),proofCap:cap,lookBack:3*DAY+longest};
   const attempts=[[full,""],
