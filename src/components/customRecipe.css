@@ -1,44 +1,118 @@
 .bakingPlanner .customStart{display:grid;gap:6px;margin:0 0 16px}
-.bakingPlanner .customStart details>div,.bakingPlanner .customRecipe header,.customTools,.customGrip{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.bakingPlanner .customRecipe{padding:clamp(14px,2vw,26px);display:grid;gap:16px;min-width:0;container-type:inline-size;align-self:start}
+.bakingPlanner .customRecipe{padding:clamp(8px,1.5vw,20px);display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;container-type:inline-size;align-self:start}
 .bakingPlanner .customRecipe header{background:none;padding:0;justify-content:space-between;position:static;color:inherit}
 .customRecipe header h2,.customRecipe header h3{margin:0}
 .customRecipe label:not(:has(input[type=checkbox])){display:grid;gap:6px;font-size:14px;font-weight:700;min-width:0}
-.customRecipe :is(input:not([type=checkbox]),select,textarea){font:inherit;color:inherit;width:100%;min-width:0;padding:10px;border:1px solid #cedaca;border-radius:10px;background:white}
+.customRecipe :is(input:not([type=checkbox]),select,textarea){font:inherit;color:inherit;width:100%;min-width:0;padding:10px;border:1px solid #cedaca;border-radius:4px;background:white}
 .customRecipe header select,.customRecipe article>select{width:auto;max-width:100%;color:#305631;font-weight:700;cursor:pointer}
 .customRecipe .input-wrap input{border:none}
 .customRecipe .input-wrap select{max-width:48%;width:auto}
-.customRecipe .customBasics,.customStepFields,.customLine{display:grid;grid-template-columns:minmax(0,2fr) minmax(90px,1fr) minmax(120px,1fr);gap:12px;align-items:end}
+.customRecipe .customBasics,.customStepFields{display:grid;grid-template-columns:minmax(0,2fr) minmax(90px,1fr) minmax(120px,1fr);gap:12px;align-items:end}
 .customRecipe .customStepFields{grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}
-.customRecipe .customLine{grid-template-columns:minmax(0,1fr) minmax(160px,1fr) auto}
-.customRows,.customLine>div,.customRecipe article{display:grid;gap:10px;min-width:0}
-.customRecipe article{background:#fbfaf5;border:1px solid #e0e5da;border-radius:16px;padding:14px}
 .customRecipe article.dropHere{outline:2px solid #568241;background:#eef5e7}
-.customRecipe .customGrip{cursor:grab;color:#345934;font-weight:800}
 .customRecipe .customGrip svg{pointer-events:none}
-.customRecipe article>select,.customRows>button{justify-self:start;font-size:14px}
-.bakingPlanner .customAction{display:inline-grid;place-items:center;width:38px;height:38px;border:1px solid #ccd9c6;background:white;color:#345934;border-radius:50%;cursor:pointer}
+.bakingPlanner .customAction{display:inline-grid;place-items:center;width:38px;height:38px;border:1px solid #ccd9c6;background:white;color:#345934;border-radius:4px;cursor:pointer}
 .customAction:disabled{opacity:.4}
 .customRecipe summary,.customStart summary{cursor:pointer;font-weight:700;padding:8px 0}
-.customRecipe .customStats,.customEmpty{display:flex;flex-wrap:wrap;gap:12px 22px;background:#edf4e7;padding:14px;border-radius:12px;font-size:14px}
+.customRecipe .customStats,.customEmpty{display:flex;flex-wrap:wrap;gap:12px 22px;border-block:1px solid #d7e1e7;padding:9px 0;font-size:14px}
 .customStats b{display:block;font-size:17px}
 .customRecipe small,.customStart small{color:#536350;line-height:1.5}
 .customLive{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 @container (max-width:520px){
- .customRecipe .customBasics,.customRecipe .customLine{grid-template-columns:minmax(0,1fr) auto}
  .customRecipe .customBasics{grid-template-columns:1fr 1fr}
- .customRecipe .customBasics>:first-child,.customRecipe .customLine>:first-child{grid-column:1/-1}
- .customRecipe article{padding:10px}
- .customRecipe .customTools{gap:4px}
+ .customRecipe .customBasics>:first-child{grid-column:1/-1}
 }
 .bakingPlanner .customRecipe label.directoryChoice{display:flex;align-items:center;gap:10px;cursor:pointer;padding:12px 0;font-weight:600}
 .bakingPlanner .customRecipe .directoryChoice input[type=checkbox]{width:20px;height:20px;min-height:0;flex:0 0 20px;margin:0;accent-color:#305631}
 .bakingPlanner .customStart>button{width:100%;justify-content:center}
-.bakingPlanner .customRecipe .customLine{align-items:start}
-.bakingPlanner .customLine>div>label,.bakingPlanner .customLine>.bakingMeasure{display:grid;gap:6px;align-content:start;margin:0;font-size:14px;font-weight:700;line-height:20px}
-.bakingPlanner .customLine>.bakingMeasure>span{font:inherit;margin:0}
-.bakingPlanner .customLine>div>label>select,.bakingPlanner .customLine .input-wrap{height:46px;margin:0}
-.bakingPlanner .customLine>.customAction{margin-top:29px}
 .bakingPlanner .customRecipe .secondaryButton,.bakingPlanner .customStart .secondaryButton{border:1px solid #a5b99a;background:#f3f8ef;color:#284d26;font-weight:700}
-.bakingPlanner .customLine .input-wrap{display:flex;grid-template-columns:none}
-.bakingPlanner .customLine .input-wrap select{flex:0 0 94px;min-width:80px;max-width:49%}
+
+/* All measurements stay in BakingMeasure. Only its outer cells are flattened. */
+.bakingPlanner .recipeSheet {
+  --line:#d6e0e4;
+  --action:44px;
+  --unit:86px;
+  --amount:105px;
+  --numeric:calc(var(--amount) + var(--unit));
+}
+.recipeSheet .stepSheet {border:1px solid var(--line);min-width:0;background:#fff}
+.recipeSheet .stepSheet article {display:block;margin:0;border:0;padding:0;border-radius:0;box-shadow:none;background:white;min-width:0}
+.recipeSheet .stepSheet article+article {border-top:1px solid #bdcdd4}
+.recipeSheet .stepSheet article.dropHere {outline:2px solid #365f82;outline-offset:-2px}
+.recipeSheet .stepCells,.recipeSheet .ingredientLine,.recipeSheet .ingredientHead,.recipeSheet .ovenRow {
+  display:grid;align-items:start;grid-template-columns:var(--action) minmax(0,1fr) var(--action);
+  min-width:0;gap:0;color:#183a2c;
+}
+.recipeSheet .stepCells.timed {grid-template-columns:var(--action) minmax(0,1fr) var(--numeric) var(--action)}
+.recipeSheet .stepCells.groupTitle {background:#e8f0f6}
+.recipeSheet .ingredientLine,.recipeSheet .ovenRow {grid-template-columns:minmax(0,1fr) var(--numeric) var(--action)}
+.recipeSheet .ingredientHead {grid-template-columns:minmax(0,1fr) var(--amount) var(--unit) var(--action);font-size:12px;color:#365f82;font-weight:700}
+.recipeSheet .ingredientHead span {padding:5px 7px}
+.recipeSheet .ingredientHead span:nth-child(2) {text-align:right}
+.recipeSheet .ingredientRecord,.recipeSheet .ovenRow {border-top:1px solid var(--line)}
+.recipeSheet .ovenRow>span {padding:10px 6px;font-size:14px}
+.recipeSheet .customGrip {cursor:grab;display:flex;flex-wrap:nowrap;justify-content:center;gap:1px;min-height:44px;align-items:center;color:#365f82;font-weight:700;font-size:13px}
+.bakingPlanner .recipeSheet .stepSheet .customAction,
+.bakingPlanner .recipeSheet .stepSheet .linkedItem,
+.bakingPlanner .recipeSheet .stepSheet .stepTitle,
+.bakingPlanner .recipeSheet .stepSheet .ingredientName,
+.bakingPlanner .recipeSheet .stepSheet .bakingMeasure>.input-wrap>input,
+.bakingPlanner .recipeSheet .stepSheet .bakingMeasure>.input-wrap>select {
+  min-width:0;max-width:100%;width:100%;box-sizing:border-box;height:44px;min-height:44px;
+  margin:0;box-shadow:none;border:0;border-radius:0;background:transparent;color:#183a2c;
+  padding:0 7px;font:inherit;font-size:16px;line-height:1.25;
+}
+.bakingPlanner .recipeSheet .stepSheet .customAction {width:var(--action);height:44px;align-self:start;color:#365f82;cursor:pointer}
+.recipeSheet .stepCells .customAction[aria-expanded=true] svg{transform:rotate(180deg)}
+.bakingPlanner .recipeSheet .stepSheet .stepTitle {font-weight:700}
+.bakingPlanner .recipeSheet .stepSheet .linkedItem {display:flex;align-items:center;gap:5px;cursor:pointer}
+.recipeSheet .linkedItem svg {flex:none;color:#365f82}
+.recipeSheet .linkedItem span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bakingPlanner .recipeSheet .stepSheet .bakingMeasure {display:block;margin:0;padding:0;min-width:0}
+.recipeSheet .stepSheet .bakingMeasure>span {display:none}
+.bakingPlanner .recipeSheet .stepSheet .bakingMeasure>.input-wrap {
+  display:grid;grid-template-columns:minmax(0,1fr) var(--unit);gap:0;border:0;box-shadow:none;
+  border-radius:0;background:transparent;margin:0;padding:0;height:44px;width:100%;min-width:0
+}
+.bakingPlanner .recipeSheet .stepSheet .bakingMeasure>.input-wrap>input,
+.bakingPlanner .recipeSheet .stepSheet .bakingMeasure>.input-wrap>select {border-left:1px solid var(--line);font-variant-numeric:tabular-nums}
+.bakingPlanner .recipeSheet .stepSheet .bakingMeasure>.input-wrap>input {text-align:right}
+.bakingPlanner .recipeSheet .stepSheet .bakingMeasure>.input-wrap>select {padding:0 3px;cursor:pointer}
+.recipeSheet .stepSheet .measureFactor,.recipeSheet .stepSheet small {display:block;max-width:100%;overflow-wrap:anywhere;white-space:normal;padding:4px}
+.bakingPlanner .recipeSheet .stepSheet :is(input,button,select,textarea):focus-visible {outline:2px solid #365f82;outline-offset:-2px;background:#f1f8ff}
+.bakingPlanner .recipeSheet .stepSheet button:hover {background:#edf4f8}
+.recipeSheet .ingredientOptions,.recipeSheet .stepDetails {display:grid;gap:10px;background:#f4f8fb;padding:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.recipeSheet .ingredientOptions {grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.recipeSheet .ingredientOptions select,.recipeSheet .stepDetails select {max-width:100%;font-size:16px}
+.recipeSheet .stepDetails textarea{resize:vertical;font-size:16px}
+.recipeSheet .insertControls {display:flex;gap:8px;flex-wrap:wrap}
+.recipeSheet .insertControls select {flex:1 1 155px}
+.recipeSheet .stepSheet :is(.addRow,.removeRow,.notePreview) {display:flex;align-items:center;gap:6px;padding:6px 10px;min-height:42px;border:0;box-shadow:none;background:none;border-radius:0;font:inherit;font-size:14px;font-weight:700;text-align:left;color:#365f82;cursor:pointer}
+.recipeSheet .stepSheet .removeRow {color:#943829}
+.recipeSheet .stepSheet .notePreview {display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#455c64;font-weight:400;min-height:32px}
+.recipeSheet .sheetHelp {font-size:14px;color:#365f82}
+.recipeSheet .sheetHelp p {margin:5px 0}
+.recipeSheet .customStats {justify-content:space-between}
+@container (max-width:500px) {
+  .recipeSheet .stepSheet {--amount:72px;--unit:68px;--numeric:calc(var(--amount) + var(--unit));--action:40px}
+  .recipeSheet .customStats {font-size:12px;gap:6px}
+  .recipeSheet .customStats b {font-size:15px}
+  .recipeSheet>.customStepFields {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .recipeSheet>.customStepFields select {font-size:16px;padding:6px 3px;height:44px}
+}
+@container (max-width:350px) {
+  .recipeSheet .stepSheet {--amount:61px;--unit:60px;--action:36px}
+  .recipeSheet .ingredientHead span {padding-inline:4px}
+  .recipeSheet .ingredientOptions {grid-template-columns:minmax(0,1fr)}
+  .recipeSheet .customGrip svg {display:none}
+}
+.recipeSheet .sheetName {display:grid;min-width:0}
+.bakingPlanner .recipeSheet .stepSheet .sheetName>span,
+.bakingPlanner .recipeSheet .stepSheet .sheetName>textarea {
+  grid-area:1/1;min-width:0;max-width:100%;min-height:44px;height:auto;
+  padding:12px 6px;box-sizing:border-box;margin:0;overflow-wrap:anywhere;
+  white-space:pre-wrap;font-family:inherit;font-size:16px;font-weight:400;
+  line-height:20px;letter-spacing:normal;resize:none;overflow:hidden;
+}
+.bakingPlanner .recipeSheet .stepSheet .sheetName>span {visibility:hidden}
+.bakingPlanner .recipeSheet .stepSheet .stepTitleCell>:is(span,textarea) {font-weight:700}
