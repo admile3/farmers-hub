@@ -3,7 +3,7 @@ import {editPantryField,recipeSources,identity} from "../lib/allergens.mjs";
 import AllergenReview, {PantryAllergens,NoticePills} from "../components/AllergenReview.jsx";
 import {ingredientPercentDisplay} from "../lib/measurements.mjs";
 import CustomRecipe from "../components/CustomRecipe";
-import {newCustom,templateOf} from "../lib/customRecipe.mjs";
+import {newCustom,templateOf,spongeTemplate} from "../lib/customRecipe.mjs";
 import BakingMeasure from "../components/BakingMeasure.jsx";
 import {
   defaultSettings, starterFeedingPresets, pantryCategories, blankPantryItem,
@@ -628,6 +628,8 @@ export default function BakingPlanner({ preview = false }) {
 
   const selectedRecipe =
     recipes.find((r) => r.id === selectedRecipeId) || recipes[0] || null;
+
+  const fixedRecipe = selectedRecipe && getRecipeIngredientMode(selectedRecipe) === "weight";
 
   const activePantryEditItem =
     pantryItems.find((item) => item.id === activePantryEditId) || null;
@@ -1381,6 +1383,7 @@ export default function BakingPlanner({ preview = false }) {
     setSelectedRecipeId(recipe.id);
     setRecipeSearch("");
     setActiveTab("recipes");
+    requestAnimationFrame(()=>document.querySelector(".bakingPlanner .customRecipe .customBasics input")?.focus());
   }
 
   function changeCustom(changes) {
@@ -2260,13 +2263,15 @@ export default function BakingPlanner({ preview = false }) {
                 <div className="section-head bakeLibraryHeading">
                   <h2>Recipe Library</h2>
                   <Button onClick={addRecipe}>
-                    <Plus size={16} /> New Recipe
+                    <Plus size={16} /> New formula recipe
                   </Button>
                 </div>
 
                 <div className="customStart">
                   <Button onClick={()=>addCustom()}><Plus size={16}/> Custom recipe</Button>
-                  <small>Choose your own ingredients and steps.</small>
+                  <small>Use your own amounts and steps. No percentages required.</small>
+                  <Button variant="outline" onClick={()=>addCustom(spongeTemplate())}>Sponge &amp; Dough</Button>
+                  <small>Start a custom recipe with separate sponge and dough ingredients. Edit the example times and add your own remaining steps.</small>
                   {templates.length>0 && <details><summary>My templates ({templates.length})</summary>
                     {templates.map(t=><div key={t.id}>
                       <button className="secondaryButton" onClick={()=>addCustom(t)}>Use {t.name}</button>
@@ -2281,7 +2286,7 @@ export default function BakingPlanner({ preview = false }) {
                   placeholder="Search recipes or categories" value={recipeSearch}
                   onChange={e => setRecipeSearch(e.target.value)} />
                 <div className="stack bakeLibrary">
-                  {!visibleRecipes.length && <p>{recipes.length ? "No matching recipes." : "Choose New Recipe to get started."}</p>}
+                  {!visibleRecipes.length && <p>{recipes.length ? "No matching recipes." : "Choose a custom recipe or a formula to get started."}</p>}
                   {visibleRecipes.map((recipe) => (
                     <button
                       key={recipe.id}
@@ -2329,12 +2334,9 @@ export default function BakingPlanner({ preview = false }) {
                 <CardContent className="panel">
                   <div className="section-head">
                     <div>
-                      <h2>Edit Recipe</h2>
-                    <p>
-                      Build the full recipe formula, including flour types,
-                      added ingredients, dish type, yield, timing, and oven
-                      capacity.
-                    </p>
+                      <h2>Edit recipe formula</h2>
+                    <p>Fixed weights and percentages both use the full formula. Want only your own ingredients and steps?</p>
+                    <Button variant="outline" onClick={()=>addCustom()}>Start a separate custom recipe</Button>
                     {lastSavedAt && (
                       <p className="saved-status">Saved at {lastSavedAt}</p>
                     )}
@@ -2419,14 +2421,16 @@ export default function BakingPlanner({ preview = false }) {
                     suffix="g"
                   />
 
-                  <NumberInput
-                    label="Bake Loss"
-                    value={selectedRecipe.bakeLossPct}
-                    onChange={(v) =>
-                      updateRecipeField("bakeLossPct", Number(v))
-                    }
-                    suffix="%"
-                  />
+                  {fixedRecipe ? (
+                    <details>
+                      <summary>Adjust bake loss (optional)</summary>
+                      <NumberInput label="Bake Loss" value={selectedRecipe.bakeLossPct}
+                        onChange={v=>updateRecipeField("bakeLossPct",Number(v))} suffix="%"/>
+                    </details>
+                  ) : (
+                    <NumberInput label="Bake Loss" value={selectedRecipe.bakeLossPct}
+                      onChange={v=>updateRecipeField("bakeLossPct",Number(v))} suffix="%"/>
+                  )}
 
                   <NumberInput
                     label="Estimated Finished Unit Weight"
@@ -2436,17 +2440,8 @@ export default function BakingPlanner({ preview = false }) {
 
 
                   <NumberInput walk="formula"
-                    label={
-                      selectedRecipePreviewPlan
-                        ? `${getRecipeIngredientMode(selectedRecipe) === "weight" ? "Base Water" : "Base Hydration"} (${
-                            getRecipeIngredientMode(selectedRecipe) === "weight"
-                              ? formatIngredientCompanion(selectedRecipePreviewPlan.adjustedHydrationPct, "weight")
-                              : formatIngredientCompanion(selectedRecipePreviewPlan.waterG, "percentage")
-                          })`
-                        : getRecipeIngredientMode(selectedRecipe) === "weight"
-                          ? "Base Water"
-                          : "Base Hydration"
-                    }
+                    label={fixedRecipe ? "Base Water" : "Base Hydration" + (selectedRecipePreviewPlan?.waterG != null
+                      ? " (" + formatIngredientCompanion(selectedRecipePreviewPlan?.waterG, "percentage") + ")" : "")}
                     value={
                       getRecipeIngredientMode(selectedRecipe) === "weight"
                         ? selectedRecipe.hydrationWeightG || 0
@@ -2465,15 +2460,8 @@ export default function BakingPlanner({ preview = false }) {
                   />
 
                   <NumberInput
-                    label={
-                      selectedRecipePreviewPlan
-                        ? `${starterRecipeLabel} (${
-                            getRecipeIngredientMode(selectedRecipe) === "weight"
-                              ? formatIngredientCompanion(selectedRecipePreviewPlan.starterPct, "weight")
-                              : formatIngredientCompanion(selectedRecipePreviewPlan.starterG, "percentage")
-                          })`
-                        : starterRecipeLabel
-                    }
+                    label={fixedRecipe ? starterRecipeLabel : starterRecipeLabel + (selectedRecipePreviewPlan?.starterG != null
+                      ? " (" + formatIngredientCompanion(selectedRecipePreviewPlan?.starterG, "percentage") + ")" : "")}
                     value={
                       getRecipeIngredientMode(selectedRecipe) === "weight"
                         ? selectedRecipe.starterWeightG || 0
@@ -2492,15 +2480,8 @@ export default function BakingPlanner({ preview = false }) {
                   />
 
                   <NumberInput
-                    label={
-                      selectedRecipePreviewPlan
-                        ? `Salt (${
-                            getRecipeIngredientMode(selectedRecipe) === "weight"
-                              ? formatIngredientCompanion(selectedRecipePreviewPlan.saltPct, "weight")
-                              : formatIngredientCompanion(selectedRecipePreviewPlan.saltG, "percentage")
-                          })`
-                        : "Salt"
-                    }
+                    label={fixedRecipe ? "Salt" : "Salt" + (selectedRecipePreviewPlan?.saltG != null
+                      ? " (" + formatIngredientCompanion(selectedRecipePreviewPlan?.saltG, "percentage") + ")" : "")}
                     value={
                       getRecipeIngredientMode(selectedRecipe) === "weight"
                         ? selectedRecipe.saltWeightG || 0
@@ -2533,6 +2514,7 @@ export default function BakingPlanner({ preview = false }) {
                           <option value="autolyse">Autolyse</option>
                           <option value="fermentolyse">Fermentolyse</option>
                           <option value="saltolyse">Saltolyse</option>
+                          <option value="sponge">Sponge &amp; Dough</option>
                         </select>
                       </label>
 
@@ -2553,17 +2535,8 @@ export default function BakingPlanner({ preview = false }) {
                       {selectedRecipe.useBassinage ? (
                         <>
                           <NumberInput
-                            label={
-                              selectedRecipePreviewPlan
-                                ? `Initial Water (${
-                                    getRecipeIngredientMode(selectedRecipe) === "weight"
-                                      ? formatIngredientCompanion(selectedRecipePreviewPlan.adjustedInitialHydrationPct, "weight")
-                                      : formatIngredientCompanion(selectedRecipePreviewPlan.initialWaterG, "percentage")
-                                  })`
-                                : getRecipeIngredientMode(selectedRecipe) === "weight"
-                                  ? "Initial Water"
-                                  : "Initial Hydration"
-                            }
+                            label={fixedRecipe ? "Initial Water" : "Initial Hydration" + (selectedRecipePreviewPlan?.initialWaterG != null
+                              ? " (" + formatIngredientCompanion(selectedRecipePreviewPlan?.initialWaterG, "percentage") + ")" : "")}
                             value={
                               getRecipeIngredientMode(selectedRecipe) === "weight"
                                 ? selectedRecipe.initialHydrationWeightG || 0
@@ -2582,15 +2555,8 @@ export default function BakingPlanner({ preview = false }) {
                           />
 
                           <NumberInput
-                            label={
-                              selectedRecipePreviewPlan
-                                ? `Bassinage Water (${
-                                    getRecipeIngredientMode(selectedRecipe) === "weight"
-                                      ? formatIngredientCompanion(selectedRecipePreviewPlan.adjustedBassinagePct, "weight")
-                                      : formatIngredientCompanion(selectedRecipePreviewPlan.bassinageWaterG, "percentage")
-                                  })`
-                                : "Bassinage Water"
-                            }
+                            label={fixedRecipe ? "Bassinage Water" : "Bassinage Water" + (selectedRecipePreviewPlan?.bassinageWaterG != null
+                              ? " (" + formatIngredientCompanion(selectedRecipePreviewPlan?.bassinageWaterG, "percentage") + ")" : "")}
                             value={
                               getRecipeIngredientMode(selectedRecipe) === "weight"
                                 ? selectedRecipe.bassinageWeightG || 0
@@ -2803,7 +2769,7 @@ export default function BakingPlanner({ preview = false }) {
                     <div>
                       <h3>Flour Formula</h3>
                       <p className="muted small">
-                        Use the recipe entry mode to enter flour as percentages or a quantity per finished unit. The alternate value is shown beside each field.
+                        {fixedRecipe ? "Enter each flour amount per finished unit." : "Enter each flour’s share of the total flour."}
                       </p>
                     </div>
                     <Button onClick={addFlourType}>
@@ -2820,27 +2786,8 @@ export default function BakingPlanner({ preview = false }) {
                           onChange={(v) => updateFlourType(index, "name", v)}
                         />
                         <NumberInput
-                          label={
-                            selectedRecipePreviewPlan?.flourBreakdown?.[index]
-                              ? `${
-                                  getRecipeIngredientMode(selectedRecipe) === "weight"
-                                    ? "Amount"
-                                    : "Percent"
-                                } (${
-                                  getRecipeIngredientMode(selectedRecipe) === "weight"
-                                    ? formatIngredientCompanion(
-                                        selectedRecipePreviewPlan.flourBreakdown[index].pct,
-                                        "weight"
-                                      )
-                                    : formatIngredientCompanion(
-                                        selectedRecipePreviewPlan.flourBreakdown[index].grams,
-                                        "percentage"
-                                      )
-                                })`
-                              : getRecipeIngredientMode(selectedRecipe) === "weight"
-                                ? "Amount"
-                                : "Percent"
-                          }
+                          label={fixedRecipe ? "Amount" : "Percent" + (selectedRecipePreviewPlan?.flourBreakdown?.[index]?.grams != null
+                            ? " (" + formatIngredientCompanion(selectedRecipePreviewPlan?.flourBreakdown?.[index]?.grams, "percentage") + ")" : "")}
                           value={
                             getRecipeIngredientMode(selectedRecipe) === "weight"
                               ? flour.grams || 0
@@ -2874,7 +2821,7 @@ export default function BakingPlanner({ preview = false }) {
                     <div>
                       <h3>Added Ingredients</h3>
                       <p className="muted small">
-                        Add ingredients using the recipe's selected entry mode. Percentage mode scales from flour weight. Fixed Weights lets you choose a unit for each ingredient and still shows the equivalent baker's percentage.
+                        {fixedRecipe ? "Choose a unit and enter each amount per finished unit." : "Ingredient percentages are based on the total flour weight."}
                       </p>
                     </div>
 
@@ -3023,27 +2970,8 @@ export default function BakingPlanner({ preview = false }) {
                         </label>
 
                         <NumberInput
-                          label={
-                            selectedRecipePreviewPlan?.otherBreakdown?.[index]
-                              ? `${
-                                  getRecipeIngredientMode(selectedRecipe) === "weight"
-                                    ? "Amount"
-                                    : "Percent"
-                                } (${
-                                  getRecipeIngredientMode(selectedRecipe) === "weight"
-                                    ? formatIngredientCompanion(
-                                        selectedRecipePreviewPlan.otherBreakdown[index].pct,
-                                        "weight"
-                                      )
-                                    : formatIngredientCompanion(
-                                        selectedRecipePreviewPlan.otherBreakdown[index].grams,
-                                        "percentage"
-                                      )
-                                })`
-                              : getRecipeIngredientMode(selectedRecipe) === "weight"
-                                ? "Amount"
-                                : "Percent"
-                          }
+                          label={fixedRecipe ? "Amount" : "Percent" + (selectedRecipePreviewPlan?.otherBreakdown?.[index]?.grams != null
+                            ? " (" + formatIngredientCompanion(selectedRecipePreviewPlan?.otherBreakdown?.[index]?.grams, "percentage") + ")" : "")}
                           value={
                             getRecipeIngredientMode(selectedRecipe) === "weight"
                               ? ingredient.grams || 0
@@ -3073,9 +3001,44 @@ export default function BakingPlanner({ preview = false }) {
                   </div>
                 </div>
 
+                {selectedRecipePreviewPlan?.sponge && (
+                  <div className="soft-panel">
+                    <h3>Sponge &amp; Dough</h3>
+                    <p>Enter the full recipe above. Below, set aside grams for the sponge per finished unit. Everything left goes into the final dough. Keep any bassinage water for later.</p>
+                    <p>Include your yeast or starter in the sponge. For yeast, use Added Ingredients. Check the suggested times against your recipe.</p>
+                    <div className="grid two">
+                      {selectedRecipePreviewPlan.sponge.rows.map((row,i)=>{
+                        const item=row.field==="flour"?selectedRecipe.flourTypes[row.index]:
+                          row.field==="other"?selectedRecipe.otherIngredients[row.index]:null;
+                        const setAmount=value=>{
+                          const grams=Math.max(0,Number(value)||0);
+                          if(row.field==="flour") updateFlourType(row.index,"spongeG",grams);
+                          else if(row.field==="other") updateOtherIngredient(row.index,"spongeG",grams);
+                          else updateRecipeField(row.field,grams);
+                        };
+                        return <div key={i}>
+                          {row.field ? <NumberInput label={row.name+" in sponge"} suffix="g"
+                            value={(item?item.spongeG:selectedRecipe[row.field])??0} onChange={setAmount}/>
+                            : <strong>{row.name}</strong>}
+                          <small>{formatNumber(row.total,4)} g total · {formatNumber(row.remaining,4)} g added later</small>
+                        </div>;
+                      })}
+                    </div>
+                    <p>Sponge per unit: {formatNumber(selectedRecipePreviewPlan.sponge.weight,4)} g. Mix one sponge by hand, then divide evenly across final mixer batches.</p>
+                    {selectedRecipePreviewPlan.sponge.warnings.map((w,i)=><p key={i} role="alert" className="notice warning-box">{w}</p>)}
+                  </div>
+                )}
                 <div data-walk="timing">
                   <h3>Process Timing</h3>
                   <div className="grid four">
+                    {selectedRecipePreviewPlan?.sponge ? <>
+                      <NumberInput label="Mix sponge by hand" min={1} suffix="min"
+                        value={selectedRecipePreviewPlan.sponge.mix}
+                        onChange={v=>updateRecipeProcess("spongeMixMin",Math.max(1,Math.ceil(Number(v)||1)))}/>
+                      <NumberInput label="Ferment sponge" min={1} suffix="min"
+                        value={selectedRecipePreviewPlan.sponge.ferment}
+                        onChange={v=>updateRecipeProcess("spongeFermentMin",Math.max(1,Math.ceil(Number(v)||1)))}/>
+                    </> :
                     <NumberInput
                       label={
                         isAdvancedMode && selectedRecipe.mixingMethod !== "straight"
@@ -3085,9 +3048,9 @@ export default function BakingPlanner({ preview = false }) {
                       value={selectedRecipe.process.autolyseMin}
                       onChange={(v) => updateRecipeProcess("autolyseMin", v)}
                       measure={recipeMeasure("autolyseMin","min")}
-                    />
+                    />}
                     <NumberInput
-                      label="Mix"
+                      label={selectedRecipePreviewPlan?.sponge ? "Mix final dough" : "Mix"}
                       value={selectedRecipe.process.mixMin}
                       onChange={(v) => updateRecipeProcess("mixMin", v)}
                       measure={recipeMeasure("mixMin","min")}
@@ -3176,9 +3139,9 @@ export default function BakingPlanner({ preview = false }) {
                     Create your first recipe from scratch, or later choose to import sample recipes.
                   </p>
 
-                  <Button onClick={addRecipe}>
-                    <Plus size={16} /> Create Recipe
-                  </Button>
+                  <Button onClick={()=>addCustom()}>Start a custom recipe</Button>
+                  <Button variant="outline" onClick={()=>addCustom(spongeTemplate())}>Start Sponge &amp; Dough</Button>
+                  <Button variant="outline" onClick={addRecipe}>New formula recipe</Button>
                 </CardContent>
               </Card>
             )}

@@ -83,3 +83,15 @@ export function customPlan(plan) {
     bakeMin:duration("Baking"),bakeTempF:bakes[0]?.temp||0,bulkMin:duration("Fermentation"),
     finalProofMin:duration("Proofing"),totalProcessMin:tasks.reduce((n,t)=>n+t.duration,0)};
 }
+
+// These are ordinary editable steps, so templates, copies, pantry links and
+// measurement conversions use the same path as any other custom recipe.
+export function spongeTemplate() {
+  return {...newCustom(), name:"Sponge & Dough", unitsLabel:"loaves", steps:[
+    {...newStep("Ingredients"),title:"Sponge ingredients",rows:["Flour","Water","Yeast"].map(name=>({...ingredient(),name}))},
+    {...newStep("Preparation"),title:"Mix sponge by hand",minutes:5},
+    {...newStep("Fermentation"),title:"Ferment sponge",minutes:180},
+    {...newStep("Ingredients"),title:"Final dough additions",instructions:"Enter only what you add now. The sponge is already counted."},
+    {...newStep("Mixing"),title:"Mix final dough",minutes:10,instructions:"Mix the fermented sponge with the final additions. Divide both evenly across mixer batches."}
+  ]};
+}

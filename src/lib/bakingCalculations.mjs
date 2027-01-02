@@ -1,3 +1,4 @@
+import {spongePlan} from "./sponge.mjs";
 import {customInputs,customPlan} from "./customRecipe.mjs";
 import { weights, displayAmount } from "./measurements.mjs";
 
@@ -856,7 +857,15 @@ export function calculateRecipePlan(rawRecipe, quantity, env, settings) {
     recipeOvenCapacity,
     totalProcessMin
   };
-  return recipe.builder==="custom"?customPlan(plan):plan;
+  if (recipe.builder === "custom") return customPlan(plan);
+  if (recipe.mixingMethod === "sponge") {
+    plan.sponge = spongePlan(plan);
+    plan.totalProcessMin = plan.sponge.mix + plan.sponge.ferment +
+      Math.max(1,batchesByMixer) * Number(recipe.process.mixMin) +
+      bulkMin + recipe.process.divideAndPreshapeMin + recipe.process.benchRestMin +
+      recipe.process.finalShapeMin + finalProofMin + bakeMin * ovenLoads + recipe.process.coolMin;
+  }
+  return plan;
 }
 
 export function convertIngredientMode(recipe,nextMode,previewPlan) {

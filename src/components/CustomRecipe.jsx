@@ -1,7 +1,7 @@
 import React,{useState,useRef} from "react";
 import {GripVertical,ArrowUp,ArrowDown,Copy,Trash2,Plus} from "lucide-react";
 import BakingMeasure from "./BakingMeasure";
-import {blocks,newStep,ingredient,cloneStep,moveStep} from "../lib/customRecipe.mjs";
+import {blocks,newStep,ingredient,cloneStep,moveStep,spongeTemplate} from "../lib/customRecipe.mjs";
 import {formatMoney,formatNumber} from "../lib/bakingCalculations.mjs";
 import "./customRecipe.css";
 
@@ -85,7 +85,9 @@ export default function CustomRecipe({recipe,change,pantry,plan,cost,duplicate,r
     {steps.some(s=>s.resource==="mixer") && <small>Mixing batches use the mixer capacity in Baking Planner settings and the known ingredient weight.</small>}
     <header><h3>Recipe steps</h3><Insert label="Add step" add={s=>insert(steps.length,s)}/></header>
     {!!steps.length && <Insert label="Insert before step 1" add={s=>insert(0,s)}/>}
-    {!steps.length && <div className="customEmpty">Choose Add step to start with ingredients, a timer or any part of your process.</div>}
+    {!steps.length && <div className="customEmpty">Add only the ingredients and steps you use, in your own units.
+      <p>Making a sponge first? Use these editable starting steps. Check all times and add the rest of your process.</p>
+      <button type="button" className="secondaryButton" onClick={()=>change({steps:spongeTemplate().steps})}>Add Sponge &amp; Dough steps</button></div>}
     <div className="customLive" role="status">{notice}</div>
     {steps.map((step,i)=>{
       const patch=changes=>change({steps:steps.map(s=>s===step?{...s,...changes}:s)});
