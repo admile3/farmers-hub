@@ -154,7 +154,7 @@ export default function CustomRecipe({recipe,change,pantry,plan,cost,duplicate,r
           if(next==="none" && !window.confirm("Remove the preferment mix and fermentation steps, including their notes? Ingredients will stay as regular recipe ingredients."))return;
           change(customPreferment(recipe,next));
         }}>
-          {Object.entries(preferments).map(([key,name])=><option key={key} value={key}>{name}</option>)}
+          {Object.entries(preferments).map(([key,name])=><option key={key} value={key}>{key === "sponge" ? "Sponge & Dough" : name}</option>)}
         </select>
       </label>
     </div>

@@ -4,7 +4,7 @@ import {editPantryField,recipeSources,identity} from "../lib/allergens.mjs";
 import AllergenReview, {PantryAllergens,NoticePills} from "../components/AllergenReview.jsx";
 import {ingredientPercentDisplay} from "../lib/measurements.mjs";
 import CustomRecipe from "../components/CustomRecipe";
-import {newCustom,templateOf,spongeTemplate} from "../lib/customRecipe.mjs";
+import {newCustom,templateOf} from "../lib/customRecipe.mjs";
 import BakingMeasure from "../components/BakingMeasure.jsx";
 import {
   defaultSettings, starterFeedingPresets, pantryCategories, blankPantryItem,
@@ -2274,8 +2274,6 @@ export default function BakingPlanner({ preview = false }) {
                 <div className="customStart">
                   <Button onClick={()=>addCustom()}><Plus size={16}/> Custom recipe</Button>
                   <small>Use your own amounts and steps. No percentages required.</small>
-                  <Button variant="outline" onClick={()=>addCustom(spongeTemplate())}>Sponge &amp; Dough</Button>
-                  <small>Start a custom recipe with separate sponge and dough ingredients. Edit the example times and add your own remaining steps.</small>
                   {templates.length>0 && <details><summary>My templates ({templates.length})</summary>
                     {templates.map(t=><div key={t.id}>
                       <button className="secondaryButton" onClick={()=>addCustom(t)}>Use {t.name}</button>
@@ -2521,7 +2519,7 @@ export default function BakingPlanner({ preview = false }) {
                         <span>Preferment Type</span>
                         <select className="text-field" value={selectedRecipe.prefermentType||"none"}
                           onChange={e=>updateRecipeField("prefermentType",e.target.value)}>
-                          {Object.entries(preferments).map(([key,name])=><option key={key} value={key}>{name}</option>)}
+                          {Object.entries(preferments).map(([key,name])=><option key={key} value={key}>{key === "sponge" ? "Sponge & Dough" : name}</option>)}
                         </select>
                       </label>
 
@@ -3147,7 +3145,6 @@ export default function BakingPlanner({ preview = false }) {
                   </p>
 
                   <Button onClick={()=>addCustom()}>Start a custom recipe</Button>
-                  <Button variant="outline" onClick={()=>addCustom(spongeTemplate())}>Start Sponge &amp; Dough</Button>
                   <Button variant="outline" onClick={addRecipe}>New formula recipe</Button>
                 </CardContent>
               </Card>
