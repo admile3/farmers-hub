@@ -24,7 +24,15 @@
 }
 .bakingPlanner .customRecipe label.directoryChoice{display:flex;align-items:center;gap:10px;cursor:pointer;padding:12px 0;font-weight:600}
 .bakingPlanner .customRecipe .directoryChoice input[type=checkbox]{width:20px;height:20px;min-height:0;flex:0 0 20px;margin:0;accent-color:#305631}
-.bakingPlanner .customStart>button{width:100%;justify-content:center}
+.bakingPlanner .recipeLibraryBar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.bakingPlanner .recipeLibraryBar h2{margin:0}
+.bakingPlanner .recipeLibraryBar .recipeCreateToggle{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:6px 13px;border:0;border-radius:8px;background:#30723f;color:white;font:inherit;font-weight:700;cursor:pointer}
+.bakingPlanner .recipeCreateToggle[aria-expanded=true] svg{transform:rotate(45deg)}
+.bakingPlanner .customStart:empty{display:none}
+.bakingPlanner .recipeChoices>button{display:block;width:100%;height:auto;min-height:44px;white-space:normal;text-align:left;border:0;border-radius:0;border-bottom:1px solid #dbe4dd;padding:10px 6px;background:transparent;color:#183f30;font:inherit;font-weight:700;cursor:pointer}
+.bakingPlanner .recipeChoices>button:hover,.bakingPlanner .recipeChoices>button:focus-visible{background:#eef6ef}
+.bakingPlanner .recipeChoices small{display:block;font-weight:400}
+.bakingPlanner .recipeLibraryBar button:focus-visible,.bakingPlanner .recipeChoices button:focus-visible{outline:2px solid #183f30;outline-offset:2px}
 .bakingPlanner .customRecipe .secondaryButton,.bakingPlanner .customStart .secondaryButton{border:1px solid #a5b99a;background:#f3f8ef;color:#284d26;font-weight:700}
 
 /* All measurements stay in BakingMeasure. Only its outer cells are flattened. */
